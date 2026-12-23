@@ -5,6 +5,8 @@ export interface FoodUndoOffer {
   label: string;
   accessibilityLabel: string;
   deadlineMs: number;
+  /** Why the last undo failed. It lives with the window, so it goes when the window closes or a newer offer replaces it. */
+  error?: unknown;
   /** Applies the committed inverse; a rejection re-opens the window. */
   undo(): Promise<void>;
   /** Runs once when the window closes without an undo, for example to delete the photo. Never rejects. */
@@ -58,8 +60,8 @@ export const foodUndo = {
     if (!taken) return false;
     publish(null);
     try { await taken.undo(); return true; } catch (error) {
-      if (current) finalize(taken);
-      else publish({ ...taken, deadlineMs: Date.now() + foodUndoWindowMs });
+      if (current) { finalize(taken); publish({ ...current, error }); }
+      else publish({ ...taken, error, deadlineMs: Date.now() + foodUndoWindowMs });
       throw error;
     }
   },

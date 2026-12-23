@@ -96,19 +96,31 @@ export function createFoodService(deps: FoodServiceDeps) {
   // ---- Safety (FOOD-12): every food text, after its commit and before any send ----
 
   const checks = new Map<string, Promise<void>>();
+  /** Where Confirm or its undo took a meal, by its old id: a sentence still being checked must follow it. */
+  const movedTo = new Map<string, FoodOwner>();
+  /** Deleted entries that Undo can still bring back, with the match found meanwhile. */
+  const undoable = new Map<string, Pick<FoodEntry, 'warningSign' | 'escalationId'> | null>();
   async function storeMatch(owner: FoodOwner, result: TextCheckResult, checkedText?: string | null) {
     await write(async (repository) => {
-      const match = result.status === 'matched' ? { warningSign: result.sign, escalationId: result.escalationId } : {};
-      if (owner.kind === 'entry') {
-        const entry = await repository.getEntry(owner.id);
-        if (entry && result.status === 'matched') await repository.updateEntry({ ...entry, ...match });
-        return;
+      const match = result.status === 'matched' ? { warningSign: result.sign, escalationId: result.escalationId } : null;
+      const seen = new Set<string>();
+      for (let at: FoodOwner | undefined = owner; at && !seen.has(at.id); at = movedTo.get(at.id)) {
+        seen.add(at.id);
+        if (at.kind === 'draft') {
+          const draft = await repository.getDraft(at.id);
+          if (!draft) continue;
+          // An edit during the check leaves the new text unchecked, so it gets its own pass.
+          const textChecked = draft.textChecked || (checkedText !== undefined && currentText(draft) === checkedText);
+          await repository.updateDraft({ ...draft, ...match, textChecked });
+          return;
+        }
+        const entry = await repository.getEntry(at.id);
+        if (entry) {
+          if (match) await repository.updateEntry({ ...entry, ...match });
+          return;
+        }
+        if (match && undoable.has(at.id)) undoable.set(at.id, match);
       }
-      const draft = await repository.getDraft(owner.id);
-      if (!draft) return;
-      // An edit during the check leaves the new text unchecked, so it gets its own pass.
-      const textChecked = draft.textChecked || (checkedText !== undefined && currentText(draft) === checkedText);
-      await repository.updateDraft({ ...draft, ...match, textChecked });
     });
     committed(null);
   }
@@ -304,8 +316,8 @@ export function createFoodService(deps: FoodServiceDeps) {
     },
     async dropFragment(draftId: string, fragmentId: string) {
       await write(async (repository) => {
-        await countEdit(repository, { kind: 'draft', id: draftId });
-        await repository.deleteFragment(fragmentId);
+        // A second tap finds it gone: one drop is one correction.
+        if (await repository.deleteFragment(fragmentId)) await countEdit(repository, { kind: 'draft', id: draftId });
       });
       committed(null);
     },
@@ -397,6 +409,8 @@ export function createFoodService(deps: FoodServiceDeps) {
         });
         await repository.moveItems({ kind: 'draft', id: draftId }, { kind: 'entry', id: entryId });
         await repository.deleteDraft(draftId);
+        // Inside the transaction, because a waiting check may write right after it.
+        movedTo.set(draftId, { kind: 'entry', id: entryId });
         return found;
       });
       committed(draftId);
@@ -415,6 +429,7 @@ export function createFoodService(deps: FoodServiceDeps) {
             await repository.replaceFragments(draftId, fragments);
             await repository.moveItems({ kind: 'entry', id: entryId }, { kind: 'draft', id: draftId });
             await repository.deleteEntry(entryId);
+            movedTo.set(entryId, { kind: 'draft', id: draftId });
           });
           committed(draftId);
         },
@@ -426,35 +441,47 @@ export function createFoodService(deps: FoodServiceDeps) {
       const removed = await write(async (repository) => {
         const stored = await repository.copyEntry(entryId);
         if (!await repository.deleteEntry(entryId)) throw new FoodError('notFound');
+        undoable.set(entryId, null);
         return stored;
       });
       committed(entryId);
       deps.offerUndo({
         label: 'Entry deleted',
         undo: async () => {
-          await write((repository) => repository.restoreEntry(removed));
+          await write(async (repository) => {
+            await repository.restoreEntry(removed);
+            const match = undoable.get(entryId);
+            const entry = match ? await repository.getEntry(entryId) : null;
+            if (entry) await repository.updateEntry({ ...entry, ...match });
+          });
+          undoable.delete(entryId);
           committed(entryId);
         },
+        finalize: async () => { undoable.delete(entryId); },
       });
     },
 
-    /** Dialling leaves the card open; the other actions close it. The meal itself is never held back. */
+    /**
+     * Dialling leaves the card open; the other actions close it. The meal itself is never held back. The override is
+     * recorded first, so when that fails nothing has changed and the card is still there to tap again.
+     */
     async safetyAction(owner: FoodOwner, action: EscalationAction) {
       if (action === 'callEmergency' || action === 'callCrisis') return deps.dial(action === 'callEmergency' ? 'emergency' : 'crisis');
-      const escalationId = await write(async (repository) => {
+      const shown = owner.kind === 'draft' ? await read().getDraft(owner.id) : await read().getEntry(owner.id);
+      if (!shown) return;
+      if (action === 'notWhatIMeant' && shown.escalationId !== null) await deps.markOverridden(shown.escalationId);
+      // A newer match may have replaced the card meanwhile; that one stays open.
+      const same = (meal: Pick<FoodEntry, 'warningSign' | 'escalationId'>) => meal.warningSign === shown.warningSign && meal.escalationId === shown.escalationId;
+      await write(async (repository) => {
         if (owner.kind === 'draft') {
           const draft = await repository.getDraft(owner.id);
-          if (!draft) return null;
-          await repository.updateDraft({ ...draft, warningSign: null, escalationId: null });
-          return draft.escalationId;
+          if (draft && same(draft)) await repository.updateDraft({ ...draft, warningSign: null, escalationId: null });
+        } else {
+          const entry = await repository.getEntry(owner.id);
+          if (entry && same(entry)) await repository.updateEntry({ ...entry, warningSign: null, escalationId: null });
         }
-        const entry = await repository.getEntry(owner.id);
-        if (!entry) return null;
-        await repository.updateEntry({ ...entry, warningSign: null, escalationId: null });
-        return entry.escalationId;
       });
       committed(null);
-      if (action === 'notWhatIMeant' && escalationId !== null) await deps.markOverridden(escalationId);
     },
 
     // ---- Reads ----
@@ -518,7 +545,7 @@ export function createFoodService(deps: FoodServiceDeps) {
       return recovery;
     },
     /** Erase only: the next record gets its own launch recovery. */
-    async reset(): Promise<void> { await recovery; await Promise.allSettled(checks.values()); recovery = null; },
+    async reset(): Promise<void> { await recovery; await Promise.allSettled(checks.values()); recovery = null; movedTo.clear(); undoable.clear(); },
     isClear: () => recovery === null && checks.size === 0,
   };
   return service;

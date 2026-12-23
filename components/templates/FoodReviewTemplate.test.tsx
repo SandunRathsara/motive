@@ -95,6 +95,20 @@ test('the sentence can be edited while in progress; the editor closes once the e
   await waitFor(() => expect(screen.queryByTestId('food-edit-text')).toBeNull());
 });
 
+test('text being edited survives recognition finishing, and can still be saved', async () => {
+  const { actions, ...h } = await setup(inProgress({}));
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit sentence' }));
+  await fireEvent.changeText(screen.getByTestId('food-edit-text'), 'two bowls of rice');
+  await screen.rerender(<FoodReviewTemplate model={{ status: 'ready', ...review() }} actions={actions} confirming={false} errorText={null} {...h} />);
+  expect(screen.getByTestId('food-item')).toBeOnTheScreen();
+  expect(screen.getByTestId('food-edit-text')).toHaveDisplayValue('two bowls of rice');
+  expect(screen.getByText(/replaces any items found/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(actions.editText).toHaveBeenCalledWith('two bowls of rice');
+  await waitFor(() => expect(screen.queryByTestId('food-edit-text')).toBeNull());
+  expect(screen.queryByTestId('food-edit')).toBeNull();
+});
+
 test('a technical failure offers Retry; missing consent offers Enable recognition instead', async () => {
   const failed = await setup(inProgress({ kind: 'failed', title: 'Couldn’t process yet', detail: 'It took too long.', action: 'retry' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
