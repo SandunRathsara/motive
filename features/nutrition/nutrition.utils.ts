@@ -1,5 +1,5 @@
 import { goalRatePresets } from './nutrition.types';
-import type { CalorieFloor, GoalSelection, NutritionProfile, StartingPlan, StartingPlanInput } from './nutrition.types';
+import type { CalorieFloor, Goal, GoalSelection, NutritionProfile, StartingPlan, StartingPlanInput } from './nutrition.types';
 
 /** Caller supplies latest known Trend Weight, or Profile weight when none is known. No Health I/O. */
 export function calculateCalorieFloor(profile: Pick<NutritionProfile, 'sex' | 'age' | 'heightCm'>, referenceWeightKg: number): CalorieFloor {
@@ -26,6 +26,12 @@ export function clampCalorieTarget(requestedKcal: number, floor: CalorieFloor, s
   };
 }
 
+/** NUT-2 protein floor in g per kg of reference weight. */
+export const proteinFactorGPerKg = (goal: Goal) => goal === 'fatLoss' ? 1.8 : 1.6;
+
+/** Rounded to the nearest gram. */
+export const calculateProteinFloor = (referenceWeightKg: number, goal: Goal) => Math.round(referenceWeightKg * proteinFactorGPerKg(goal));
+
 export function calculateStartingPlan(input: StartingPlanInput): StartingPlan {
   const floor = calculateCalorieFloor(input, input.weightKg);
   const { bmrKcal } = floor;
@@ -37,7 +43,7 @@ export function calculateStartingPlan(input: StartingPlanInput): StartingPlan {
     offsetKcal,
     floor,
     ...clampCalorieTarget(expenditureEstimateKcal + offsetKcal, floor, input),
-    proteinFloorG: Math.round(input.weightKg * (input.goal === 'fatLoss' ? 1.8 : 1.6)),
+    proteinFloorG: calculateProteinFloor(input.weightKg, input.goal),
     fatMinimumG: input.weightKg * 0.6,
   };
 }

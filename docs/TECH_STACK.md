@@ -141,6 +141,12 @@ Open gates requiring a record before implementation:
   - **Erase:** the `health` participant quiesces and drains sync before record removal, then resets subscribers and drops the singleton registration.
   - **Singleton:** `features/health/services/health.ts` lazily creates the native adapter and sync service and registers it with `setActiveHealthSync`. Registration subscribes once to post-commit Query invalidation. A fresh record gets a new registered instance; stopped instances are never reused. The root triggers foreground sync only after the record is ready and writes are allowed, without gating rendering.
 
+- **Amendment (23 December 2026, nutrition review):** from [Slice 10](https://github.com/SandunRathsara/motive/issues/28).
+  - **Migration v9:** adds `logged_day_mark`, `nutrition_review` (one row per due day) and `nutrition_estimate` (the latest smoothed estimate and its review). Day status, the Under-Floor state and the live window estimate are computed on read.
+  - **Atomicity:** a review, its estimate and its submitted Plan Changes commit in one transaction. Every read in it goes through that connection, including `getWeightEvidenceIn` from `features/health`. The sustained Under-Floor sign is evaluated after the commit and rebuilt from the stored reviews on every open.
+  - **Export:** `nutrition` v1 covers marks, reviews and the estimate. Evidence Snapshots belong to the Plan Change section.
+  - **Erase:** the `nutrition` participant waits for a running review.
+
 ### HK-1: HealthKit read scope and provenance
 
 - **Date:** 1 November 2026. **Status:** accepted. **Source:** [Health signal read set and provenance policy](https://github.com/SandunRathsara/motive/issues/6), informed by [HealthKit integration approach for Expo](https://github.com/SandunRathsara/motive/issues/2). Records the read types, permission scope, empty-sample handling and provenance parts of the §3 HealthKit gate. HK-2 resolves the native-module selection.

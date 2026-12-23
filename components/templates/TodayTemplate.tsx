@@ -4,10 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TodayPlanViewModel } from '@/features/plan';
 import { ActionButton } from '@/components/atoms/ActionButton';
 
-export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
+export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
   model: TodayPlanViewModel;
+  /** True once a review with a known estimate has run: the "starting estimate" label is gone (ONB-2). */
+  estimateReviewed?: boolean;
   onOpenSettings: () => void;
   onOpenTargets: () => void;
+  /** The kcal target opens its source, the Expenditure detail (TODAY-4). */
   onEditKcal: () => void;
   onEditProtein: () => void;
   trendLine?: ReactNode;
@@ -24,6 +27,7 @@ export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal
   /** The always-visible Set quick-add (TODAY-5), pinned under the scroll so it never leaves the thumb zone. */
   quickAdd?: ReactNode;
 }) {
+  const startingEstimate = model.targets?.kcalOrigin === 'startingEstimate' && !estimateReviewed;
   return <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-bg">
     <ScrollView contentContainerClassName="gap-6 px-6 py-8">
       <View className="flex-row items-center gap-4">
@@ -45,10 +49,10 @@ export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal
       {nutritionStatus}
       {model.targets && <View className="gap-4 rounded-lg border border-line-soft bg-surface p-6">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">Your targets</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${model.targets.kcalOrigin === 'startingEstimate' ? ', starting estimate' : ''}` }}
-          accessibilityHint="Edit kcal target in Settings" onPress={onEditKcal} className="min-h-14 gap-1 py-2">
+        <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${startingEstimate ? ', starting estimate' : ''}` }}
+          accessibilityHint="Opens your Expenditure Estimate and reviews" onPress={onEditKcal} className="min-h-14 gap-1 py-2">
           <Text selectable className="text-3xl font-semibold text-text">{model.targets.kcalTarget.toLocaleString()} kcal</Text>
-          {model.targets.kcalOrigin === 'startingEstimate' && <Text className="text-base text-muted">starting estimate</Text>}
+          {startingEstimate && <Text className="text-base text-muted">starting estimate</Text>}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Protein floor" accessibilityValue={{ text: `${model.targets.proteinFloorG} grams` }}
           accessibilityHint="Edit protein floor in Settings" onPress={onEditProtein} className="min-h-14 gap-1 py-2">

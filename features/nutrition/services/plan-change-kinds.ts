@@ -1,0 +1,93 @@
+import type { PlanChangeEvaluation, PlanChangeKindDefinition } from '@/lib/contracts/plan-change';
+import { NutritionReviewError } from '../nutrition.errors';
+import { explainKcalChange, explainProteinChange } from '../nutrition.explanations';
+import { evaluateKcalReview, evaluateProteinFloor, reviewRules, type KcalDecision, type ProteinDecision } from '../nutrition.rules';
+import { kcalSnapshotSchema, proteinSnapshotSchema, type KcalSnapshot, type NutritionReview, type ProteinSnapshot } from '../nutrition.schemas';
+import { readNutritionContext, type NutritionContext } from './nutrition-context';
+
+type KnownReview = Pick<NutritionReview, 'window' | 'loggedDays' | 'weighIns'> & {
+  meanIntakeKcal: number; slopeKgPerWeek: number; slopePctPerWeek: number; rawKcal: number; smoothedKcal: number;
+};
+const noFire = (reason: string) => ({ status: 'noFire' as const, reason });
+
+/** NUT-7 against the plan, floor and Under-Floor state of `context`, and the estimate of one review. */
+export function decideKcal(context: NutritionContext, review: KnownReview): KcalDecision {
+  return evaluateKcalReview({
+    smoothedKcal: review.smoothedKcal, slopePctPerWeek: review.slopePctPerWeek, selection: context.selection,
+    referenceWeightKg: context.referenceWeightKg, currentTargetKcal: context.plan.kcalTarget, floor: context.floor,
+    underFloorRaised: context.underFloor.raised,
+  });
+}
+
+export function kcalEvaluation(context: NutritionContext, review: KnownReview, decision: KcalDecision): PlanChangeEvaluation<KcalSnapshot> {
+  if (decision.status === 'noChange') return noFire(decision.reason);
+  const { before, after, direction, floorKcal, floorApplied, capApplied, exceedsCap, guardrail, rateUnreachable, suggestedSlowerPreset } = decision;
+  return { status: 'candidate', candidate: { direction, before, after, snapshot: {
+    version: 1, window: review.window, totalDays: reviewRules.windowDays, loggedDays: review.loggedDays, weighIns: review.weighIns,
+    meanIntakeKcal: review.meanIntakeKcal, slopeKgPerWeek: review.slopeKgPerWeek, slopePctPerWeek: review.slopePctPerWeek,
+    rawEstimateKcal: review.rawKcal, smoothedEstimateKcal: review.smoothedKcal,
+    previousTargetKcal: before, proposedTargetKcal: after, goal: context.selection.goal, ratePreset: context.selection.ratePreset,
+    floorKcal, floorApplied, capApplied, exceedsCap, guardrail, rateUnreachable, suggestedSlowerPreset,
+  } } };
+}
+
+export const decideProtein = (context: NutritionContext): ProteinDecision => evaluateProteinFloor({
+  trendWeightKg: context.trendWeightKg, basisWeightKg: context.plan.proteinBasisWeightKg,
+  currentFloorG: context.plan.proteinFloorG, goal: context.plan.goal,
+});
+
+export function proteinEvaluation(context: NutritionContext, decision: ProteinDecision): PlanChangeEvaluation<ProteinSnapshot> {
+  if (decision.status === 'noChange') return noFire(decision.reason);
+  const { before, after, direction } = decision;
+  return { status: 'candidate', candidate: { direction, before, after, snapshot: {
+    version: 1, trendWeightThenKg: context.plan.proteinBasisWeightKg, trendWeightNowKg: decision.trendWeightKg, changeKg: decision.changeKg,
+    factorGPerKg: decision.factorGPerKg, goal: context.plan.goal, previousFloorG: before, proposedFloorG: after,
+    weighInsLast7Days: context.weighInsLast7Days,
+  } } };
+}
+
+/** An unreadable plan or profile means "nothing to propose" here, so it can't fail the user's Apply or Not now. */
+async function evaluateWith<Snapshot>(
+  read: () => Promise<NutritionContext | null>, evaluate: (context: NutritionContext) => PlanChangeEvaluation<Snapshot>,
+): Promise<PlanChangeEvaluation<Snapshot>> {
+  try {
+    const context = await read();
+    return context ? evaluate(context) : noFire('noReview');
+  } catch (error) {
+    if (error instanceof NutritionReviewError) return noFire('recordUnavailable');
+    throw error;
+  }
+}
+
+export const kcalKind: PlanChangeKindDefinition<KcalSnapshot> = {
+  id: 'kcal', snapshotSchema: kcalSnapshotSchema,
+  fields: ['kcalTarget'], supersededByFields: ['kcalTarget', 'goal', 'ratePreset'],
+  /** A held candidate is recomputed from the latest review's estimate: no new damping step, no new review (NUT-7). */
+  evaluate: (tx, now) => evaluateWith(() => readNutritionContext(tx, now), (context) => {
+    const review = context.reviews[0];
+    if (!review) return noFire('noReview');
+    const { meanIntakeKcal, slopeKgPerWeek, slopePctPerWeek, rawKcal, smoothedKcal } = review;
+    if (meanIntakeKcal === null || slopeKgPerWeek === null || slopePctPerWeek === null || rawKcal === null || smoothedKcal === null) return noFire('insufficientEvidence');
+    // A later Goal or kcal change restarted the review clock and withdrew this review's candidate (PLAN-3, NUT-12).
+    const changed = context.versions.some((version) => version.createdAt > review.ranAt &&
+      (['goal', 'ratePreset', 'kcalTarget'] as const).some((field) => version.diff[field] !== undefined));
+    if (changed) return noFire('targetChanged');
+    const known = { ...review, meanIntakeKcal, slopeKgPerWeek, slopePctPerWeek, rawKcal, smoothedKcal };
+    return kcalEvaluation(context, known, decideKcal(context, known));
+  }),
+  explain: explainKcalChange,
+};
+
+export const proteinKind: PlanChangeKindDefinition<ProteinSnapshot> = {
+  id: 'protein', snapshotSchema: proteinSnapshotSchema,
+  fields: ['proteinFloorG'], supersededByFields: ['proteinFloorG', 'goal'],
+  // The next 3 kg is measured from the Trend Weight this floor was computed at (NUT-11).
+  alsoSets: (change) => ({ proteinBasisWeightKg: change.snapshot.trendWeightNowKg }),
+  evaluate: (tx, now) => evaluateWith(() => readNutritionContext(tx, now), (context) => proteinEvaluation(context, decideProtein(context))),
+  explain: explainProteinChange,
+};
+
+/** `never` is the element type `registerPlanChangeKinds` takes for a mixed list of kinds. */
+export const nutritionPlanChangeKinds: readonly PlanChangeKindDefinition<never>[] = [
+  kcalKind as PlanChangeKindDefinition<never>, proteinKind as PlanChangeKindDefinition<never>,
+];

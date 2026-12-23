@@ -4,6 +4,10 @@
 
 The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it without a simulator run. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
 
+## Slice 10 nutrition flows (written, not run)
+
+`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**, which slice 9 must provide under that label.
+
 ## Session UX fix — 14 November 2026
 
 Release arm64 owner build (clean owner prebuild, `/tmp/motive-sim-dd`, untagged) on iPhone 17e / iOS 27.2, content size `large`. `package.json` unchanged. Typecheck, lint, Jest (**131 suites / 1,138 tests**), architecture and Maestro (**9/9**) passed. Changes: the docked exercise header sits outside the scrolling sets; the next set is a primary **Log set** button (first session: **Enter weight**, opening numeric entry); per-set **Details** replaces Edit; the final prescribed set expands the next unfinished exercise, and undoing that log returns to it; the back label reads **Back** instead of **(tabs)**; the set sheet avoids the keyboard.

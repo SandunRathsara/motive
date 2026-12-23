@@ -32,6 +32,13 @@ test.each(['yourEdit', 'planChange'] as const)('Today drops the starting label f
   expect(actions.onEditProtein).toHaveBeenCalled();
 });
 
+test('Today drops the starting label once a review has a known estimate, and fills the nutrition slot', async () => {
+  await render(<TodayTemplate model={model} estimateReviewed {...actions} nutritionStatus={<Text>Nutrition status</Text>} />);
+  expect(screen.getByText('2,250 kcal')).toBeOnTheScreen();
+  expect(screen.queryByText('starting estimate')).toBeNull();
+  expect(screen.getByText('Nutrition status')).toBeOnTheScreen();
+});
+
 test('Today omits the chip on an unchanged day and missing record data is never rendered as zero', async () => {
   const view = await render(<TodayTemplate model={{ ...model, chipLabel: null }} {...actions} />);
   expect(screen.queryByRole('button', { name: /Plan v/ })).toBeNull();

@@ -2,6 +2,7 @@ import type { EraseParticipant } from '@/lib/contracts/erase-participant';
 import { metricsEraseParticipant } from '@/features/metrics';
 import { healthEraseParticipant } from '@/features/health';
 import { planEraseParticipant } from '@/features/plan';
+import { nutritionEraseParticipant } from '@/features/nutrition';
 import { workoutsEraseParticipant } from '@/features/workouts';
 import { consentEraseParticipant } from '@/features/consent';
 import { aiProxyEraseParticipant } from '@/features/ai-proxy';
@@ -14,4 +15,5 @@ export const eraseParticipants: readonly EraseParticipant[] = [
   workoutsEraseParticipant,
   consentEraseParticipant,
   aiProxyEraseParticipant,
+  nutritionEraseParticipant,
 ];

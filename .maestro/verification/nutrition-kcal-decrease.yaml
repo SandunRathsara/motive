@@ -1,0 +1,57 @@
+# Verification variant only: maestro test .maestro/verification
+appId: dev.motive.app.verification
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "kcal decrease 2,250 → 2,050"
+    direction: DOWN
+- tapOn: "kcal decrease 2,250 → 2,050"
+- extendedWaitUntil:
+    visible: 'Scenario loaded\.'
+    timeout: 20000
+# The seeded review is due: it runs on the next open, after the Health refresh attempt.
+- launchApp
+- extendedWaitUntil:
+    visible: "kcal target 2,250 → 2,050"
+    timeout: 15000
+- tapOn:
+    id: "plan-change-why"
+- assertVisible: ".*21 of 21.*"
+- scrollUntilVisible:
+    element:
+      text: "Judged at the next review in 7 days."
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "plan-change-apply"
+    direction: DOWN
+- tapOn:
+    id: "plan-change-apply"
+- assertVisible:
+    id: "plan-change-revert"
+- tapOn:
+    id: "BackButton"
+- assertNotVisible:
+    id: "recommendation-card"
+- scrollUntilVisible:
+    element: "Plan v2 · changed today"
+    direction: DOWN
+- assertVisible: ".*2,050 kcal.*"
+- assertNotVisible: ".*starting estimate.*"
+- tapOn: "Plan v2 · changed today"
+- scrollUntilVisible:
+    element:
+      id: "revert-1"
+    direction: DOWN
+- tapOn:
+    id: "revert-1"
+- launchApp
+- extendedWaitUntil:
+    visible: "Plan v3 · changed today"
+    timeout: 15000
+- assertVisible: ".*2,250 kcal.*"
+- assertNotVisible: "kcal target 2,250 → 2,050"

@@ -63,6 +63,11 @@ export interface PlanChangeKindDefinition<Snapshot = unknown> {
   /** Re-evaluates against current data when the slot frees (PLAN-5). Reads through `tx` only; writes nothing. */
   evaluate(tx: SqlConnection, now: number): Promise<PlanChangeEvaluation<Snapshot>>;
   explain(change: PlanChangeRecord<Snapshot>): PlanChangeExplanation;
+  /**
+   * Plan values that travel with the change but are not a field of their own, written on Apply and restored
+   * on Revert: a protein floor change also moves the weight it was calculated from (NUT-11).
+   */
+  alsoSets?(change: PlanChangeRecord<Snapshot>): { proteinBasisWeightKg?: number };
   /** False hides Revert early, for example once a Deload has ended. Defaults to true. */
   canRevert?(tx: SqlConnection, change: PlanChangeRecord<Snapshot>, now: number): Promise<boolean>;
 }

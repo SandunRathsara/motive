@@ -103,7 +103,7 @@ _Decided in: [Phase 1 Completion Gate measurement](https://github.com/SandunRath
   - Bounds: age 18–90, height 120–230 cm, weight 35–250 kg.
   - Activity levels: "Mostly sitting" (1.3), "On my feet part of the day" (1.5), "Physically demanding day" (1.7).
   - An opt-in **Use Apple Health** control prefills weight only, from a known Trend Weight, with its source and age. It requests authorization if `notRequested` and runs a bounded sync. Unknown, unavailable or slow Health data falls back to typing. The value stays editable. It is a Profile input, never a Health Sample or weigh-in, and never feeds Trend Weight.
-- **ONB-2** The starting kcal target is the Mifflin-St Jeor BMR × the chosen activity factor, plus the Goal's daily offset (NUT-1). The calculation uses the ONB-1 weight, not a weigh-in. Round kcal to the nearest 50 and apply the NUT-8 floor clamp, with a notice if capped. It is shown as one number, labelled a starting estimate until the first adaptive review or a manual kcal edit. The starting protein floor follows NUT-2, rounded to the nearest gram. Onboarding creates Plan v1.
+- **ONB-2** The starting kcal target is the Mifflin-St Jeor BMR × the chosen activity factor, plus the Goal's daily offset (NUT-1). The calculation uses the ONB-1 weight, not a weigh-in. Round kcal to the nearest 50 and apply the NUT-8 floor clamp, with a notice if capped. It is shown as one number, labelled a starting estimate until the first review with a known Expenditure Estimate or a manual kcal edit. An insufficient review keeps the label. The starting protein floor follows NUT-2, rounded to the nearest gram. Onboarding creates Plan v1.
 - **ONB-3** Consents are not part of onboarding. Each one is asked before its first network use (COACH-3, FOOD-2).
 - **ONB-4** Delete all data returns the app to onboarding (DATA-3).
 - **ONB-5** **Profile editing** (Settings > Profile):
@@ -254,7 +254,7 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
 
 - **NUT-1** **Goal rates** are percent of body weight per week:
   - **Fat Loss:** presets −0.25 / **−0.5 (default)** / −0.75; never faster than −1.0.
-  - **Maintenance:** 0, with a ±0.1 tolerance band inside which nothing is proposed.
+  - **Maintenance:** 0, with a ±0.1 tolerance band. While the window's observed %/wk slope is inside it (inclusive), no kcal change is proposed; outside it the normal rule applies, including the deadband.
   - **Muscle Gain:** presets +0.1 / **+0.25 (default)** / +0.4; never faster than +0.5.
   - **Daily energy offset** = rate × Trend Weight × 7,700 ÷ 7. One 7,700 kcal/kg constant applies in both directions.
   - At onboarding, use the ONB-1 weight, never as a weigh-in. Later, if Trend Weight is unknown, use the latest known Trend Weight, otherwise the Profile weight.
@@ -265,41 +265,55 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
   Starting protein and fat values use the ONB-1 weight, not a weigh-in. Round the protein floor to the nearest gram.
   There is no carb target, and every day has the same target.
 - **NUT-3** **Goal framing:** every Goal shows kcal against the target and protein against the floor. Muscle Gain also shows a rate-of-gain status, and gaining faster than planned is framed as such, never as praise. No red shame states.
+  - The rate-of-gain status is on Today, for Muscle Gain only. It compares the %/wk of the latest review with a known estimate against the rate preset: within ±0.1 is "on pace", below is "slower than planned", above, or above +0.5 in any case, is "gaining faster than planned". Before such a review under Muscle Gain it is "not yet available".
 - **NUT-4** **Active energy** is not read and not used. The **Expenditure Estimate** already reflects real activity.
 - **NUT-5** **Logged Day:**
   - A day with no Food Entries is unknown and excluded.
   - The user can mark any day "not fully logged" with one tap, which excludes it.
   - A day with logged intake under 50% of that day's target is flagged as probably incomplete and excluded, unless the user confirms it was complete.
-  - Food Drafts never count.
+  - Food Drafts never count. A day with a pending Food Draft is not a Logged Day while the draft is pending.
+  - A day with any item of unknown kcal is not a Logged Day, and confirming the day complete doesn't override this. Both reasons are shown on the day and beside the shortfall.
+  - Only closed days (04:00 boundary) count. Today is never a Logged Day yet.
 - **NUT-6** **Expenditure Estimate** = mean intake over the window's Logged Days − (the least-squares slope of the raw daily weigh-ins over the trailing 21-day window, in kg/day, × 7,700).
+  - A **weigh-in** is a day's SIG-5 weight: one per day, the earliest sample. Weigh-in counts are days with a value.
   - It is **known**, when the minimum evidence is met, or **insufficient**, with the shortfall shown ("11 of 14 Logged Days, 5 of 8 weigh-ins").
   - There are no confidence grades and no static-formula fallback. Insufficient means no change.
-  - The estimate is visible in a detail view.
+  - The estimate is visible in the Expenditure detail, opened from the kcal target on Today.
 - **NUT-7** **Weekly nutrition review:**
   - **Cadence:** every 7 days from the start of the current target version. A review runs on the device at the first foreground open on or after its due date, after the Health refresh on open has been attempted, and works offline. Skipped reviews aren't replayed.
-  - **Window:** the trailing 21 days. It may span target versions.
+  - **Window:** the trailing 21 closed days, ending yesterday. It may span target versions.
   - **Minimum evidence:**
     - at least 14 Logged Days;
     - at least 8 weigh-ins, with at least 2 in each of the first and last 7 days of the window.
     The first review comes no earlier than day 14 after the starting target.
   - **Damping:** the new estimate moves halfway from the previous estimate toward the window's raw value. At the first review, the previous estimate is the starting estimate.
-  - **Proposal:**
-    - Proposed target = smoothed estimate + goal offset, rounded to 50 kcal.
-    - Nothing is proposed if the change is under 100 kcal.
-    - No single Plan Change moves the target more than 250 kcal.
+  - **Proposal**, in this order:
+    1. Proposed target = smoothed estimate + goal offset, rounded to 50 kcal.
+    2. The rate guardrail sets the direction (NUT-9).
+    3. The result is clamped to the floor (NUT-8).
+    4. While the Under-Floor Signal is raised, a lower target is dropped (NUT-10).
+    5. The move is limited to 250 kcal, unless the floor itself is further away: then the proposal goes straight to the floor and the Evidence Snapshot says so.
+    6. A final change under 100 kcal is no change.
+  - **Insufficient** reviews keep the 7-day cadence; they aren't retried daily.
+  - A **held kcal candidate** is re-evaluated from the latest review's smoothed estimate with the current target, Trend Weight, floor and Under-Floor state. It takes no new damping step and writes no new review. A Goal, preset or kcal target change since that review withdraws it.
+  - Every review is listed with its reason in the Expenditure detail. "No change" is a result.
   - Edits or deletions made after a review affect only the next review.
 - **NUT-8** **Floor** = the higher of the BMR at current Trend Weight and 1,200 kcal (female) / 1,500 kcal (male). The BMR uses the Profile's current age (ONB-5).
   - At onboarding, use the ONB-1 weight, not a weigh-in. Later, if Trend Weight is unknown, use the latest known Trend Weight, otherwise the Profile weight.
-  - Starting targets, Goal or preset edits and rule proposals never go below the floor. If the chosen rate would need it, clamp to the floor and say the rate isn't reachable, suggesting a slower preset.
+  - Starting targets, Goal or preset edits and rule proposals never go below the floor. If the chosen rate would need it, clamp to the floor and say the rate isn't reachable, suggesting a slower preset. The floor wins over the NUT-7 250 kcal limit.
   - A manual kcal target below the floor is refused in Settings, with the floor and its reason shown.
 - **NUT-9** **Rate guardrails** (same minimum evidence):
   - **Fat Loss observed faster than 1.0%/wk:** propose an increase toward the goal rate, never a decrease.
   - **Muscle Gain observed faster than 0.5%/wk:** propose a decrease, framed as "gaining faster than planned".
+  - Use the formula result when it already moves the required way. Otherwise propose a 100 kcal step that way. The floor, the 250 kcal limit and the 100 kcal minimum still apply, so a formula result that moves the required way by less than 100 kcal is no change.
 - **NUT-10** **Under-Floor Signal:**
-  - It is raised when the average intake over the last 7 Logged Days is below the floor. While it is raised, no proposal may lower the target.
+  - It is raised when the average intake over the last 7 Logged Days is below the floor. It is never raised before 7 Logged Days exist, and today isn't one of them. While it is raised, no proposal may lower the target.
   - A plain deterministic notice, not a card, shows on Today and in the weekly review: "Your intake has averaged below your floor of [N] kcal over your last 7 Logged Days. Motive won't lower your target while this continues. If some days weren't fully logged, mark them and they'll be left out."
   - Escalation when it persists is SAFE-5.
-- **NUT-11** **Protein floor Plan Change:** the protein floor is recalculated only through its own Plan Change, proposed when Trend Weight has moved ≥ 3 kg since the floor was last set.
+- **NUT-11** **Protein floor Plan Change:** the protein floor is recalculated only through its own Plan Change, proposed when Trend Weight has moved ≥ 3 kg, up or down, since the floor was last set.
+  - It is evaluated at each nutrition review, and again when the slot frees. It needs a known Trend Weight; the Profile-weight fallback never triggers it.
+  - The comparison is with the weight recorded in the Plan Version that last set the floor. A manual protein edit resets it.
+  - The new floor is the NUT-2 factor × current Trend Weight, rounded to the nearest gram.
 - **NUT-12** **User edits:**
   - Changing the Goal, rate preset, kcal target or protein floor in Settings takes effect immediately as a *Your edit* Plan Version, not a Plan Change.
   - A Goal or preset edit sets kcal to the starting estimate plus the new daily offset, rounded to the nearest 50 and clamped to the floor with a notice (NUT-8). The protein floor is kept.
@@ -312,9 +326,10 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
   - the weight slope in kg/wk and %/wk;
   - the raw and smoothed estimates;
   - the previous and proposed targets, and the goal rate;
-  - whether the floor or the 250 kcal cap applied.
+  - whether the floor or the 250 kcal cap applied, and any rate guardrail.
+  - A protein floor change instead records the Trend Weight then and now, the change in kg, the factor, the Goal, the floor before and after, and the weigh-in count over the last 7 days.
 
-_Decided in: [Nutrition adaptation rules](https://github.com/SandunRathsara/motive/issues/10); [Safety escalation triggers and detection](https://github.com/SandunRathsara/motive/issues/17); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22)._
+_Decided in: [Nutrition adaptation rules](https://github.com/SandunRathsara/motive/issues/10); [Safety escalation triggers and detection](https://github.com/SandunRathsara/motive/issues/17); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Slice 10: Nutrition targets and weekly review](https://github.com/SandunRathsara/motive/issues/28)._
 
 ### 5.6 Health Signals (SIG)
 
@@ -381,7 +396,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
   Nothing else proposes. The user changes targets or the Training Program by editing them directly.
 - **PLAN-2** **Anatomy:** a proposal states what changes (fixed before and after values), why (its **Evidence Snapshot**), the expected effect with a time horizon, and how to reverse it. Each Plan Change has its own number (#n).
 - **PLAN-3** **States:** Proposed → Applied | Declined | Superseded, and Applied → Reverted.
-  - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the weekly target for a Frequency Change.
+  - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the protein floor for a protein proposal, the weekly target for a Frequency Change.
   - A Goal change withdraws any pending nutrition proposal.
   - Proposals never expire with time and can't be edited in place.
 - **PLAN-4** **Actions:**
@@ -468,7 +483,7 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - There is no timed pause and no resume control.
 - **SAFE-5** **Data Warning Signs:**
   - **Sudden weight change:** Trend Weight changes ≥ 3% in either direction within 14 days, under any Goal, with ≥ 6 weigh-ins in the window. It is checked after each weigh-in sync, shows the clinician card and holds no Plan Change.
-  - **Sustained Under-Floor:** the Under-Floor Signal is still raised at 2 consecutive weekly reviews. It escalates from the NUT-10 notice to the clinician-tier disordered-eating card.
+  - **Sustained Under-Floor:** the Under-Floor Signal is still raised at 2 consecutive weekly reviews. It adds the clinician-tier disordered-eating card to the NUT-10 notice; both show while it is raised, and the card follows SAFE-6. A review with the signal not raised clears it.
 - **SAFE-6** **Card frequency:**
   - A data card shows once per episode: from the condition becoming true until it clears. It is dismissible (Dismiss only) and returns only after the condition clears and is raised again.
   - Text cards show every time they match.
@@ -529,16 +544,17 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 | S4 | Set entry, in S3's dock | Enter or adjust a set | Weight, reps, keypad; working/warmup and delete on a logged set |
 | S5 | Session summary | Close the loop | Volume, sets per muscle group, comparison, deterministic "next time" line |
 | S6 | Training Program editor | Write the program | Rotation order, templates, exercises with sets, rep range and increment, weekly target |
-| S7 | Fuel — day | Food log | Pending drafts, Food Entries by Meal Slot, totals, remaining kcal, Logged Day marking |
+| S7 | Fuel — day | Food log | Pending drafts, Food Entries by Meal Slot, totals, remaining kcal, Logged Day status with its reason and marking |
 | S8 | Add food | Capture | Photo · Describe |
 | S9 | Food review | Turn a draft into an entry, or edit an entry | Items, Check badges, portion chips, alternatives, clarify, unresolved fragments, slot and time, Confirm |
 | S10 | Signals | Trust the data; opens from Settings > Health Signals | Connect Apple Health while notRequested, per-signal sparklines and baselines, per-type status, last sync, pull-to-refresh |
 | S11 | Signal detail | Provenance; the Today trend line opens its signal | Samples with source, time, user-entered label; delete this signal's history |
 | S12 | Coach | Ask why | Thread, citation chips, AI label, What the coach can see, Escalation Cards, new thread |
-| S13 | Plan | See and change the plan | Proposed section, current Plan Version, history with diffs and Evidence Snapshots |
+| S13 | Plan | See and change the plan | Proposed section, current Plan Version, history with diffs and Evidence Snapshots, link to the Expenditure detail |
 | S14 | Settings | Control | Targets, Goal, program, Profile, consents, Health Signals (S10), export, delete, Phase 1 report, About |
 | S15 | Onboarding | Set up | ONB-1 inputs, starting estimate |
 | S16 | Recovery | Protect the record | DATA-6 options |
+| S17 | Expenditure detail | See why the kcal target is what it is; opens from Today's kcal target and the Plan header | Known or insufficient estimate, days left out, next review, Under-Floor notice, review history with reasons |
 
 ## 7. Data model
 
@@ -547,7 +563,7 @@ The entities below are indicative. Exact schemas are defined by each slice spec 
 - **Profile:** sex, age and when it was recorded, height, activity level, onboarding weight and its origin (typed / Health, with sample time).
 - **Plan Version:** number, created at, source (*Starting plan* / *Plan Change #n* / *Your edit* / *Revert of #n*), changed fields from → to. The current nutrition targets (Goal, rate preset, kcal target, protein floor) and Training Program are the latest version's state.
 - **Plan Change:** number, kind (kcal / protein / Frequency Change / Deload), direction, state, before and after values, Evidence Snapshot, created at and resolved at.
-- **Nutrition review:** date, raw and smoothed Expenditure Estimate or insufficiency with its shortfall, and whether the Under-Floor Signal was raised.
+- **Nutrition review:** due day, run time, window, raw and smoothed Expenditure Estimate or insufficiency with its shortfall, outcome and Plan Change number per kind, and whether the Under-Floor Signal was raised. The latest smoothed estimate is kept with the review it came from.
 - **Exercise** (built-in library): name, muscle group, equipment, bodyweight flag.
 - **Training Program / Session Template / Template Exercise:** rotation order; working-set count, rep range, load increment and optional rest override on each Template Exercise; progression cache per Template Exercise (Recommended Sets, Stall counters, source session IDs), rebuildable from history.
 - **Workout Session:** template, started at, ended at (null while active), completed, Deload flag (default false), prescription snapshot taken at start. The linked Health workout is derived on read (SIG-9), not stored.
@@ -556,7 +572,7 @@ The entities below are indicative. Exact schemas are defined by each slice spec 
 _Decided in: [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23)._
 - **Food Draft:** capture type, sentence or caption, photo reference, meal time, revision, recognition state, grounded line items.
 - **Food Entry / Food Item:** day, Meal Slot, meal time, provenance (FOOD-10), items with portion, assumptions, user-edited flag, FDC snapshot, up to 3 alternatives.
-- **Logged Day status:** day, user mark (not fully logged / confirmed complete), probably-incomplete flag.
+- **Logged Day status:** day and user mark (not fully logged / confirmed complete). Probably incomplete is computed, not stored.
 - **Health Sample:** the HK-1 provenance DTO. **Signal Availability** and **sync anchors** per type.
 - **Coach Thread / Coach Message:** role, text, mapped citations, created at, closed-by-escalation flag.
 - **Escalation:** Warning Sign id, tier, source, time, overridden.
@@ -632,7 +648,7 @@ Everything else is non-critical. A crash that can't be reproduced is non-critica
 - [ ] At least 1 offline episode: a workout logged in airplane mode and a Food Draft queued, then recognized on reconnect.
 - [ ] At least 1 in-place upgrade runs a schema migration on the real install with no data loss.
 - [ ] An export is taken at the end.
-- [ ] **End:** the first real nutrition review, at the first open after day 14, gives a conclusive result on real data: a proposal or a reasoned "no change". If it returns "insufficient", the dogfood continues day by day, without restarting, until a review is conclusive.
+- [ ] **End:** the first real nutrition review, at the first open after day 14, gives a conclusive result on real data: a proposal or a reasoned "no change". If it returns "insufficient", the dogfood continues, without restarting, until the next scheduled review that is conclusive (7-day cadence, NUT-7).
 - [ ] A short retro: what to keep, what to cut, what slowed you down.
 
 **Device checks outside the dogfood:**

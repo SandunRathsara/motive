@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm, useStore } from '@tanstack/react-form';
-import { useQuery } from '@tanstack/react-query';
-import { activityLevelOptions, calculateCalorieFloor, type ActivityLevel, type Sex } from '@/features/nutrition';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { activityLevelOptions, calculateCalorieFloor, nutritionKeys, type ActivityLevel, type Sex } from '@/features/nutrition';
 import { useCurrentPlan } from '@/features/plan';
 import { useEditProfile, useProfile, type Profile } from '@/features/profile';
 import { dayKey } from '@/lib/utils/time';
@@ -21,6 +21,7 @@ const validate = (draft: ProfileDraft, profile: Profile) => profileFormSchema.sa
 
 /** Settings > Profile (ONB-5). Saving changes the live floor, never the plan's targets. */
 export function useProfileEditor() {
+  const client = useQueryClient();
   const query = useProfile();
   const plan = useCurrentPlan();
   const trend = useQuery({ queryKey: onboardingKeys.referenceWeight, queryFn: () => readReferenceTrendWeight() });
@@ -35,7 +36,9 @@ export function useProfileEditor() {
     const parsed = validate(value, profile);
     if (!parsed.success) return;
     const { sex, heightCm, activityLevel, age } = parsed.data;
-    edit.mutate({ sex, heightCm: Number(heightCm), activityLevel, ...(ageWasChanged(value, profile) ? { age: Number(age) } : {}) });
+    // The floor behind the nutrition screens is derived from the Profile. A failure is shown from `edit.isError`.
+    edit.mutateAsync({ sex, heightCm: Number(heightCm), activityLevel, ...(ageWasChanged(value, profile) ? { age: Number(age) } : {}) })
+      .then(() => client.invalidateQueries({ queryKey: nutritionKeys.all }), () => {});
   } });
   const values = useStore(form.store, (state) => state.values);
   const parsed = profile ? validate(values, profile) : null;

@@ -2,6 +2,8 @@ export { healthSignalTypes } from './health.types';
 export type { HealthSignalType, HealthSample, SignalAvailability, HealthSyncError, SignalValue, SignalProvenance, Coverage, UnknownReason } from './health.types';
 export type { HealthSampleDto } from './health.schemas';
 export { getDailyWeights, getTrendWeight, getLatestKnownTrendWeight, getHealthWorkouts, getHealthCoachingContext, getHealthEvidenceContext } from './services/health-read';
+export { getWeightEvidenceIn } from './services/weight-evidence';
+export { healthKeys } from './hooks/query-keys';
 export type { HealthContextValue, HealthContextComparison, HealthCoachingContext, HealthEvidenceContext } from './health.types';
 export type { HealthReadError } from './health.types';
 export type { HealthWorkout, HealthWorkoutRange } from './services/health-read';
