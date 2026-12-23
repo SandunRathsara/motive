@@ -20,16 +20,16 @@ const retention: Record<AiProvider | 'none', { version: string; copy: string }> 
   },
 };
 
-/** Bump `dataVersion` when what is sent changes. */
+/** Must name everything `RecognitionRequest` and `CoachingRequest` carry. Bump `dataVersion` when what is sent, or what is said about it, changes. */
 const uses: Record<ConsentKind, { dataVersion: number; dataSent: string; withoutIt: string }> = {
   foodRecognition: {
-    dataVersion: 1,
-    dataSent: 'The meal you capture: one photo with its caption, or your sentence, and any correction you type. Photos are shrunk first, without their location or camera details. Only plain food names are looked up in USDA FoodData Central.',
+    dataVersion: 2,
+    dataSent: 'The meal you capture: one photo with its caption, or your sentence, and any sentence you add later. When you clarify an item, its name, preparation and portion go with your words. Photos are shrunk first, without their location or camera details. Only plain food names are looked up in USDA FoodData Central.',
     withoutIt: 'Meals are still saved as drafts. They stay pending, and don’t count toward your day, until you turn recognition on.',
   },
   aiCoach: {
-    dataVersion: 1,
-    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily totals for weight, sleep, HRV, resting heart rate, food and training; food items and sets from the last 7 days or that the answer cites; your Goal, targets, weekly sessions and age in years; your estimated energy expenditure, how closely you followed your targets and your last weekly review; and the plan change you ask about with its evidence. Never photos, names or raw Apple Health samples.',
+    dataVersion: 2,
+    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily figures for weight, sleep, HRV, resting heart rate, food and training, with weight trend and usual ranges; food items, and sets with their exercise and session names, from the last 7 days or that the answer cites; your Goal and its rate, targets, weekly sessions and age in years; your estimated energy expenditure, how closely you followed your targets and your last weekly review; and the plan change you ask about with its evidence. Never photos, your name, app or device names, or raw Apple Health samples.',
     withoutIt: 'Coach still explains plan changes with Motive’s own rules, on this iPhone and offline.',
   },
 };
