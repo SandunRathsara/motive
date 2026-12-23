@@ -102,9 +102,10 @@ test.each([true, false])('a card (saved: %s) stays on screen when the thread can
   jest.mocked(coachRepository.listMessages).mockRejectedValue(new Error('unreadable'));
   await act(async () => { await client.invalidateQueries({ queryKey: coachKeys.thread('t') }); });
   await waitFor(() => expect(client.getQueryState(coachKeys.thread('t'))?.status).toBe('error'));
+  // The query settles before the hook renders again.
+  await waitFor(() => expect(result.current.model).toMatchObject({ status: 'ready', closed: true }));
   const { model } = result.current;
   if (model.status !== 'ready') throw new Error('card hidden');
-  expect(model.closed).toBe(true);
   expect(model.items.at(-1)).toMatchObject({ kind: 'escalation', card: { text: 'Fixed card' } });
 });
 

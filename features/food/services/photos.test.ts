@@ -65,12 +65,14 @@ beforeEach(() => {
   mockFiles.set(pickedUri, jpeg());
 });
 
-// First: once a photo was picked in this launch, a sweep leaves the libraries' files alone.
 test('the launch sweep removes orphaned photos and temporary files, and keeps drafts', async () => {
   mockFiles.set('file:///record/photos/kept.jpg', jpeg());
   mockFiles.set('file:///record/photos/orphan.jpg', jpeg());
   mockFiles.set('file:///record/record.sqlite', jpeg());
-  await photos.sweep(new Set(['kept.jpg']));
+  // A fresh launch: once a photo was picked, a sweep leaves the libraries' files alone.
+  let launch!: typeof photos;
+  jest.isolateModules(() => { launch = jest.requireActual<{ photos: typeof photos }>('./photos').photos; });
+  await launch.sweep(new Set(['kept.jpg']));
   expect([...mockFiles.keys()]).toEqual(['file:///record/photos/kept.jpg', 'file:///record/record.sqlite']);
 });
 

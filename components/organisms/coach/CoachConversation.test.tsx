@@ -22,6 +22,7 @@ function props(changes: Partial<CoachConversationProps> = {}, items: readonly Co
     onSend: jest.fn(async () => 'committed' as const), onAct: jest.fn(async () => 'done' as const), onOpenCitation: jest.fn(), onCardClosed: jest.fn(), onNewThread: jest.fn(), ...changes,
   };
 }
+afterEach(() => { jest.clearAllMocks(); });
 const ask = async (text: string) => {
   await fireEvent.changeText(screen.getByTestId('coach-composer'), text);
   await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
