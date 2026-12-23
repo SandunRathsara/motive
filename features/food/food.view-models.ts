@@ -249,5 +249,6 @@ export function todayIntakeContent(data: TodayIntakeData): TodayIntakeContent {
     yesterdayText: yesterday.entryCount
       ? `Yesterday: ${formatTotal(yesterday.totals.kcal, 'kcal')} · ${formatTotal(yesterday.totals.proteinG, 'g')} protein`
       : yesterday.pendingDraftCount ? `Yesterday: ${plural(yesterday.pendingDraftCount, 'meal')} to review` : 'No food was logged yesterday.',
+    yesterdayDay: yesterday.day,
   };
 }

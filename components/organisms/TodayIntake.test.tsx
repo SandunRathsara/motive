@@ -3,9 +3,9 @@ import type { TodayIntakeViewModel } from '@/features/food/food.types';
 import { intake } from './food/__fixtures__/food';
 import { TodayIntake } from './TodayIntake';
 
-const handlers = () => ({ onOpenKcal: jest.fn(), onOpenFuel: jest.fn(), onAddFood: jest.fn() });
+const handlers = () => ({ onOpenKcal: jest.fn(), onOpenFuel: jest.fn(), onOpenDay: jest.fn(), onAddFood: jest.fn() });
 const ready = (overrides: Partial<Extract<TodayIntakeViewModel, { status: 'ready' }>> = {}): TodayIntakeViewModel => ({
-  status: 'ready', empty: false, intake: intake(), reviewText: null, todayPendingText: null, yesterdayText: 'Yesterday: 2,140 kcal · 132 g protein', ...overrides,
+  status: 'ready', empty: false, intake: intake(), reviewText: null, todayPendingText: null, yesterdayText: 'Yesterday: 2,140 kcal · 132 g protein', yesterdayDay: '2026-11-08', ...overrides,
 });
 
 test('protein and kcal are both buttons that say value and target in words', async () => {
@@ -17,6 +17,8 @@ test('protein and kcal are both buttons that say value and target in words', asy
   expect(h.onOpenFuel).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByTestId('intake-kcal'));
   expect(h.onOpenKcal).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('intake-macros'));
+  expect(h.onOpenFuel).toHaveBeenCalledTimes(2);
   expect(screen.queryByRole('button', { name: 'Log food' })).toBeNull();
 });
 
@@ -46,7 +48,8 @@ test('pending meals flag today and open Fuel', async () => {
 test('an empty new day shows yesterday and one log-food action instead of zeros', async () => {
   const h = handlers();
   await render(<TodayIntake model={ready({ empty: true })} {...h} />);
-  expect(screen.getByText('Yesterday: 2,140 kcal · 132 g protein')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Yesterday: 2,140 kcal · 132 g protein' }));
+  expect(h.onOpenDay).toHaveBeenCalledWith('2026-11-08');
   expect(screen.queryByTestId('intake-kcal')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Log food' }));
   expect(h.onAddFood).toHaveBeenCalledTimes(1);

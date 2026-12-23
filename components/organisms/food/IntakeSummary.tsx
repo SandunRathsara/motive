@@ -14,7 +14,7 @@ function IntakeNumber({ label, value, detail, large, testID, hint, onPress }: {
   </>;
   const spoken = { accessibilityLabel: label, accessibilityValue: { text: `${value.replace('≥', 'at least').replace('—', 'unknown')} ${detail}`.trim() } };
   return onPress
-    ? <Pressable testID={testID} accessibilityRole="button" accessibilityHint={hint} {...spoken} onPress={onPress} className="min-h-14 min-w-[44px] justify-center">{content}</Pressable>
+    ? <Pressable testID={testID} accessibilityRole="button" accessibilityHint={hint} {...spoken} onPress={onPress} className="min-h-14 min-w-[44px] justify-center active:opacity-70">{content}</Pressable>
     : <View testID={testID} accessible accessibilityRole="text" {...spoken} className="min-h-14 justify-center">{content}</View>;
 }
 
@@ -22,8 +22,10 @@ function IntakeNumber({ label, value, detail, large, testID, hint, onPress }: {
 export function IntakeSummary({ intake, onOpenKcal, onOpenProtein }: {
   intake: IntakeViewModel;
   onOpenKcal: () => void;
+  /** Where the food numbers lead; absent on Fuel, which already shows the food. */
   onOpenProtein?: () => void;
 }) {
+  const macros = `Carbs ${intake.carbsText} · Fat ${intake.fatText}`;
   return (
     <View className="gap-3">
       <View className="gap-2">
@@ -34,7 +36,12 @@ export function IntakeSummary({ intake, onOpenKcal, onOpenProtein }: {
         <IntakeNumber label="Energy" value={intake.kcalText} detail={intake.kcalDetail} large={false} testID="intake-kcal" hint="Opens the details" onPress={onOpenKcal} />
         <IntakeMeter progress={intake.kcalProgress} />
       </View>
-      <Text className="text-base text-muted">Carbs {intake.carbsText} · Fat {intake.fatText}</Text>
+      {onOpenProtein
+        ? <Pressable testID="intake-macros" accessibilityRole="button" accessibilityLabel={macros} accessibilityHint="Opens your food"
+          onPress={onOpenProtein} className="min-h-12 min-w-[44px] justify-center active:opacity-70">
+          <Text className="text-base text-muted">{macros}</Text>
+        </Pressable>
+        : <Text className="text-base text-muted">{macros}</Text>}
       {intake.unknownText !== null && <Text className="text-base text-muted">{intake.unknownText}</Text>}
     </View>
   );

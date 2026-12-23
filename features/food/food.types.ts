@@ -196,6 +196,8 @@ export interface TodayIntakeContent {
   todayPendingText: string | null;
   /** "Yesterday: 2,140 kcal · 132 g protein"; used only when `empty`. */
   yesterdayText: string;
+  /** The day key `yesterdayText` opens in Fuel (TODAY-4). */
+  yesterdayDay: string;
 }
 export type TodayIntakeViewModel = Loadable<TodayIntakeContent>;
 export interface FoodUndoViewModel { label: string; accessibilityLabel: string; deadlineMs: number }
