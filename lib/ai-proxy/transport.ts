@@ -35,6 +35,8 @@ export interface ProxyTransport {
   check(options?: { signal?: AbortSignal }): Promise<{ clockOffMs: number }>;
   /** Ends every request in flight as `cancelled` and forgets the learned clock offset. */
   cancelAll(): void;
+  /** Consent for this use was withdrawn: ends its requests in flight as `consentRequired`. */
+  cancelUse(use: ProxyUse): void;
 }
 
 const checkTimeoutMs = 10_000;
@@ -46,7 +48,7 @@ export function createProxyTransport(deps: ProxyTransportDependencies): ProxyTra
   // Origin only: a path here would make the signed path differ from the requested one.
   const origin = /^https:\/\/[^/\s?#]+\/?$/.test(deps.origin ?? '') ? deps.origin!.replace(/\/$/, '') : null;
   let clockOffsetMs = 0;
-  const inFlight = new Set<(code: ProxyErrorCode) => void>();
+  const inFlight = new Map<(code: ProxyErrorCode) => void, ProxyUse | null>();
 
   /** The device can't authenticate without its key, whatever the native reason; Settings shows that reason. */
   const keyed = async <T>(work: Promise<T>): Promise<T> => {
@@ -112,7 +114,7 @@ export function createProxyTransport(deps: ProxyTransportDependencies): ProxyTra
     const cancel = () => stop('cancelled');
     const timer = setTimeout(() => stop('timeout'), call.timeoutMs);
     call.signal?.addEventListener('abort', cancel);
-    inFlight.add(stop);
+    inFlight.set(stop, call.use);
     try { return await Promise.race([exchange(call, controller.signal), stopped]); }
     catch (error) { throw error instanceof ProxyError ? error : new ProxyError('upstream'); }
     finally {
@@ -137,7 +139,10 @@ export function createProxyTransport(deps: ProxyTransportDependencies): ProxyTra
     },
     cancelAll() {
       clockOffsetMs = 0;
-      [...inFlight].forEach((stop) => stop('cancelled'));
+      [...inFlight.keys()].forEach((stop) => stop('cancelled'));
+    },
+    cancelUse(use) {
+      [...inFlight].forEach(([stop, inUse]) => { if (inUse === use) stop('consentRequired'); });
     },
   };
 }

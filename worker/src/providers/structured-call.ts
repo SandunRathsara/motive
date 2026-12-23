@@ -24,7 +24,7 @@ export interface ModelSession {
 
 const codes: Record<FailureKind, WorkerErrorCode> = { timeout: 'timeout', refusal: 'refusal', rateLimit: 'upstream', upstream: 'upstream', invalidOutput: 'invalidOutput' };
 const retryDelayMs = 500;
-const secondTry = '\n\nYour previous answer was cut off or broke a rule above. Answer again: follow every rule and be more concise.';
+export const secondTry = '\n\nYour previous answer was cut off or broke a rule above. Answer again: follow every rule and be more concise.';
 
 export function openModelSession(env: Env, guard: DurableObjectStub<ProxyGuard>, provider: ProviderId): ModelSession {
   const adapter = adapters[provider];

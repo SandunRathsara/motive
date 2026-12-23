@@ -36,6 +36,9 @@ export function acceptCoaching(context: CoachingContext): (json: unknown) => Coa
   };
 }
 
+/** Every prompt and schema of this route, for the dev-only prompt hash. */
+export const coachingPrompts: readonly object[] = [{ system: coachSystemPrompt, schema: coachOutputSchema }];
+
 export const coach = (request: CoachingRequest, model: ModelSession): Promise<CoachingResponse> => model.call({
   name: 'coach_answer', system: coachSystemPrompt, text: JSON.stringify(request), schema: coachOutputSchema,
 }, acceptCoaching(request.context));

@@ -82,7 +82,8 @@ counts as covered only when every ingredient has a record, because one unknown i
 | 5 | `report --meals M --run R` |
 
 Every run resumes: repeat the same command. A run directory is pinned to its Worker, meals, photos, records and
-fixtures; if one changes, start a new directory. Before real meals, the Worker's synthetic log test must have passed.
+fixtures; if one changes, start a new directory. It also stops if the Worker's model, prompts or schemas change. Other
+Worker changes, such as FDC search or model settings, are not detected: don't deploy them mid-run. Before real meals, the Worker's synthetic log test must have passed.
 
 After the first `report`, `unplaced-names.json` lists food names the matcher couldn't place, without saying who used
 them. Rule on them in `adjudications.json` in the run directory. A gate that a ruling could still turn stays pending
@@ -113,7 +114,7 @@ until then. Run `benchmark` again, which resends any correction a ruling shows w
 Not in the shared contract yet; both exist on the dev Worker only.
 
 - Request `x-motive-provider`: `openai` or `anthropic`.
-- Response `x-motive-usage`: `{"provider","model","inputTokens","outputTokens","costUsd"}`, totalled over every upstream
+- Response `x-motive-usage`: `{"provider","model","promptHash","inputTokens","outputTokens","costUsd"}`, totalled over every upstream
   call of the request. Without it on a success the harness stops, because it can't prove which provider answered or what
   it cost.
 

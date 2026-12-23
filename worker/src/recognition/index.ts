@@ -3,7 +3,7 @@ import { WorkerError } from '../errors';
 import type { ModelSession } from '../providers/structured-call';
 import { assembleItem } from './assemble';
 import { acceptExtraction, extractionRequest } from './extract';
-import { createFoodSearch } from './fdc';
+import { createFoodSearch, type Candidate } from './fdc';
 import { acceptMatches, matchRequest, noMatch, type MatchSlot } from './match';
 
 const itemCandidates = 8;
@@ -29,6 +29,25 @@ export function parseRecognitionRequest(json: unknown, bodyBytes: number): Recog
   if (!parsed.success) throw new WorkerError('invalidRequest');
   return parsed.data;
 }
+
+const samplePhoto = { imageBase64: '', caption: 'c' };
+const sampleRequests: RecognitionRequest[] = [
+  { mode: 'photo', ...samplePhoto },
+  { mode: 'sentence', text: 't' },
+  { mode: 'addItem', text: 't' },
+  { mode: 'clarification', text: 't', item: { name: 'n', preparation: null, portion: { text: 'p', amount: null, unit: 'g', grams: null } } },
+  { mode: 'describe', text: 't', original: { type: 'photo', ...samplePhoto } },
+  { mode: 'describe', text: 't', original: { type: 'sentence', text: 'o' } },
+];
+const sampleCandidate: Candidate = {
+  brand: 'b',
+  source: { fdcId: 1, description: 'd', dataType: 'Branded', publicationVersion: 'v', per100g: { kcal: null, proteinG: null, carbsG: null, fatG: null }, gramsPerMl: null },
+};
+/** Every prompt and schema of this route, filled with fixed samples, for the dev-only prompt hash. */
+export const recognitionPrompts: readonly object[] = [
+  ...sampleRequests.map(extractionRequest),
+  { match: matchRequest((['item', 'ingredient'] as const).map((kind) => ({ kind, label: 'l', candidates: [sampleCandidate] }))) },
+];
 
 /** The FR-1 pipeline, shared by all five modes: extract, search FDC, constrained match, deterministic nutrients. */
 export async function recognize(request: RecognitionRequest, model: ModelSession, fdcApiKey: string): Promise<RecognitionResponse> {

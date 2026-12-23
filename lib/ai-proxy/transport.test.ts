@@ -134,6 +134,19 @@ test('timeout, caller abort and delete-all each end a hanging request with their
   expect(signals.every((signal) => signal.aborted)).toBe(true);
 });
 
+test('withdrawing one consent aborts only the requests of that use', async () => {
+  const signals: AbortSignal[] = [];
+  const { transport } = setup({ fetch: (_url, init) => { signals.push(init.signal!); return new Promise(() => {}); } });
+  const coaching = transport.send(request);
+  const recognition = transport.send({ ...request, use: 'foodRecognition' });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  transport.cancelUse('aiCoach');
+  await expect(coaching).rejects.toMatchObject({ code: 'consentRequired' });
+  expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+  transport.cancelAll();
+  await expect(recognition).rejects.toMatchObject({ code: 'cancelled' });
+});
+
 test('a request cancelled before signing never touches the key', async () => {
   const { transport, signer, fetch } = setup();
   const pending = transport.send(request);

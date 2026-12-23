@@ -19,6 +19,8 @@ export const devHeaders = {
 export const usageSchema = z.object({
   provider: providerSchema,
   model: z.string().min(1),
+  /** Of every prompt and schema behind the route. */
+  promptHash: z.string().min(1),
   inputTokens: z.number().int().nonnegative(),
   outputTokens: z.number().int().nonnegative(),
   costUsd: z.number().nonnegative(),
