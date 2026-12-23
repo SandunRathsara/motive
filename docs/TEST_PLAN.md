@@ -152,13 +152,43 @@ Details of the simulator run are in `.maestro/README.md`.
 
 **Fixed:** 28 app bugs, each with a test: coach and Plan data (5), screens (5), food and nutrition (9), training, safety and storage (8), and an Apple Health that never answers (1). Several tests and flows that were wrong or depended on timing were fixed too. No flow needed an app change.
 
-**Open questions for the owner**
-
-- One unreadable workout session in the last 28 days blocks every coach question. One unreadable set is skipped without telling the coach.
-- Unreadable sessions are left out of Train's weekly count without a message, and an unreadable active session blocks Start with nothing to resume.
-- The whole training review waits while a row it needs is unreadable.
-- Undoing a logged set leaves its rest timer running.
-- An unreadable Plan Version now shows no target instead of an older one.
-- Finding a cited meal that was moved reads the whole food history, which could be slow on a very large record.
+**Known limit:** finding a cited meal that was moved reads the whole food history, which could be slow on a very large record.
 
 **Seen once, not reproduced:** a Today navigation test in `app.screens` failed in one run and passed in every later one. Jest also sometimes warns that a worker process didn't exit; TanStack Form's devtools timer causes it in at least two suites.
+
+# Round 2: after the owner's answers
+
+The owner answered the open questions of the first run on 23 December 2026. This round proves the changes that followed.
+
+## What changed
+
+| Decision | Behaviour now |
+|---|---|
+| An unreadable workout must not block the coach | The coach answers. That day and week count as unknown, never as zero. |
+| The app says what it leaves out | One line in Train, the session summary, exercise history and Health Signals. The coach is told how many workouts and sets couldn't be read. |
+| An unreadable unfinished workout is treated as if it didn't exist | Start works. The next start closes the old one as not completed and keeps its row. |
+| An unreadable entry must not hold up the training review | The review runs. A damaged entry can stop a proposal it could have changed, and never causes one. |
+| Undoing a logged set stops its rest timer | Done, on the active workout only. |
+| An unreadable Plan Version shows no target | Confirmed, nothing changed. |
+
+The data sent to the coach changed, so the app asks for AI Coach consent again.
+
+## Automated checks
+
+Order matters: each step only runs when the one before it passes.
+
+| Step | Machine | Run | State |
+|---|---|---|---|
+| 1 | Nemeton | Typecheck, lint, architecture, Jest, Worker and harness | Passed on `d9f066f`: 2,730 Jest, 142 Worker and 44 harness tests |
+| 2 | WolfDen | Build both variants from the final commit. `ios/` is set up for the verification variant, so run a clean owner prebuild first. The build output and scripts of the first run were deleted. | To do |
+| 3 | WolfDen | The flows closest to the changes: `train-session` (now also checks that the rest stops after Undo), `train-resume-chip`, `health-signals`, `coach-chat`, `coach-why`, `coach-warning-sign`, `plan-change-lifecycle` | To do |
+| 4 | WolfDen | The other 16 flows, on two simulators. Close the verification app before owner flows on the same simulator. | To do |
+| 5 | Both | If anything was fixed, repeat steps 1 to 4 on the new commit | To do |
+
+- **Pass:** all 23 flows and every Nemeton gate on one commit.
+- **Time:** about 45 minutes on WolfDen if nothing fails. The first run took about 5 minutes per build and 50 minutes of flows, which two simulators share.
+- **Jest only:** no flow damages a record, so everything about unreadable data rests on the Jest tests, which damage a real one.
+
+## Manual checks
+
+After step 4 passes, the owner works through [MANUAL_TESTS.md](MANUAL_TESTS.md) on a real iPhone: happy paths only, 32 short cases, with a 10-minute core. 22 of them need no Worker.

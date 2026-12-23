@@ -27,6 +27,9 @@ appId: dev.motive.app
     id: "undo-button"
 - assertVisible: "0 of 14 sets"
 - assertNotVisible: "1 of 14 sets"
+# Its rest goes with it (TRN-7).
+- assertNotVisible:
+    id: "rest-line"
 # The undone set is gone entirely; log the three squat sets for real, then finish.
 - runFlow: subflows/log-three-squat-sets.yaml
 # The chat moves on by asking, never by itself: the planned next exercise is the primary tile.
