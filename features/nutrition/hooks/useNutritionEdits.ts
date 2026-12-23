@@ -1,11 +1,17 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { foodKeys } from '@/features/food';
 import { planKeys } from '@/features/plan';
 import { nutritionEdits, NutritionEditError } from '../services/nutrition-edits';
+
+/** Today and Fuel stay mounted and measure intake against the targets, so they are read again too. */
+const refreshTargets = (client: QueryClient) => Promise.all([
+  client.invalidateQueries({ queryKey: planKeys.all }), client.invalidateQueries({ queryKey: foodKeys.intake }),
+]);
 
 export function useEditGoal() {
   const client = useQueryClient();
   const mutation = useMutation({ mutationKey: planKeys.editGoal, mutationFn: nutritionEdits.editGoal,
-    onSuccess: () => client.invalidateQueries({ queryKey: planKeys.all }),
+    onSuccess: () => refreshTargets(client),
   });
   const data = mutation.data;
   const slower = data?.suggestedSlowerPreset;
@@ -29,7 +35,7 @@ function editErrorText(error: Error | null) {
 export function useEditKcalTarget() {
   const client = useQueryClient();
   const mutation = useMutation({ mutationKey: planKeys.editKcalTarget, mutationFn: nutritionEdits.editKcalTarget,
-    onSuccess: () => client.invalidateQueries({ queryKey: planKeys.all }),
+    onSuccess: () => refreshTargets(client),
   });
   return { ...mutation, errorText: editErrorText(mutation.error) };
 }
@@ -37,7 +43,7 @@ export function useEditKcalTarget() {
 export function useEditProteinFloor() {
   const client = useQueryClient();
   const mutation = useMutation({ mutationKey: planKeys.editProteinFloor, mutationFn: nutritionEdits.editProteinFloor,
-    onSuccess: () => client.invalidateQueries({ queryKey: planKeys.all }),
+    onSuccess: () => refreshTargets(client),
   });
   return { ...mutation, errorText: editErrorText(mutation.error) };
 }
