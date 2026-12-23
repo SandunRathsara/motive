@@ -6,7 +6,7 @@ import { healthKeys } from './query-keys';
 
 export function useSignalDetail(type: HealthSignalType) {
   return useQuery<SignalDetailViewModel, HealthReadError>({ queryKey: healthKeys.detail(type), queryFn: async () => {
-    const { samples, availability, available } = await readHealthSnapshot();
-    return signalDetailViewModel(samples, availability, available, type, { now: Date.now() });
+    const { samples, availability, available, skipped } = await readHealthSnapshot(type);
+    return signalDetailViewModel(samples, availability, available, type, { now: Date.now() }, skipped);
   } });
 }

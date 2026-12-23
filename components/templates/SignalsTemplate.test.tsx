@@ -49,3 +49,12 @@ test('Connect progress disables repeats and sync feedback coexists with cached c
   expect(screen.getByText('Couldn’t refresh. Cached history is still available.')).toBeOnTheScreen();
   expect(screen.getByText('Last synced yesterday')).toBeOnTheScreen();
 });
+
+test('readings left out are said in plain text, and nothing is said when none were', async () => {
+  const model: SignalsViewModel = { connectionState: 'requested', signals: [], workouts: [], lastSyncText: 'Last synced today' };
+  const props = { refreshing: false, onRefresh: jest.fn(), onConnect: jest.fn(), onOpenSignal: jest.fn() };
+  await render(<SignalsTemplate {...props} model={{ ...model, skippedText: '2 readings were left out.' }} />);
+  expect(screen.getByText('2 readings were left out.')).toBeOnTheScreen();
+  await screen.rerender(<SignalsTemplate {...props} model={{ ...model, skippedText: null }} />);
+  expect(screen.queryByText(/left out/)).toBeNull();
+});

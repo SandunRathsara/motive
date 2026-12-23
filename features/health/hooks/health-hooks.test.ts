@@ -71,6 +71,38 @@ test('history deletion invalidates list and detail, and blocked deletion leaves 
   expect(result.current.deletion.errorText).toBeUndefined();
 });
 
+test('unreadable cached rows are counted on the list and on their own signal, until that history is deleted', async () => {
+  adapter.authorizationRequested = true;
+  const uuid = (index: number) => `00000000-0000-4000-8000-00000000000${index}`;
+  const hrv: HealthSampleDto = { ...weight(), type: 'hrv', value: 40, unit: 'ms' };
+  for (const sample of [weight(), { ...weight(81), uuid: uuid(2) }, { ...hrv, uuid: uuid(3) }, { ...hrv, uuid: uuid(4) }]) adapter.addSample(sample);
+  await sync.sync('open');
+  const { result } = await renderHook(() => ({
+    signals: useSignals(), weight: useSignalDetail('bodyMass'), hrv: useSignalDetail('hrv'), sleep: useSignalDetail('sleep'),
+    deletion: useDeleteSignalHistory('bodyMass'),
+  }), { wrapper });
+  await waitFor(() => expect(result.current.signals.data?.skippedText).toBeNull());
+  await waitFor(() => expect(result.current.weight.data?.skippedText).toBeNull());
+
+  // Damaged storage: one weight, one HRV sample whose type is gone too, and the sleep status.
+  await db.run('PRAGMA ignore_check_constraints = ON');
+  await db.run("UPDATE health_sample SET source_bundle_id = '' WHERE hk_uuid = ?", [uuid(2)]);
+  await db.run("UPDATE health_sample SET type = 'damaged' WHERE hk_uuid = ?", [uuid(4)]);
+  await db.run("UPDATE signal_availability SET state = 'damaged' WHERE type = 'sleep'");
+  await act(() => queryClient.invalidateQueries());
+  const one = '1 Apple Health reading couldn’t be read and was left out. Apple Health keeps its own data.';
+  const sleepStatus = 'The sync status of 1 signal couldn’t be read, so it may wrongly show as not connected.';
+  await waitFor(() => expect(result.current.signals.data?.skippedText)
+    .toBe(`2 Apple Health readings couldn’t be read and were left out. Apple Health keeps its own data. ${sleepStatus}`));
+  await waitFor(() => expect(result.current.weight.data).toMatchObject({ skippedText: one, days: [{ samples: [{ valueText: '80 kg' }] }] }));
+  await waitFor(() => expect(result.current.sleep.data?.skippedText).toBe(sleepStatus));
+  expect(result.current.hrv.data).toMatchObject({ skippedText: null, days: [{ samples: [{ valueText: '40 ms' }] }] });
+
+  await act(() => result.current.deletion.mutateAsync());
+  await waitFor(() => expect(result.current.weight.data).toMatchObject({ skippedText: null, days: [] }));
+  await waitFor(() => expect(result.current.signals.data?.skippedText).toBe(`${one} ${sleepStatus}`));
+});
+
 test('Today is null without a deviation and a post-commit sync makes exactly one eligible trend available', async () => {
   adapter.authorizationRequested = true;
   const { result } = await renderHook(() => useTodayTrendLine(), { wrapper });

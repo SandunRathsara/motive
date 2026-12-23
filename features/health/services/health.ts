@@ -5,6 +5,7 @@ import { getActiveHealthSync, setActiveHealthSync } from './erase-participant';
 import { createHealthRepository } from './health-repository';
 import { getTrendWeight, healthReadFailure } from './health-read';
 import { healthDayKey } from '../health.utils';
+import type { HealthSignalType } from '../health.types';
 
 /** The erase participant owns the registration; no second reference survives a reset. */
 export function getHealthSync(): HealthSync {
@@ -38,14 +39,16 @@ export async function requestWeightForPrefill() {
   } catch { throw healthReadFailure(); }
 }
 
-export async function readHealthSnapshot() {
+/** Every signal, or only `type`: its skipped counts are then that signal's own. */
+export async function readHealthSnapshot(type?: HealthSignalType) {
   try {
     const available = await getHealthSync().isAvailable();
     return await requireRecord().transaction(async (tx) => {
       const repository = createHealthRepository(tx);
-      const samples = await repository.listSamples();
-      const availability = await repository.listAvailability();
-      return { samples: samples.rows, availability: availability.rows, available };
+      const samples = await repository.listSamples(type);
+      const availability = await repository.listAvailability(type);
+      return { samples: samples.rows, availability: availability.rows, available,
+        skipped: { samples: samples.skippedCount, statuses: availability.skippedCount } };
     });
   } catch { throw healthReadFailure(); }
 }

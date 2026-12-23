@@ -26,6 +26,7 @@ export function SignalDetailTemplate({ model, onDeleteHistory, readFailed, onRet
       {value.known && value.ageText && <Text className="text-base text-muted">{value.ageText}</Text>}
       <SignalStatusText text={model.statusText} />
       <Text className="text-base text-muted">{model.lastSyncText}</Text>
+      {model.skippedText && <Text className="text-base text-muted">{model.skippedText}</Text>}
       {readFailed && <>
         <Text accessibilityLiveRegion="polite" className="text-base text-muted">Couldn’t refresh cached history. Showing the last loaded samples.</Text>
         <ActionButton label="Retry" variant="secondary" onPress={() => onRetry?.()} />

@@ -357,6 +357,7 @@ _Decided in: [Nutrition adaptation rules](https://github.com/SandunRathsara/moti
   - Every value is either known, with its **Signal Provenance**, or unknown, with a reason.
   - Aggregates carry coverage ("5 of 7 nights").
   - The no-data copy reads: "No readable samples in this window. Check Health access and source sync." Never "permission denied" or "0".
+  - Cached samples or sync statuses that can't be read are left out, and S10 and the signal's detail say how many; the text never suggests Apple Health lost them.
 - **SIG-4** **Provenance display:**
   - Detail views show the source name, sample time, the type's last sync and a label on user-entered samples.
   - Today shows a value's age only when it is stale, and a source label only when the source isn't the usual one.

@@ -26,6 +26,7 @@ export function SignalsTemplate({ model, workoutLinks, refreshing, connecting, f
           refreshing={refreshing} onRefresh={onRefresh} />}>
         <Text accessibilityRole="header" className="text-3xl font-semibold text-text">Health Signals</Text>
         <Text className="text-base text-muted">{model.lastSyncText}</Text>
+        {model.skippedText && <Text className="text-base text-muted">{model.skippedText}</Text>}
         {feedbackText && <Text accessibilityLiveRegion="polite" className="text-base text-muted">{feedbackText}</Text>}
         {model.signals.map((signal) => <SignalRow key={signal.type} model={signal} onPress={() => onOpenSignal(signal.type)} />)}
         <HealthWorkoutsList workouts={model.workouts} links={workoutLinks} />

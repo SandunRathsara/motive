@@ -132,11 +132,15 @@ export type TodayTrendLineViewModel = {
   staleAgeText?: string;
 };
 
+/** Stored rows that couldn't be read: cached samples, and signals' sync statuses. */
+export type SkippedHealthRows = { samples: number; statuses: number };
+
 export type SignalsViewModel = {
   connectionState: 'unavailableOnDevice' | 'notRequested' | 'requested';
   signals: readonly SignalRowViewModel[];
   workouts: readonly HealthWorkoutViewModel[];
   lastSyncText: string;
+  skippedText?: string | null;
 };
 
 export type SignalDetailViewModel = {
@@ -147,6 +151,7 @@ export type SignalDetailViewModel = {
   statusText: string;
   days: readonly SignalSampleDayViewModel[];
   lastSyncText: string;
+  skippedText?: string | null;
   deleting?: boolean;
   deleteErrorText?: string;
 };

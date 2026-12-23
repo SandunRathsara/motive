@@ -1,7 +1,7 @@
 import type {
   Coverage, HealthSample, HealthSignalType, SignalAggregateDisplayValue, SignalAvailability,
   SignalDetailViewModel, SignalDisplayValue, SignalSampleDayViewModel, SignalSparklinePoint,
-  SignalStatusViewModel, SignalValue, SignalsViewModel, TodayTrendLineViewModel,
+  SignalStatusViewModel, SignalValue, SignalsViewModel, SkippedHealthRows, TodayTrendLineViewModel,
 } from './health.types';
 import { deriveHealthSignals, healthDayKey, provenanceDisplay, type SignalRulesContext } from './health.utils';
 
@@ -61,7 +61,16 @@ function sparkline(values: readonly SignalValue<number>[]): SignalSparklinePoint
   });
 }
 
-export function signalsViewModel(samples: readonly HealthSample[], availability: readonly SignalAvailability[], available: boolean, context: SignalRulesContext): SignalsViewModel {
+/** Only Motive's cached copy is unreadable, so the text never suggests the reading itself is lost (DATA-6). */
+function skippedText({ samples, statuses }: SkippedHealthRows): string | null {
+  return [
+    samples && `${samples} Apple Health ${samples === 1 ? 'reading couldn’t be read and was' : 'readings couldn’t be read and were'} left out. Apple Health keeps its own data.`,
+    // Without its row a signal reads as never requested, which may be wrong.
+    statuses && `The sync status of ${statuses} ${statuses === 1 ? 'signal couldn’t be read, so it' : 'signals couldn’t be read, so they'} may wrongly show as not connected.`,
+  ].filter(Boolean).join(' ') || null;
+}
+
+export function signalsViewModel(samples: readonly HealthSample[], availability: readonly SignalAvailability[], available: boolean, context: SignalRulesContext, skipped: SkippedHealthRows = { samples: 0, statuses: 0 }): SignalsViewModel {
   const derived = deriveHealthSignals(samples, context);
   const types = ['bodyMass', 'sleep', 'restingHeartRate', 'hrv', 'workout'] as const;
   const workouts = samples.filter((sample): sample is HealthSample & { type: 'workout' } => sample.type === 'workout' && sample.startMs <= context.now);
@@ -95,7 +104,7 @@ export function signalsViewModel(samples: readonly HealthSample[], availability:
   const queryTimes = availability.flatMap((row) => row.lastQueryAt === null ? [] : [row.lastQueryAt]);
   return {
     connectionState: !available ? 'unavailableOnDevice' : signals.some((row) => row.status === 'notRequested') ? 'notRequested' : 'requested',
-    signals, lastSyncText: lastSyncText(queryTimes.length ? Math.max(...queryTimes) : null, context),
+    signals, skippedText: skippedText(skipped), lastSyncText: lastSyncText(queryTimes.length ? Math.max(...queryTimes) : null, context),
     workouts: [...workouts].sort((a, b) => b.startMs - a.startMs).slice(0, 20).map((sample) => ({
       id: sample.id, activityName: workoutActivityName(sample.activityType), timeText: timeText(sample.startMs, context),
       durationText: `${number((sample.endMs - sample.startMs) / 60_000)} min`,
@@ -110,8 +119,9 @@ export function workoutActivityName(raw: number): string {
   } as Record<number, string>)[raw] ?? 'Workout';
 }
 
-export function signalDetailViewModel(samples: readonly HealthSample[], availability: readonly SignalAvailability[], available: boolean, type: HealthSignalType, context: SignalRulesContext): SignalDetailViewModel {
-  const row = signalsViewModel(samples, availability, available, context).signals.find((row) => row.type === type)!;
+export function signalDetailViewModel(samples: readonly HealthSample[], availability: readonly SignalAvailability[], available: boolean, type: HealthSignalType, context: SignalRulesContext, skipped?: SkippedHealthRows): SignalDetailViewModel {
+  const all = signalsViewModel(samples, availability, available, context, skipped);
+  const row = all.signals.find((row) => row.type === type)!;
   const derived = deriveHealthSignals(samples, context);
   const membership = type === 'hrv' || type === 'restingHeartRate' ? derived[type].samples : [];
   const excluded = new Set(derived.sleep.nights.flatMap((night) => night.excluded.flatMap((source) => source.sampleIds)));
@@ -132,7 +142,7 @@ export function signalDetailViewModel(samples: readonly HealthSample[], availabi
       ...(sample.type === 'sleep' && excluded.has(sample.id) && { notUsedThisNight: true }),
     }] });
   }
-  return { type, title: row.title, value: row.value, status: row.status, statusText: row.statusText, lastSyncText: row.lastSyncText,
+  return { type, title: row.title, value: row.value, status: row.status, statusText: row.statusText, lastSyncText: row.lastSyncText, skippedText: all.skippedText,
     days: [...groups.values()].sort((a, b) => b.id.localeCompare(a.id)) };
 }
 

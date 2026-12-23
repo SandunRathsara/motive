@@ -37,6 +37,17 @@ test.each(['sleep', 'hrv', 'restingHeartRate'] as const)('%s daily aggregate sho
   }
 });
 
+test.each([
+  [{ samples: 0, statuses: 0 }, null],
+  [{ samples: 1, statuses: 0 }, '1 Apple Health reading couldn’t be read and was left out. Apple Health keeps its own data.'],
+  [{ samples: 2, statuses: 0 }, '2 Apple Health readings couldn’t be read and were left out. Apple Health keeps its own data.'],
+  [{ samples: 0, statuses: 1 }, 'The sync status of 1 signal couldn’t be read, so it may wrongly show as not connected.'],
+  [{ samples: 1, statuses: 2 }, '1 Apple Health reading couldn’t be read and was left out. Apple Health keeps its own data. The sync status of 2 signals couldn’t be read, so they may wrongly show as not connected.'],
+])('unreadable cached rows are counted in S10 and S11: %j', (skipped, text) => {
+  expect(signalsViewModel([], [], true, context, skipped).skippedText).toBe(text);
+  expect(signalDetailViewModel([], [], true, 'sleep', context, skipped).skippedText).toBe(text);
+});
+
 test('details group by the 04:00 day, keep user-entered labels and mark samples excluded from HRV baselines and sleep nights', () => {
   const early = sample('early', Date.parse('2026-11-08T03:30:00Z'));
   expect(signalDetailViewModel([early], availability, true, 'bodyMass', context).days[0]).toMatchObject({

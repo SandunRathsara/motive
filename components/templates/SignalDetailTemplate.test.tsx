@@ -54,3 +54,11 @@ test('a pending delete cannot be repeated, and a failed delete keeps the record 
   expect(screen.getByText('6 h 20 min')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: "Delete this signal's history" })).toBeEnabled();
 });
+
+test('readings left out are said above the readable history, and nothing is said when none were', async () => {
+  await render(<SignalDetailTemplate model={{ ...model, skippedText: '1 reading was left out.' }} onDeleteHistory={jest.fn()} />);
+  expect(screen.getByText('1 reading was left out.')).toBeOnTheScreen();
+  expect(screen.getByText('6 h 20 min')).toBeOnTheScreen();
+  await screen.rerender(<SignalDetailTemplate model={{ ...model, skippedText: null }} onDeleteHistory={jest.fn()} />);
+  expect(screen.queryByText(/left out/)).toBeNull();
+});
