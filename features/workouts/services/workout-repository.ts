@@ -29,6 +29,14 @@ export interface SetFilter {
   committedBeforeMs?: number;
 }
 
+/** What was skipped, by where it belongs. An unreadable session's own sets are not listed again. */
+export interface UnreadableTraining {
+  /** Completed sessions only: one that never counted, or was never finished, changes no figure. */
+  sessions: { id: string; startedAt: number }[];
+  /** Sets of readable sessions. */
+  sets: { sessionId: string; templateExerciseId: string; startedAt: number }[];
+}
+
 export type SessionPatch = Partial<Pick<WorkoutSession, 'endedAt' | 'completed' | 'deload'>>;
 export type SetPatch = Partial<Pick<SetEntry, 'index' | 'type' | 'loadKg' | 'reps' | 'editedAt'>>;
 
@@ -96,12 +104,37 @@ export function createWorkoutRepository(connection?: SqlConnection) {
         ));
       });
     },
-    /** At most one session may be active; a second is `activeSessionExists`. */
+    /** The sessions and sets that `listSessions` and `listSets` skip, for sessions started in the range (DATA-6). */
+    async listUnreadable({ startedFromMs, startedBeforeMs }: Pick<SessionFilter, 'startedFromMs' | 'startedBeforeMs'> = {}): Promise<UnreadableTraining> {
+      return read(async () => {
+        const clauses: string[] = []; const params: SqlValue[] = [];
+        addClause(clauses, params, 'started_at >= ?', startedFromMs);
+        addClause(clauses, params, 'started_at < ?', startedBeforeMs);
+        const stored = await db().getAll<{ id: string; started_at: number; completed: number }>(`SELECT * FROM workout_session${where(clauses)} ORDER BY started_at`, params);
+        const readable = new Map(stored.filter((row) => workoutSessionRowSchema.safeParse(row).success).map((row) => [row.id, row.started_at]));
+        const sets = await db().getAll<{ session_id: string; template_exercise_id: string }>(
+          `SELECT * FROM set_entry WHERE session_id IN (SELECT id FROM workout_session${where(clauses)}) ORDER BY committed_at, id`, params);
+        return {
+          sessions: stored.filter((row) => row.completed === 1 && !readable.has(row.id)).map((row) => ({ id: row.id, startedAt: row.started_at })),
+          sets: sets.flatMap((row) => {
+            const startedAt = readable.get(row.session_id);
+            return startedAt === undefined || setEntryRowSchema.safeParse(row).success ? []
+              : [{ sessionId: row.session_id, templateExerciseId: row.template_exercise_id, startedAt }];
+          }),
+        };
+      });
+    },
+    /**
+     * At most one session may be active; a second is `activeSessionExists`. An unreadable active one can't be resumed,
+     * so it doesn't count: it is closed as not completed, which frees the slot and keeps its row and sets (DATA-6).
+     */
     async insertSession(input: WorkoutSession): Promise<void> {
       const session = valid(workoutSessionSchema, input);
       return write(async () => {
-        if (session.endedAt === null && await db().getFirst('SELECT id FROM workout_session WHERE ended_at IS NULL')) {
-          throw new WorkoutsError('activeSessionExists');
+        if (session.endedAt === null) {
+          const active = await db().getFirst('SELECT * FROM workout_session WHERE ended_at IS NULL');
+          if (active && workoutSessionRowSchema.safeParse(active).success) throw new WorkoutsError('activeSessionExists');
+          if (active) await db().run('UPDATE workout_session SET ended_at = started_at WHERE ended_at IS NULL');
         }
         await db().run(
           'INSERT INTO workout_session (id, template_id, started_at, ended_at, completed, deload, prescription_json) VALUES (?, ?, ?, ?, ?, ?, ?)',

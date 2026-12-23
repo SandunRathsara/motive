@@ -12,7 +12,7 @@ export { WorkoutsError } from './workouts.errors';
 export type { WorkoutsErrorCode } from './workouts.errors';
 export { exerciseLibraryExportSection } from './services/export-section';
 export { createWorkoutRepository, inWorkoutTransaction, assertWorkoutWritesAllowed } from './services/workout-repository';
-export type { WorkoutRepository, SessionFilter, SetFilter, SessionPatch, SetPatch } from './services/workout-repository';
+export type { WorkoutRepository, SessionFilter, SetFilter, SessionPatch, SetPatch, UnreadableTraining } from './services/workout-repository';
 export { trainingLogExportSection } from './services/training-log-export-section';
 export { workoutsEraseParticipant } from './services/erase-participant';
 export { computeProgression } from './workouts.progression';

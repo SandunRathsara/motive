@@ -140,6 +140,34 @@ test('invalid stored rows are skipped in lists and surface as invalidRows when r
   expect((await repo.listSets()).skippedCount).toBe(1);
 });
 
+test('unreadable training is listed by session start: sessions that counted, and sets of readable sessions', async () => {
+  const db = await database();
+  const repo = createWorkoutRepository(db);
+  await repo.insertSession(session({ endedAt: 2_000, completed: true }));
+  await repo.insertSet(set());
+  await repo.insertSet(set({ id: 'b', index: 1 }));
+  await db.run("INSERT INTO workout_session VALUES ('bad', 't1', 5000, 6000, 1, 0, '{}'), ('uncounted', 't1', 5000, 6000, 0, 0, '{}'), ('running', 't1', 7000, NULL, 0, 0, '{}')");
+  await db.run("INSERT INTO set_entry SELECT 'c', 'bad', template_exercise_id, '', set_index, type, load_kg, reps, committed_at, edited_at FROM set_entry WHERE id = 'a'");
+  expect(await repo.listUnreadable()).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000 }], sets: [] });
+  await db.run("UPDATE set_entry SET exercise_id = '' WHERE id = 'b'");
+  expect(await repo.listUnreadable({ startedBeforeMs: 5_000 })).toEqual({ sessions: [], sets: [{ sessionId: 's1', templateExerciseId: 'te1', startedAt: 1_000 }] });
+  expect(await repo.listUnreadable({ startedFromMs: 5_000 })).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000 }], sets: [] });
+});
+
+test('an unreadable active session doesn’t block a new one: it is closed as not completed, and kept', async () => {
+  const db = await database();
+  const repo = createWorkoutRepository(db);
+  await repo.insertSession(session());
+  await repo.insertSet(set());
+  await db.run("UPDATE workout_session SET prescription_json = '{}' WHERE id = 's1'");
+  await repo.insertSession(session({ id: 's2', startedAt: 9_000 }));
+  expect(await repo.findActiveSession()).toMatchObject({ id: 's2' });
+  expect(await db.getFirst("SELECT ended_at, completed, prescription_json FROM workout_session WHERE id = 's1'")).toEqual({ ended_at: 1_000, completed: 0, prescription_json: '{}' });
+  expect((await repo.listSets()).rows).toHaveLength(1);
+  // A readable one still does.
+  await expect(repo.insertSession(session({ id: 's3', startedAt: 9_500 }))).rejects.toMatchObject({ code: 'activeSessionExists' });
+});
+
 test('storage failures are typed and expose no SQL or paths', async () => {
   const db = await database();
   const repo = createWorkoutRepository(db);

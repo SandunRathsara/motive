@@ -178,7 +178,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Bodyweight exercises record Failed Sets but never Stall or Load Reset.
     - Stall counters restart after a Load Reset; the reset session is the first of a new count.
   - After a Stall, the next Recommended Set is a **Load Reset**: about −10% rounded down to the increment, reps back to the bottom of the range, and one reason line ("Reset after 2 sessions under 6 reps"). A Load Reset is part of the progression rule, never a Plan Change.
-- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. +30 s after the rest has run out gives 30 s from the tap. Logging continues during rest.
+- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. +30 s after the rest has run out gives 30 s from the tap. Logging continues during rest. Undoing a logged set also ends the rest it started.
 - **TRN-8** **Session summary:** volume (kg) from working sets, summing load × reps of loaded sets only; bodyweight working sets count toward sets per muscle group and a separate reps total. Also sets per muscle group, a comparison with the last session of that template, and one deterministic "next time" line built from progression outcomes ("Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set"). It is computed offline. The AI Coach does not generate it.
 - **TRN-9** **Edits:**
   - Sets can be edited mid-session without leaving the screen. Sessions are editable and deletable. Train lists the latest sessions, and **Show older sessions** loads ten more at a time, back to the first.
@@ -547,6 +547,7 @@ _Decided in: [Safety escalation triggers and detection](https://github.com/Sandu
 - **DATA-6** **Recovery:** data is never reset automatically.
   - If the record can't open, fails integrity or migration, or has a newer schema, a blocking recovery screen offers: retry, restore the pre-migration snapshot, share the raw database, or **Erase and start over** behind a typed confirmation.
   - Rows that fail validation are skipped and reported as a count.
+  - An unfinished workout that can't be read is treated as if it didn't exist: nothing offers to resume it, and Start works. The next start closes it as not completed; its row stays in the record.
 - **DATA-7** **No third-party analytics or crash SDK.** Release logs never contain health values, food text, chat content or file paths.
 - **DATA-8** **Gate Metrics and the Phase 1 report:**
   - A small on-device table records only event type, duration, build and timestamp for: Active Input Time per food entry, recognition wait, set-logging duration, and unclean exits. Never health values, food text or chat.

@@ -128,6 +128,19 @@ describe('Train', () => {
     await ready(week);
   });
 
+  test('an unreadable unfinished workout is as good as gone: Start opens a new one', async () => {
+    const { id } = await workoutService.startSession(templateId);
+    await db.run("UPDATE workout_session SET prescription_json = '{}' WHERE id = ?", [id]);
+    const week = await render(useTrainingWeek);
+    await ready(week);
+    expect(week.current.model).toMatchObject({ active: null, recentSessions: [] });
+    let started: string | null = null;
+    await act(async () => { started = await week.current.startTemplate(templateId); });
+    expect(started).not.toBeNull();
+    expect(week.current.errorText).toBeUndefined();
+    await waitFor(() => expect(week.current.model).toMatchObject({ active: { sessionId: started } }));
+  });
+
   test('a relaunch resumes the session with the rest that is still running (TRN-3)', async () => {
     const { id } = await workoutService.startSession(templateId);
     const { set } = await logSquat(id);

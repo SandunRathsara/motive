@@ -383,6 +383,24 @@ describe('useUndo', () => {
     expect(useActiveWorkout.getState().chosenExerciseId).toBe('sq');
   });
 
+  test('undoing a set log ends the rest it started, and leaves another session’s rest alone (TRN-7)', async () => {
+    service.undo.mockResolvedValue(undefined);
+    const store = useActiveWorkout.getState();
+    store.begin('s1');
+    store.startRest(Date.now() + 90_000, 90);
+    const { result } = await renderHook(() => useUndo(), { wrapper });
+    // A set added to a finished session has nothing to return to.
+    await act(async () => { undoWindow.offer({ kind: 'deleteSet', setId: 'old' }, 'Set logged'); });
+    await act(async () => { await result.current.undo(); });
+    expect(useActiveWorkout.getState().restDeadline).not.toBeNull();
+    service.undo.mockRejectedValueOnce(new WorkoutsError('writeFailed'));
+    await act(async () => { undoWindow.offer({ kind: 'deleteSet', setId: 'set-1' }, 'Set logged', Date.now(), 'sq'); });
+    await act(async () => { expect(await result.current.undo()).toBe(false); });
+    expect(useActiveWorkout.getState().restDeadline).not.toBeNull();
+    await act(async () => { expect(await result.current.undo()).toBe(true); });
+    expect(useActiveWorkout.getState()).toMatchObject({ activeSessionId: 's1', chosenExerciseId: 'sq', restDeadline: null, restSeconds: null });
+  });
+
   test('restoring a deleted active session makes it active again', async () => {
     service.undo.mockResolvedValue(undefined);
     undoWindow.offer({ kind: 'restoreSession', session: session(), sets: [] }, 'Session deleted');
