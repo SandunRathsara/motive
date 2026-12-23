@@ -1,0 +1,19 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { CoachConversationViewModel } from '../coach.types';
+import { createCoachId } from '../services/coach-repository';
+import { coachRepository } from '../services/coach';
+import { coachKeys } from './query-keys';
+import { useCoachConversation } from './useCoachConversation';
+
+/** Coach tab: the newest thread, or the empty one New thread opened. An empty thread isn't stored until its first message. */
+export function useCoachTab() {
+  const latest = useQuery({ queryKey: coachKeys.latest, queryFn: () => coachRepository.latestThread() });
+  const [fresh, setFresh] = useState<{ id: string; replaces: string | null }>(() => ({ id: createCoachId(), replaces: null }));
+  const latestId = latest.data?.id ?? null;
+  const threadId = latestId === null || latestId === fresh.id || latestId === fresh.replaces ? fresh.id : latestId;
+  const conversation = useCoachConversation({ threadId });
+  const model: CoachConversationViewModel = latest.isPending ? { status: 'loading' }
+    : latest.isError ? { status: 'error', retry: () => { void latest.refetch(); } } : conversation.model;
+  return { ...conversation, model, threadId, newThread: () => setFresh({ id: createCoachId(), replaces: latestId }) };
+}
