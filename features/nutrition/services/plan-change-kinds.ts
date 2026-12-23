@@ -62,7 +62,6 @@ async function evaluateWith<Snapshot>(
 export const kcalKind: PlanChangeKindDefinition<KcalSnapshot> = {
   id: 'kcal', snapshotSchema: kcalSnapshotSchema,
   fields: ['kcalTarget'], supersededByFields: ['kcalTarget', 'goal', 'ratePreset'],
-  companionState: () => ({ kcalOrigin: 'planChange' }),
   /** A held candidate is recomputed from the latest review's estimate: no new damping step, no new review (NUT-7). */
   evaluate: (tx, now) => evaluateWith(() => readNutritionContext(tx, now), (context) => {
     const review = context.reviews[0];
@@ -83,7 +82,7 @@ export const proteinKind: PlanChangeKindDefinition<ProteinSnapshot> = {
   id: 'protein', snapshotSchema: proteinSnapshotSchema,
   fields: ['proteinFloorG'], supersededByFields: ['proteinFloorG', 'goal'],
   // The next 3 kg is measured from the Trend Weight this floor was computed at (NUT-11).
-  companionState: (change) => ({ proteinBasisWeightKg: change.snapshot.trendWeightNowKg }),
+  alsoSets: (change) => ({ proteinBasisWeightKg: change.snapshot.trendWeightNowKg }),
   evaluate: (tx, now) => evaluateWith(() => readNutritionContext(tx, now), (context) => proteinEvaluation(context, decideProtein(context))),
   explain: explainProteinChange,
 };

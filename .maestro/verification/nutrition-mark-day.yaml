@@ -10,6 +10,9 @@ appId: dev.motive.app.verification
       text: "Insufficient: 11 Logged Days, 5 weigh-ins"
     direction: DOWN
 - tapOn: "Insufficient: 11 Logged Days, 5 weigh-ins"
+- extendedWaitUntil:
+    visible: 'Scenario loaded\.'
+    timeout: 20000
 - launchApp
 - tapOn: "kcal target"
 - assertVisible: "11 of 14 Logged Days, 5 of 8 weigh-ins"

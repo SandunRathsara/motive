@@ -116,6 +116,16 @@ test('missed due dates give one current review', async () => {
   expect((await reviews()).map(({ dueDay }) => dueDay)).toEqual(['2026-12-06']);
 });
 
+test('a period whose review row became unreadable is not run again, and the row is reported', async () => {
+  await seed('nutrition-kcal-decrease');
+  const review = createNutritionReview(db);
+  await review.runIfDue(now);
+  await db.run("UPDATE nutrition_review SET detail_json = '{}'");
+  await review.runIfDue(now + 3_600_000);
+  expect(submitReviewIn).toHaveBeenCalledTimes(1);
+  expect((await createNutritionReads({ connection: db, now: () => now }).expenditure()).skippedText).toMatch(/^1 unreadable entry/);
+});
+
 test('a failure while submitting leaves no partial review, and the next open runs it', async () => {
   await seed('nutrition-kcal-decrease');
   const review = createNutritionReview(db);

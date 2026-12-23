@@ -78,7 +78,7 @@ test.each([
   ['missed periods are not replayed', '2026-12-05', '2026-11-01', '2026-11-15', '2026-11-29'],
   ['a target change restarts the clock', '2026-11-22', '2026-11-20', '2026-11-15', '2026-11-27'],
   ['an edit before day 14 still waits 7 days', '2026-11-15', '2026-11-11', null, '2026-11-18'],
-  ['an early edit never brings a review before day 14', '2026-11-10', '2026-11-03', null, '2026-11-15'],
+  ['an early edit keeps its own 7-day clock past day 14', '2026-11-15', '2026-11-03', null, '2026-11-17'],
 ])('NUT-7 schedule: %s', (_name, today, targetStartDay, lastReviewDay, expected) => {
   expect(nextReviewDay({ today, startedDay: '2026-11-01', targetStartDay, lastReviewDay })).toBe(expected);
 });
@@ -154,7 +154,7 @@ test.each([
   ['the Goal’s factor applies', { trendWeightKg: 83, goal: 'muscleGain' as const }, { status: 'proposal', after: 133, direction: 'down', factorGPerKg: 1.6 }],
   ['a floor that already matches', { trendWeightKg: 77, currentFloorG: 139 }, { status: 'noChange', reason: 'sameFloor' }],
 ])('NUT-11 protein floor: %s', (_name, input, expected) => {
-  expect(evaluateProteinFloor({ trendWeightKg: 80, basisWeightKg: 80, currentFloorG: 144, goal: 'fatLoss', ...input })).toMatchObject(expected);
+  expect(evaluateProteinFloor({ basisWeightKg: 80, currentFloorG: 144, goal: 'fatLoss', ...input })).toMatchObject(expected);
 });
 
 test.each<[GoalSelection, number | null, string | null]>([

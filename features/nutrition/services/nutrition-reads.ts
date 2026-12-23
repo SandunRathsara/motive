@@ -37,7 +37,7 @@ export function createNutritionReads(options: { connection?: SqlExecutor; now?: 
       };
     }),
     expenditure: (): Promise<ExpenditureDetailContent> => withContext((context) => {
-      const { estimate, previousEstimate, reviews, plan, underFloor, floor, skippedReviewCount } = context;
+      const { estimate, previousEstimate, reviews, plan, underFloor, floor, skippedCount } = context;
       const source = reviews.find((review) => review.dueDay === previousEstimate.reviewDueDay);
       return {
         estimate: estimate.status === 'known' ? { known: true, valueText: `${formatKcal(estimate.rawKcal)} per day` }
@@ -46,13 +46,13 @@ export function createNutritionReads(options: { connection?: SqlExecutor; now?: 
         excluded: excludedTexts(estimate.excluded),
         figures: estimate.status === 'known' ? figureRows(estimate) : [],
         usedText: previousEstimate.reviewDueDay === null
-          ? `Your target still uses your starting estimate of ${formatKcal(previousEstimate.kcal)} per day.`
+          ? `${plan.kcalOrigin === 'startingEstimate' ? 'Your target still uses' : 'Your next review with enough data starts from'} your starting estimate of ${formatKcal(previousEstimate.kcal)} per day.`
           : `The latest review${source ? `, on ${formatDay(dayKey(source.ranAt))},` : ''} settled on ${formatKcal(previousEstimate.kcal)} per day. Each review moves halfway toward the newest figure.`,
         targetText: `${formatKcal(plan.kcalTarget)} · ${goalRateText(plan.ratePreset)}`,
         nextReviewText: context.nextReviewDay <= context.today ? 'Next review: the next time you open Motive' : `Next review: from ${formatDay(context.nextReviewDay)}`,
         underFloorText: underFloor.raised ? underFloorText(Math.ceil(floor.kcal)) : null,
         reviews: reviews.map((review) => reviewResultViewModel(review, dayKey(review.ranAt))),
-        skippedText: skippedReviewCount ? `${skippedReviewCount} unreadable ${skippedReviewCount === 1 ? 'review was' : 'reviews were'} skipped and kept in your record.` : null,
+        skippedText: skippedCount ? `${skippedCount} unreadable ${skippedCount === 1 ? 'entry was' : 'entries were'} left out and kept in your record.` : null,
       };
     }),
   };

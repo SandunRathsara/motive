@@ -4,7 +4,7 @@ import { recordWritesAllowed } from '@/store/record-lifecycle';
 import { NutritionReviewError } from '../nutrition.errors';
 import type { LoggedDayMarkValue } from '../nutrition.rules';
 import {
-  loggedDayMarkRowSchema, loggedDayMarkSchema, nutritionEstimateRowSchema, nutritionEstimateSchema, nutritionReviewRowSchema, nutritionReviewSchema,
+  latestDueDayRowSchema, loggedDayMarkRowSchema, loggedDayMarkSchema, nutritionEstimateRowSchema, nutritionEstimateSchema, nutritionReviewRowSchema, nutritionReviewSchema,
   type NutritionEstimate, type NutritionReview,
 } from '../nutrition.schemas';
 
@@ -32,6 +32,11 @@ export function createNutritionRepository(connection?: SqlConnection) {
     },
     /** Newest first. */
     listReviews: () => list(nutritionReviewRowSchema, 'SELECT * FROM nutrition_review ORDER BY due_day DESC'),
+    /** Also counts a review whose row can't be read any more: its period is still used up (DATA-6). */
+    async readLatestDueDay(): Promise<string | null> {
+      const { rows } = await list(latestDueDayRowSchema, 'SELECT MAX(due_day) AS due_day FROM nutrition_review');
+      return rows[0] ?? null;
+    },
     async insertReview(review: NutritionReview) {
       await write(nutritionReviewSchema, review, ({ dueDay, ranAt, rawKcal, smoothedKcal, underFloorRaised, ...detail }) =>
         db().run('INSERT INTO nutrition_review (due_day, ran_at, raw_kcal, smoothed_kcal, under_floor_raised, detail_json) VALUES (?, ?, ?, ?, ?, ?)',

@@ -4,14 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TodayPlanViewModel } from '@/features/plan';
 import { ActionButton } from '@/components/atoms/ActionButton';
 
-export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings, onOpenTargets, onOpenExpenditure, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
+export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
   model: TodayPlanViewModel;
   /** True once a review with a known estimate has run: the "starting estimate" label is gone (ONB-2). */
   estimateReviewed?: boolean;
   onOpenSettings: () => void;
   onOpenTargets: () => void;
   /** The kcal target opens its source, the Expenditure detail (TODAY-4). */
-  onOpenExpenditure: () => void;
+  onEditKcal: () => void;
   onEditProtein: () => void;
   trendLine?: ReactNode;
   /** Open data Escalation Cards (SAFE-6), above everything else. */
@@ -50,7 +50,7 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
       {model.targets && <View className="gap-4 rounded-lg border border-line-soft bg-surface p-6">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">Your targets</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${startingEstimate ? ', starting estimate' : ''}` }}
-          accessibilityHint="Opens your Expenditure Estimate and reviews" onPress={onOpenExpenditure} className="min-h-14 gap-1 py-2">
+          accessibilityHint="Opens your Expenditure Estimate and reviews" onPress={onEditKcal} className="min-h-14 gap-1 py-2">
           <Text selectable className="text-3xl font-semibold text-text">{model.targets.kcalTarget.toLocaleString()} kcal</Text>
           {startingEstimate && <Text className="text-base text-muted">starting estimate</Text>}
         </Pressable>

@@ -2,7 +2,7 @@
 
 ## Slice 10 nutrition flows (written, not run)
 
-`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, the Plan Change card's **Why?**, **Apply** and **Revert**, and Fuel's **Previous day**.
+`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**, which slice 9 must provide under that label.
 
 ## Session UX fix — 14 November 2026
 

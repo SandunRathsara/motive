@@ -72,7 +72,7 @@ export function reviewResultViewModel(review: NutritionReview, day: string): Rev
     floorReached: ['No change', `Your floor of ${formatKcal(review.floorKcal)} stops a lower target.`],
     deadband: ['No change', `Change under ${formatKcal(reviewRules.deadbandKcal)}.`],
     proposed: [`Proposed ${change}`, null],
-    held: [`Waiting: ${change}`, 'Another Plan Change was pending. This one is checked again once that is resolved.'],
+    held: [`Held: ${change}`, 'Another Plan Change was pending at this review.'],
     suppressed: ['No change', 'You passed on or reverted a change in this direction in the last 14 days, so it wasn’t proposed.'],
   };
   const [headline, reason] = reasons[kcal.outcome];
@@ -87,7 +87,7 @@ export function reviewResultViewModel(review: NutritionReview, day: string): Rev
       kcal.guardrail === 'lossTooFast' && 'You’re losing faster than 1% of your body weight per week.',
       kcal.rateUnreachable && slowerPresetText(kcal.suggestedSlowerPreset),
       proteinChange && protein.outcome === 'proposed' && `Protein floor proposed: ${proteinChange}${protein.number === null ? '' : ` · #${protein.number}`}.`,
-      proteinChange && protein.outcome === 'held' && `Protein floor waiting: ${proteinChange}.`,
+      proteinChange && protein.outcome === 'held' && `Protein floor held: ${proteinChange}.`,
     ].filter((line) => typeof line === 'string'),
     estimateText: review.smoothedKcal === null ? null : `Expenditure Estimate ${formatKcal(review.smoothedKcal)} per day`,
     underFloorText: review.underFloorRaised ? underFloorText(review.floorKcal) : null,

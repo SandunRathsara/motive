@@ -20,7 +20,7 @@ export default function TodayRoute() {
     nutritionStatus={<TodayNutritionStatus model={nutrition} />}
     onOpenSettings={() => router.push('/settings')}
     onOpenTargets={() => router.push({ pathname: '/settings', params: { section: 'targets' } })}
-    onOpenExpenditure={() => router.push('/expenditure')}
+    onEditKcal={() => router.push('/expenditure')}
     onEditProtein={() => router.push({ pathname: '/settings/target', params: { field: 'protein' } })}
     training={<TodayTrainingCard model={training.model} busy={training.starting} errorText={training.errorText} onOpen={openSession} />}
     quickAdd={<QuickAddSet model={training.model} busy={training.starting} onPress={openSession} />}

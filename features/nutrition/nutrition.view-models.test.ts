@@ -41,7 +41,7 @@ test('every no-change review states its reason', () => {
 test('a proposal shows its change, number and protein separately; an Under-Floor review carries the fixed notice', () => {
   expect(reviewResultViewModel(review, '2026-11-22')).toMatchObject({ headline: 'Proposed 2,250 → 2,050 kcal · #4', estimateText: 'Expenditure Estimate 2,466 kcal per day', underFloorText: null });
   expect(reviewResultViewModel({ ...review, underFloorRaised: true, protein: { outcome: 'held', number: null, before: 144, after: 137 } }, '2026-11-22')).toMatchObject({
-    details: ['Protein floor waiting: 144 g → 137 g.'], underFloorText: underFloorText(1755),
+    details: ['Protein floor held: 144 g → 137 g.'], underFloorText: underFloorText(1755),
   });
 });
 

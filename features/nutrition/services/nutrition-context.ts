@@ -34,7 +34,8 @@ export interface NutritionContext {
   previousEstimate: { kcal: number; reviewDueDay: string | null };
   /** Newest first. */
   reviews: NutritionReview[];
-  skippedReviewCount: number;
+  /** Unreadable marks and reviews: left out, never silently (DATA-6). */
+  skippedCount: number;
   /** Due when not after `today`. */
   nextReviewDay: string;
   readDays(range: DayRange): Promise<NutritionDay[]>;
@@ -52,8 +53,8 @@ function planForDay(versions: readonly PlanVersion[], day: string): PlanState {
 export async function readNutritionContext(tx: SqlConnection, now: number): Promise<NutritionContext | null> {
   const today = dayKey(now);
   const plans = createPlanRepository(tx);
-  const { rows: versions, skippedCount } = await plans.listVersions();
-  if (skippedCount) throw new NutritionReviewError('invalidRecord', skippedCount);
+  const { rows: versions, skippedCount: skippedVersions } = await plans.listVersions();
+  if (skippedVersions) throw new NutritionReviewError('invalidRecord', skippedVersions);
   if (!versions.length) return null;
   const { profile } = await createProfileRepository(tx).read();
   const starting = await plans.readStartingEstimate();
@@ -66,7 +67,10 @@ export async function readNutritionContext(tx: SqlConnection, now: number): Prom
   const { estimate: saved, skippedCount: skippedEstimates } = await repository.readEstimate();
   // Damping from the starting estimate again would silently undo earlier reviews.
   if (skippedEstimates) throw new NutritionReviewError('invalidRecord', skippedEstimates);
-  const marks = new Map((await repository.listMarks()).rows.map((row) => [row.day, row.mark]));
+  const latestDueDay = await repository.readLatestDueDay();
+  const latestRanDay = reviews.rows[0] ? dayKey(reviews.rows[0].ranAt) : null;
+  const savedMarks = await repository.listMarks();
+  const marks = new Map(savedMarks.rows.map((row) => [row.day, row.mark]));
   const window = reviewWindow(today);
   const weights = await getWeightEvidenceIn(tx, { startDay: window.from, endDay: today }, { now });
 
@@ -95,10 +99,11 @@ export async function readNutritionContext(tx: SqlConnection, now: number): Prom
     }),
     underFloor: underFloor([...earlier, ...days], floor),
     previousEstimate: saved ? { kcal: saved.smoothedKcal, reviewDueDay: saved.reviewDueDay } : { kcal: starting.estimate.valueKcal, reviewDueDay: null },
-    reviews: reviews.rows, skippedReviewCount: reviews.skippedCount,
+    reviews: reviews.rows, skippedCount: reviews.skippedCount + savedMarks.skippedCount,
     nextReviewDay: nextReviewDay({
       today, startedDay, targetStartDay: dayKey(targetStart.createdAt),
-      lastReviewDay: reviews.rows[0] ? dayKey(reviews.rows[0].ranAt) : null,
+      // A device that moved west since the review can put its run on the day before its due day.
+      lastReviewDay: latestDueDay !== null && (latestRanDay === null || latestDueDay > latestRanDay) ? latestDueDay : latestRanDay,
     }),
     readDays,
   };

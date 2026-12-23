@@ -10,33 +10,45 @@ appId: dev.motive.app.verification
       text: "kcal decrease 2,250 → 2,050"
     direction: DOWN
 - tapOn: "kcal decrease 2,250 → 2,050"
+- extendedWaitUntil:
+    visible: 'Scenario loaded\.'
+    timeout: 20000
 # The seeded review is due: it runs on the next open, after the Health refresh attempt.
 - launchApp
 - extendedWaitUntil:
     visible: "kcal target 2,250 → 2,050"
     timeout: 15000
-- tapOn: 'Why\?'
+- tapOn:
+    id: "plan-change-why"
 - assertVisible: ".*21 of 21.*"
 - scrollUntilVisible:
     element:
       text: "Judged at the next review in 7 days."
     direction: DOWN
-- launchApp
-- extendedWaitUntil:
-    visible: "Apply"
-    timeout: 15000
-- tapOn: "Apply"
-- extendedWaitUntil:
-    visible: "Plan v2 · changed today"
-    timeout: 5000
+- scrollUntilVisible:
+    element:
+      id: "plan-change-apply"
+    direction: DOWN
+- tapOn:
+    id: "plan-change-apply"
+- assertVisible:
+    id: "plan-change-revert"
+- tapOn:
+    id: "BackButton"
+- assertNotVisible:
+    id: "recommendation-card"
+- scrollUntilVisible:
+    element: "Plan v2 · changed today"
+    direction: DOWN
 - assertVisible: ".*2,050 kcal.*"
 - assertNotVisible: ".*starting estimate.*"
 - tapOn: "Plan v2 · changed today"
 - scrollUntilVisible:
     element:
-      text: "Revert"
+      id: "revert-1"
     direction: DOWN
-- tapOn: "Revert"
+- tapOn:
+    id: "revert-1"
 - launchApp
 - extendedWaitUntil:
     visible: "Plan v3 · changed today"

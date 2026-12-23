@@ -77,6 +77,7 @@ export const nutritionReviewRowSchema = z.object({
   ...row.detail_json, dueDay: row.due_day, ranAt: row.ran_at, rawKcal: row.raw_kcal, smoothedKcal: row.smoothed_kcal,
   underFloorRaised: row.under_floor_raised === 1,
 })).pipe(nutritionReviewSchema);
+export const latestDueDayRowSchema = z.object({ due_day: dayKeySchema.nullable() }).strict().transform((row) => row.due_day);
 
 /** The latest smoothed Expenditure Estimate and the review it came from. */
 export const nutritionEstimateSchema = z.object({ smoothedKcal: z.number(), reviewDueDay: dayKeySchema, updatedAt: z.number().int() }).strict();

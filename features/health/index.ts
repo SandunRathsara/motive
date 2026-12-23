@@ -3,6 +3,7 @@ export type { HealthSignalType, HealthSample, SignalAvailability, HealthSyncErro
 export type { HealthSampleDto } from './health.schemas';
 export { getDailyWeights, getTrendWeight, getLatestKnownTrendWeight, getHealthWorkouts, getHealthCoachingContext, getHealthEvidenceContext } from './services/health-read';
 export { getWeightEvidenceIn } from './services/weight-evidence';
+export { healthKeys } from './hooks/query-keys';
 export type { HealthContextValue, HealthContextComparison, HealthCoachingContext, HealthEvidenceContext } from './health.types';
 export type { HealthReadError } from './health.types';
 export type { HealthWorkout, HealthWorkoutRange } from './services/health-read';
