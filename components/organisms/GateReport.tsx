@@ -4,8 +4,12 @@ import { ActionButton } from '@/components/atoms/ActionButton';
 
 const eventLabels = new Map([
   ['food_active_input', 'Food active input time'], ['recognition_wait', 'Recognition wait'],
-  ['set_logging', 'Set logging time'], ['unclean_exit', 'Unclean exits'],
+  ['recognition_timeout', 'Recognition cut off at 45 s'], ['recognition_failed', 'Recognition failed'],
+  ['set_logging', 'Set logging time'], ['set_edit', 'Set edit time'], ['unclean_exit', 'Unclean exits'],
 ]);
+const captureLabels = { photo: 'Photo meals', sentence: 'Sentence meals' };
+/** One row per correction count would be noise; the capture summaries cover these types. */
+const isCaptureType = (eventType: string) => /^food_(photo|sentence)_/.test(eventType);
 const seconds = (duration: number | null) => duration === null ? '—' : `${(duration / 1000).toFixed(1)} s`;
 
 export function GateReport({ model }: { model: GateReportViewModel }) {
@@ -34,7 +38,15 @@ export function GateReport({ model }: { model: GateReportViewModel }) {
         </View>
       </View>
       {!report.groups.some((group) => group.count > 0) && <Text className="text-lg text-muted">No metrics recorded yet.</Text>}
-      {report.groups.map((group) => <View key={group.eventType} className="gap-2 rounded-md bg-surface p-4">
+      {report.foodCaptures.map((capture) => <View key={capture.captureType} className="gap-2 rounded-md bg-surface p-4">
+        <Text accessibilityRole="header" className="text-xl font-semibold text-text">{captureLabels[capture.captureType]}</Text>
+        <Text selectable className="text-lg text-text">Count: {capture.count}</Text>
+        <Text selectable className="text-lg text-muted">Median: {seconds(capture.medianMs)}</Text>
+        <Text selectable className="text-lg text-muted">p90: {seconds(capture.p90Ms)}</Text>
+        <Text selectable className="text-lg text-muted">Median corrections: {capture.medianCorrections ?? '—'}</Text>
+        <Text selectable className="text-lg text-muted">Left and resumed, not in the medians: {capture.resumedCount}</Text>
+      </View>)}
+      {report.groups.filter((group) => !isCaptureType(group.eventType)).map((group) => <View key={group.eventType} className="gap-2 rounded-md bg-surface p-4">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">{eventLabels.get(group.eventType) ?? group.eventType}</Text>
         <Text selectable className="text-lg text-text">Count: {group.count}</Text>
         {group.eventType !== 'unclean_exit' && <>
