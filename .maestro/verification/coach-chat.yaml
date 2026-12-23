@@ -15,7 +15,11 @@ appId: dev.motive.app.verification
 - tapOn:
     id: "coach-send"
 # Nothing is sent before consent; Not now keeps the draft.
-- assertVisible: "Turn on AI Coach?"
+- assertVisible: 'Turn on AI Coach\?'
+# The terms are long, so both choices start below the fold.
+- scrollUntilVisible:
+    element: "Not now"
+    direction: DOWN
 - tapOn: "Not now"
 - assertNotVisible:
     id: "coach-answer"
@@ -30,6 +34,10 @@ appId: dev.motive.app.verification
 - extendedWaitUntil:
     visible: "Your plan is 4 sessions per week.*"
     timeout: 10000
+# Dragging the thread closes the keyboard, so the whole thread fits and the header is back in reach.
+- swipe:
+    start: "50%,20%"
+    end: "50%,35%"
 - tapOn: "Source: Plan v1"
 - assertVisible: "These are the values in your record now."
 - assertVisible: "Weekly sessions.*"
@@ -51,7 +59,10 @@ appId: dev.motive.app.verification
 - extendedWaitUntil:
     visible: "The coach’s answer didn’t match your data, so it isn’t shown."
     timeout: 10000
-- hideKeyboard
+# hideKeyboard drags from the middle of the screen, which is the composer here. Drag the thread instead.
+- swipe:
+    start: "50%,20%"
+    end: "50%,35%"
 - tapOn:
     id: "tab-index"
 - tapOn: "Settings"
@@ -59,7 +70,10 @@ appId: dev.motive.app.verification
     element: "AI Coach"
     direction: DOWN
 - tapOn: "AI Coach"
-- assertVisible: "Turn off AI Coach?"
+- assertVisible: 'Turn off AI Coach\?'
+- scrollUntilVisible:
+    element: "Turn off"
+    direction: DOWN
 - tapOn: "Turn off"
 - scrollUntilVisible:
     element: "What the coach can see"

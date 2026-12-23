@@ -28,7 +28,7 @@ appId: dev.motive.app.verification
     timeout: 20000
 - assertVisible:
     id: "food-totals"
-    text: "78 kcal · protein 6 g"
+- assertVisible: "78 kcal · protein 6 g"
 - tapOn:
     id: "food-confirm"
 - assertVisible: "78 kcal.*"

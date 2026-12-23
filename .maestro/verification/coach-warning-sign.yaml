@@ -11,9 +11,11 @@ appId: dev.motive.app.verification
 - inputText: "I get chest pain when I run"
 - tapOn:
     id: "coach-send"
-- assertNotVisible: "Turn on AI Coach?"
+- assertNotVisible: 'Turn on AI Coach\?'
 - assertVisible: "This could need urgent care.*"
-- assertVisible: ".*Not sent"
+- scrollUntilVisible:
+    element: ".*Not sent"
+    direction: UP
 - assertVisible: "This conversation is closed."
 - assertNotVisible:
     id: "coach-composer"

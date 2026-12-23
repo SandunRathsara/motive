@@ -23,15 +23,13 @@ appId: dev.motive.app.verification
 - assertNotVisible: "455 kcal.*"
 - tapOn:
     id: "meals-to-review"
-- assertVisible:
-    id: "food-draft-row"
+- runFlow: ../subflows/reveal-food-draft.yaml
 # No assertion between the two taps: the toast lasts only 5 s.
 - tapOn:
     id: "food-draft-discard"
 - tapOn:
     id: "undo-button"
-- assertVisible:
-    id: "food-draft-row"
+- runFlow: ../subflows/reveal-food-draft.yaml
 # Left alone, the discard stands.
 - tapOn:
     id: "food-draft-discard"
@@ -39,6 +37,8 @@ appId: dev.motive.app.verification
     notVisible:
       id: "undo-button"
     timeout: 10000
-- assertVisible: "Nothing logged yet today."
+- scrollUntilVisible:
+    element: "Nothing logged yet today."
+    direction: DOWN
 - assertNotVisible:
     id: "food-draft-row"

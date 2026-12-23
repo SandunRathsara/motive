@@ -2,8 +2,9 @@
 
 ## Selector rules found by reading the source — 23 December 2026 (not yet confirmed on a simulator)
 
-- A control behind a pinned bar still counts as fully visible, so `scrollUntilVisible` can stop there and the tap lands on the bar. Add `centerElement: true` before tapping anything in a form with a pinned action.
+- A control behind a pinned bar still counts as fully visible, so `scrollUntilVisible` can stop there and the tap lands on the bar. `centerElement: true` does **not** clear it: in Maestro 2.12, `direction: DOWN` accepts any element whose centre is below about 30% of the screen, even one only 10% visible, so it can stop earlier than a plain scroll. Before tapping near a pinned bar, follow the scroll with an explicit `swipe` that starts above the bar (see `verification/food-photo.yaml` and `subflows/reveal-food-draft.yaml`).
 - React Native puts a `Text`'s `testID` on its container view and its words on a child element. Don't combine `id:` and `text:` for a plain `Text`; assert them separately. A `Pressable` or an `accessible` view carries both.
+- `hideKeyboard` drags from the middle of the screen, so it fails when that point isn't in a scroll view that closes the keyboard (the Coach composer sits there). Swipe the scroll view itself.
 - **Scenario loaded.** shows at the top of the scenario list, screens above the nutrition rows. After tapping one of those, wait for the row itself with `selected: true`, then scroll up to the notice. Those rows are far down Settings, so give the scroll more than its default 20 s.
 
 ## Chat workout logger: flows updated, not yet run

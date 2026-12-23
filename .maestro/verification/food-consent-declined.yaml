@@ -29,6 +29,7 @@ appId: dev.motive.app.verification
 # Agreeing later sends the waiting draft by itself.
 - tapOn:
     id: "meals-to-review"
+- runFlow: ../subflows/reveal-food-draft.yaml
 - tapOn:
     id: "food-draft-enable"
 - scrollUntilVisible:

@@ -8,15 +8,20 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "Frequency Change down: 2 of 4 sessions for 3 weeks"
     direction: DOWN
+    timeout: 90000
 - tapOn: "Frequency Change down: 2 of 4 sessions for 3 weeks"
 - extendedWaitUntil:
-    visible: "Scenario loaded."
+    visible: 'Scenario loaded\.'
     timeout: 20000
 - tapOn:
     id: "BackButton"
 - scrollUntilVisible:
     element: "Why\\?"
     direction: DOWN
+# A control behind the pinned quick-adds still counts as visible: lift it clear of them before the tap.
+- swipe:
+    start: "50%,65%"
+    end: "50%,35%"
 - tapOn: "Why\\?"
 # The deterministic explanation is there first, without consent.
 - assertVisible: "Plan Change #1"
@@ -24,9 +29,13 @@ appId: dev.motive.app.verification
     element:
       id: "ask-coach"
     direction: DOWN
+# It is the last thing on the page: go to the end, clear of the pinned Apply and Not now.
+- swipe:
+    start: "50%,70%"
+    end: "50%,20%"
 - tapOn:
     id: "ask-coach"
-- assertVisible: "Turn on AI Coach?"
+- assertVisible: 'Turn on AI Coach\?'
 - scrollUntilVisible:
     element: "Agree and turn on"
     direction: DOWN

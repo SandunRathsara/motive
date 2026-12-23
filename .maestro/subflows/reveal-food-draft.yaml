@@ -1,0 +1,11 @@
+appId: dev.motive.app.verification
+---
+# On Fuel, brings the only waiting meal and its actions clear of the pinned Add food bar. The day's status and totals
+# push the row below the fold, and a control behind the bar still counts as visible, so end with a swipe to the page's end.
+- scrollUntilVisible:
+    element:
+      id: "food-draft-row"
+    direction: DOWN
+- swipe:
+    start: "50%,70%"
+    end: "50%,20%"

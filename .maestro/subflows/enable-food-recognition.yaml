@@ -5,7 +5,7 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "Food recognition"
     direction: DOWN
-    centerElement: true
+    timeout: 60000
 - tapOn: "Food recognition"
 - scrollUntilVisible:
     element: "Agree and turn on"

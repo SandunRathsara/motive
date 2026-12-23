@@ -33,11 +33,14 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "2 portion of Rice"
     direction: DOWN
-    centerElement: true
+# A chip behind the pinned Confirm bar still counts as visible: lift it clear before the tap.
+- swipe:
+    start: "50%,60%"
+    end: "50%,40%"
 - tapOn: "2 portion of Rice"
 - assertVisible:
     id: "food-totals"
-    text: "1,336 kcal · protein .*"
+- assertVisible: "1,336 kcal · protein .*"
 - tapOn:
     id: "food-confirm"
 # --- End of the asserted segment. ---

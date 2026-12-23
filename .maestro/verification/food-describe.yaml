@@ -23,7 +23,7 @@ appId: dev.motive.app.verification
 - assertVisible: "AI, uses your data"
 - assertVisible:
     id: "food-totals"
-    text: "455 kcal · protein 9 g"
+- assertVisible: "455 kcal · protein 9 g"
 - tapOn:
     id: "food-confirm"
 # --- End of the asserted segment. ---
