@@ -41,7 +41,7 @@ export type CoachOverviewViewModel =
   | { status: 'ready'; changes: readonly ExplainedChangeViewModel[] };
 
 export interface AskCoachViewModel {
-  /** `consent` opens the consent screen; `disabled` always carries a reason (COACH-6). */
+  /** `consent` opens the consent sheet first; `disabled` says why once that is known (COACH-6). */
   status: 'ask' | 'consent' | 'disabled';
   reasonText: string | null;
 }

@@ -13,9 +13,12 @@ export const fallbackReasonByProxyCode: Record<ProxyErrorCode, FallbackReason> =
   fdcUnavailable: 'unavailable', offline: 'offline', consentRequired: 'consentRequired', notConfigured: 'notConfigured', cancelled: 'interrupted',
 };
 
-/** Refused before the model saw anything: the question is truthfully "not sent". */
+/**
+ * Refused before the model saw anything: the question is truthfully "not sent". `offline` isn't here, because the
+ * connection may have dropped after the question left.
+ */
 export const neverReachedModel: ReadonlySet<ProxyErrorCode> = new Set<ProxyErrorCode>([
-  'unauthorized', 'clockSkew', 'capReached', 'disabled', 'payloadTooLarge', 'invalidRequest', 'offline', 'consentRequired', 'notConfigured',
+  'unauthorized', 'clockSkew', 'capReached', 'disabled', 'payloadTooLarge', 'invalidRequest', 'consentRequired', 'notConfigured',
 ]);
 /** Refused on the device: nothing left it, so What the coach can see keeps the previous request. */
-export const neverLeftDevice: ReadonlySet<ProxyErrorCode> = new Set<ProxyErrorCode>(['offline', 'consentRequired', 'notConfigured']);
+export const neverLeftDevice: ReadonlySet<ProxyErrorCode> = new Set<ProxyErrorCode>(['consentRequired', 'notConfigured']);

@@ -5,6 +5,7 @@ import { planEraseParticipant } from '@/features/plan';
 import { workoutsEraseParticipant } from '@/features/workouts';
 import { consentEraseParticipant } from '@/features/consent';
 import { aiProxyEraseParticipant } from '@/features/ai-proxy';
+import { coachEraseParticipant } from '@/features/coach';
 
 /** The record tree and Query caches are built in to the eraser. */
 export const eraseParticipants: readonly EraseParticipant[] = [
@@ -14,4 +15,5 @@ export const eraseParticipants: readonly EraseParticipant[] = [
   workoutsEraseParticipant,
   consentEraseParticipant,
   aiProxyEraseParticipant,
+  coachEraseParticipant,
 ];

@@ -13,7 +13,7 @@ import type { BlockedReason, CoachAccess, CoachItemViewModel, CoachThreadRowView
 
 const goalLabels = { fatLoss: 'Fat Loss', maintenance: 'Maintenance', muscleGain: 'Muscle Gain' } as const;
 const changeStateText: Record<PlanChangeState, string> = {
-  proposed: 'Waiting for your decision', applied: 'Applied', declined: 'Declined', superseded: 'Superseded', reverted: 'Reverted',
+  proposed: 'Waiting for your decision', applied: 'Applied', declined: 'Not now', superseded: 'Replaced', reverted: 'Reverted',
 };
 
 export const sourceKey = (citation: Pick<Citation, 'kind' | 'id'>) => `${citation.kind}:${citation.id}`;
@@ -103,8 +103,9 @@ export function formatMoment(ms: number): string {
   return `${formatDay(iso.slice(0, 10))} at ${iso.slice(11, 16)}`;
 }
 
+const shorten = (text: string, limit = 80) => (text.length <= limit ? text : `${text.slice(0, limit).trimEnd()}…`);
 export const threadRow = (thread: CoachThreadSummary): CoachThreadRowViewModel => ({
-  id: thread.id, title: thread.planChangeNumber === null ? thread.firstQuestion ?? 'Conversation' : `Plan Change #${thread.planChangeNumber}`,
+  id: thread.id, title: thread.planChangeNumber === null ? shorten(thread.firstQuestion ?? 'Conversation') : `Plan Change #${thread.planChangeNumber}`,
   detail: [formatDay(dayKey(thread.createdAt)), ...(thread.closedByEscalation ? ['Ended with a safety card'] : [])].join(' · '),
 });
 

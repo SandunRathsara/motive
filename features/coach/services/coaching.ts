@@ -1,17 +1,12 @@
-import { ProxyError, type CoachingService } from '@/lib/contracts/ai-proxy';
+import { createCoachingService } from '@/features/ai-proxy';
+import type { CoachingService } from '@/lib/contracts/ai-proxy';
 
-/** Fails closed until the AI-1 provider amendment is recorded: nothing leaves the device (COACH-8). */
-const notConfigured: CoachingService = { ask: () => Promise.reject(new ProxyError('notConfigured')) };
-
-function compose(): CoachingService {
-  // D5: `process.env` is inlined at build time, so owner bundles drop this branch and never include the module.
-  if (process.env.EXPO_PUBLIC_APP_VARIANT === 'verification') {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import would ship the scripted adapter to owners.
-    const scripted = require('./scripted-coaching') as typeof import('./scripted-coaching');
-    return scripted.scriptedCoaching;
-  }
-  return notConfigured;
-}
-
-/** The only place the app's CoachingService is chosen. */
-export const coachingService: CoachingService = compose();
+/**
+ * The only place the app's CoachingService is chosen: slice 7's signing client, or the scripted adapter in the
+ * verification variant (D5). The variable is spelled out so the bundler folds the comparison and drops the `require`
+ * from owner bundles; the architecture check keeps every other file away from the scripted module.
+ */
+export const coachingService: CoachingService = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification'
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- a static import would ship the scripted adapter to owners.
+  ? (require('./scripted-coaching') as typeof import('./scripted-coaching')).scriptedCoaching
+  : createCoachingService();

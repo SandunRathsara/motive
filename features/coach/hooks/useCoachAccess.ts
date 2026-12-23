@@ -1,44 +1,32 @@
-import { useConsent, type ConsentStatus, type ConsentViewModel } from '@/features/consent';
-import { isVerification } from '@/lib/build';
+import { useConsent, type ConsentStatus } from '@/features/consent';
+import { isVerification, workerUrl } from '@/lib/build';
 import { useOnline } from '@/lib/native/connectivity';
 import { fallbackReasonText } from '../coach.fallback';
 import type { AskCoachViewModel, CoachAccess } from '../coach.types';
 
-/** `scripted`: the verification variant answers from its scripted adapter whether or not a provider is recorded (D5). */
-export function coachAccess(input: { provider: string | null; status: ConsentStatus | 'loading'; online: boolean; scripted?: boolean }): CoachAccess {
-  if (input.provider === null && !input.scripted) return { state: 'notConfigured', reasonText: fallbackReasonText.notConfigured };
-  if (input.status === 'loading') return { state: 'loading', reasonText: null };
-  if (!input.online) return { state: 'offline', reasonText: 'You’re offline. Questions can’t be sent, and nothing is queued.' };
-  if (input.status === 'termsChanged') return { state: 'consentNeeded', reasonText: 'The AI Coach terms changed. Review them to keep asking questions.' };
-  if (input.status !== 'granted') return { state: 'consentNeeded', reasonText: 'AI Coach is off. Turn it on to ask questions.' };
+/** `configured`: this build has a provider and a Worker address, or answers from the scripted adapter (D5). */
+export function coachAccess({ configured, status, online }: { configured: boolean; status: ConsentStatus | 'loading'; online: boolean }): CoachAccess {
+  if (!configured) return { state: 'notConfigured', reasonText: fallbackReasonText.notConfigured };
+  if (status === 'loading') return { state: 'loading', reasonText: null };
+  if (!online) return { state: 'offline', reasonText: 'You’re offline. Questions can’t be sent, and nothing is queued.' };
+  if (status === 'termsChanged') return { state: 'consentNeeded', reasonText: 'The AI Coach terms changed. Review them to keep asking questions.' };
+  if (status !== 'granted') return { state: 'consentNeeded', reasonText: 'AI Coach is off. Turn it on to ask questions.' };
   return { state: 'ready', reasonText: null };
 }
 
 export function useCoachAccess(): CoachAccess {
   const { status, terms } = useConsent('aiCoach');
-  return coachAccess({ status, provider: terms.provider, online: useOnline(), scripted: isVerification });
+  const online = useOnline();
+  return coachAccess({ status, online, configured: isVerification || (terms.provider !== null && workerUrl !== undefined) });
 }
 
-/** COACH-3. On a revocation the coach service itself stops a request on its way and empties What the coach can see. */
-export function useAiCoachConsent(): ConsentViewModel & { configured: boolean } {
-  const consent = useConsent('aiCoach');
-  return { ...consent, configured: consent.terms.provider !== null || isVerification };
+/** "Ask the coach" on a Plan Change's explanation (PLAN-4): with consent it asks, without it the consent sheet opens first. */
+export function askCoach(access: CoachAccess, planChangeNumber: number | null): AskCoachViewModel {
+  if (planChangeNumber === null) return { status: 'disabled', reasonText: null };
+  switch (access.state) {
+    case 'ready': return { status: 'ask', reasonText: null };
+    case 'consentNeeded': return { status: 'consent', reasonText: access.reasonText };
+    case 'loading': case 'offline': case 'notConfigured': return { status: 'disabled', reasonText: access.reasonText };
+  }
 }
-
-const consentText: Record<ConsentStatus | 'loading', string> = {
-  loading: 'Loading…', granted: 'On', notAsked: 'Off', revoked: 'Off', termsChanged: 'Off · terms changed',
-};
-/** Settings rows (DATA-9). */
-export function useAiCoachSettings() {
-  const { status, configured } = useAiCoachConsent();
-  return { statusText: configured ? consentText[status] : 'Not set up yet' };
-}
-
-/** "Ask the coach" on a Plan Change's explanation (PLAN-4): online with consent it asks, without consent it opens the consent screen. */
-export function useAskCoach(planChangeNumber: number | null): AskCoachViewModel {
-  const access = useCoachAccess();
-  if (planChangeNumber === null || access.state === 'loading') return { status: 'disabled', reasonText: access.reasonText };
-  if (access.state === 'ready') return { status: 'ask', reasonText: null };
-  if (access.state === 'consentNeeded') return { status: 'consent', reasonText: access.reasonText };
-  return { status: 'disabled', reasonText: access.reasonText };
-}
+export const useAskCoach = (planChangeNumber: number | null): AskCoachViewModel => askCoach(useCoachAccess(), planChangeNumber);
