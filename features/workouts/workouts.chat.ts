@@ -23,7 +23,9 @@ export type ChatAnswer =
   | { type: 'skip'; templateExerciseId: string }
   | { type: 'browse' }
   | { type: 'back' }
-  | { type: 'finish' };
+  | { type: 'finish' }
+  /** Leave a finished session that was being corrected. */
+  | { type: 'done' };
 
 export interface ChatTile {
   key: string;
@@ -75,7 +77,7 @@ export interface ChatViewModel {
   thread: ThreadItem[];
   /** The current question, also announced to VoiceOver when it changes. */
   prompt: string;
-  dock: DockPrompt | null;
+  dock: DockPrompt;
   /** A set is being committed: the dock stays as it was, disabled, until the commit is known. */
   busy: boolean;
 }
@@ -208,7 +210,7 @@ function buildThread(session: ActiveSessionContent, current: SessionExerciseView
 
 // ---- The current question ----
 
-interface Question { prompt: string; dock: DockPrompt | null }
+interface Question { prompt: string; dock: DockPrompt }
 
 const logTile = (key: string, exercise: SessionExerciseView, { loadKg, reps }: SetValues, detail: string) =>
   tile(key, setText(loadKg, reps), { type: 'log', templateExerciseId: exercise.templateExerciseId, setType: 'working', loadKg, reps }, detail, chatCopy.logSet(loadKg, reps));
@@ -221,8 +223,8 @@ function entry(exercise: SessionExerciseView, key: string, values: Pick<SetEntry
   return { kind: 'entry', key, tiles, form: { title: `${exercise.name} · ${label}`, templateExerciseId, bodyweight, incrementKg, ...values } };
 }
 
-/** "Something else", a warmup or an extra set: weight and reps, starting from the closest known values. */
-function askForEntry(exercise: SessionExerciseView, type: SetType, pending: PendingSet | null): Question {
+/** "Something else", a warmup, an extra set or one added after the finish: weight and reps, starting from the closest known values. */
+function askForEntry(exercise: SessionExerciseView, type: SetType, pending: PendingSet | null, active: boolean): Question {
   const before = exercise.sets;
   const label = setLabel(type, before, exercise.workingSets);
   const kept = pending?.templateExerciseId === exercise.templateExerciseId && pending.setType === type ? pending : null;
@@ -230,9 +232,11 @@ function askForEntry(exercise: SessionExerciseView, type: SetType, pending: Pend
   const previous = type === 'warmup' || exercise.complete ? lastOf(before, type) : null;
   const { loadKg, reps } = kept ?? previous
     ?? (type === 'warmup' ? { loadKg: null, reps: exercise.repRange.min } : suggest(exercise, before));
+  // A finished session has no set question to offer the warmup beside. Not while a failed set keeps its values (DATA-2).
+  const warmup = !active && type === 'working' && pending?.status !== 'failed' ? [enterTile(exercise, 'warmup', chatCopy.warmupInstead)] : [];
   return {
     prompt: type === 'warmup' ? chatCopy.warmup(label) : chatCopy.enterSet(label),
-    dock: entry(exercise, `enter:${exercise.templateExerciseId}:${type}`, { setId: null, type, loadKg, reps }, label, [backTile]),
+    dock: entry(exercise, `enter:${exercise.templateExerciseId}:${type}`, { setId: null, type, loadKg, reps }, label, [...warmup, backTile]),
   };
 }
 
@@ -312,7 +316,6 @@ function ask(session: ActiveSessionContent, current: SessionExerciseView | null,
       }
     }
   }
-  if (!session.active) return { prompt: chatCopy.correcting, dock: null };
   if (focus?.kind === 'browse') {
     const others = session.exercises.filter((exercise) => exercise !== current);
     return {
@@ -320,7 +323,10 @@ function ask(session: ActiveSessionContent, current: SessionExerciseView | null,
       dock: {
         kind: 'tiles', primary: null,
         tiles: [
-          ...others.map((exercise) => tile(exercise.templateExerciseId, exercise.name, { type: 'choose', templateExerciseId: exercise.templateExerciseId },
+          ...others.map((exercise) => tile(exercise.templateExerciseId, exercise.name,
+            // Adding to a finished session goes straight to weight and reps: no exercise is in progress there.
+            session.active ? { type: 'choose', templateExerciseId: exercise.templateExerciseId }
+              : { type: 'enter', templateExerciseId: exercise.templateExerciseId, setType: 'working' },
             exercise.complete ? chatCopy.exerciseDone : exercise.progressText)),
           backTile,
         ],
@@ -329,7 +335,7 @@ function ask(session: ActiveSessionContent, current: SessionExerciseView | null,
   }
   if (focus?.kind === 'enter') {
     const exercise = session.exercises.find((candidate) => candidate.templateExerciseId === focus.templateExerciseId);
-    if (exercise) return askForEntry(exercise, focus.setType, pending);
+    if (exercise) return askForEntry(exercise, focus.setType, pending, session.active);
   }
   if (pending?.status === 'failed') {
     const { templateExerciseId, setType, loadKg, reps } = pending;
@@ -341,6 +347,12 @@ function ask(session: ActiveSessionContent, current: SessionExerciseView | null,
         primary: tile('retry', chatCopy.retry, { type: 'retry' }, setText(loadKg, reps), chatCopy.retryLabel(loadKg, reps)),
         tiles: [tile('change', chatCopy.change, { type: 'enter', templateExerciseId, setType }), tile('discard', chatCopy.discard, { type: 'discard' })],
       },
+    };
+  }
+  if (!session.active) {
+    return {
+      prompt: chatCopy.correcting,
+      dock: { kind: 'tiles', primary: tile('done', chatCopy.done, { type: 'done' }), tiles: [tile('add-set', chatCopy.addSet, { type: 'browse' })] },
     };
   }
   return current && !current.complete ? askForSet(current) : askWhatNext(session, current, skippedIds);

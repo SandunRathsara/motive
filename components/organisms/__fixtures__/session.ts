@@ -19,6 +19,11 @@ export function form(overrides: Partial<SetEntryForm> = {}): SetEntryForm {
   return { title: 'Back Squat · Set 2', templateExerciseId: 'squat', setId: null, type: 'working', loadKg: 80, reps: 9, bodyweight: false, incrementKg: 2.5, ...overrides };
 }
 export const tilesDock: DockPrompt = { kind: 'tiles', primary: tile(), tiles: [somethingElse] };
+/** What a finished session being corrected offers (G9). */
+export const finishedDock: DockPrompt = {
+  kind: 'tiles', primary: tile({ key: 'done', label: 'Done', detail: null, accessibilityLabel: 'Done', answer: { type: 'done' } }),
+  tiles: [tile({ key: 'add-set', label: 'Add a set', detail: null, accessibilityLabel: 'Add a set', answer: { type: 'browse' } })],
+};
 export const entryDock = (overrides: Partial<SetEntryForm> = {}): DockPrompt => ({ kind: 'entry', key: 'enter', form: form(overrides), tiles: [back] });
 
 export function exerciseItem(overrides: Partial<Extract<ThreadItem, { kind: 'exercise' }>> = {}): ThreadItem {

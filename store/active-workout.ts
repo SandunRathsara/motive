@@ -20,7 +20,8 @@ export interface ActiveWorkoutState {
   begin(sessionId: string): void;
   chooseExercise(templateExerciseId: string): void;
   startRest(deadline: number, seconds: number): void;
-  addRest(ms: number): void;
+  /** Extends the rest; one that already ran out at `at` starts again from then. */
+  addRest(ms: number, at: number): void;
   skipRest(): void;
   setSetTimer(timer: SetTimer | null): void;
   /** The session finished or was deleted. */
@@ -37,9 +38,11 @@ export const useActiveWorkout = create<ActiveWorkoutState>()((set) => ({
   begin: (sessionId) => set((state) => (state.activeSessionId === sessionId ? state : { ...idle, activeSessionId: sessionId })),
   chooseExercise: (chosenExerciseId) => set({ chosenExerciseId }),
   startRest: (deadline, seconds) => set({ restDeadline: deadline, restSeconds: seconds }),
-  addRest: (ms) => set((state) => (state.restDeadline === null ? state : {
-    restDeadline: state.restDeadline + ms, restSeconds: (state.restSeconds ?? 0) + ms / 1000,
-  })),
+  addRest: (ms, at) => set((state) => {
+    if (state.restDeadline === null) return state;
+    if (at >= state.restDeadline) return { restDeadline: at + ms, restSeconds: ms / 1000 };
+    return { restDeadline: state.restDeadline + ms, restSeconds: (state.restSeconds ?? 0) + ms / 1000 };
+  }),
   skipRest: () => set({ restDeadline: null, restSeconds: null }),
   setSetTimer: (setTimer) => set({ setTimer }),
   end: () => set(idle),

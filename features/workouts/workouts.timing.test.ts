@@ -40,6 +40,13 @@ describe('set-logging duration (D1, §10b)', () => {
     expect(setLoggingDurationMs(chosen, s(195), s(190))).toBe(s(5));
   });
 
+  test('a rest started again after it ran out drops the touches before it', () => {
+    // Touched at 110 during the first rest (to 190), then +30 s at 200: rest until 230.
+    const again = reofferSet(touchSetTimer(armSetTimer(s(100)), s(110)), s(200));
+    expect(setLoggingDurationMs(again, s(234), s(230))).toBe(s(4));
+    expect(setLoggingDurationMs(touchSetTimer(again, s(215)), s(218), s(230))).toBe(s(3));
+  });
+
   test('backgrounded time is excluded', () => {
     let timer = armSetTimer(s(100));
     timer = foregroundSetTimer(backgroundSetTimer(timer, s(110)), s(170));

@@ -34,7 +34,7 @@ export interface LogSetInput {
   /** Null for bodyweight exercises. */
   loadKg: number | null;
   reps: number;
-  /** Set-logging time per D1 (ms), measured by the caller. Only this number is recorded (DATA-8). */
+  /** Set-logging time per D1 (ms), measured by the caller; 0 for a finished session. Only this number is recorded (DATA-8). */
   durationMs: number;
 }
 
@@ -235,10 +235,15 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       const templateExercise = templateExerciseOf(session, input.templateExerciseId);
       assertLoadFits(templateExercise, input.loadKg);
       const existing = (await r.listSets({ sessionId: session.id, templateExerciseId: templateExercise.id })).rows;
+      const at = now();
+      // A set added after the finish belongs to the session's own time, right after its exercise's last set, so the
+      // logged order holds and no set is dated outside the session. `editedAt` keeps when it was really added.
+      const times = session.endedAt === null ? { committedAt: at, editedAt: null }
+        : { committedAt: existing.at(-1)?.committedAt ?? session.endedAt, editedAt: at };
       const created: SetEntry = {
         id: newId(), sessionId: session.id, templateExerciseId: templateExercise.id, exerciseId: templateExercise.exerciseId,
         index: existing.length ? Math.max(...existing.map((set) => set.index)) + 1 : 0,
-        type: input.type ?? 'working', loadKg: input.loadKg, reps: input.reps, committedAt: now(), editedAt: null,
+        type: input.type ?? 'working', loadKg: input.loadKg, reps: input.reps, ...times,
       };
       await r.insertSet(created);
       if (session.endedAt !== null) await settle(r, tx, session.id);

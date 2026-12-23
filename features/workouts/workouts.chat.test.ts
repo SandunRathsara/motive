@@ -198,15 +198,54 @@ describe('the thread', () => {
     expect(exercise(view, 'Push-up')).toMatchObject({ collapsedText: null, startsCollapsed: false, lines: [] });
   });
 
-  test('a finished session reads back as the same conversation, open, with nothing asked (G9)', () => {
+  test('a finished session reads back as the same conversation, open, offering Done and Add a set (G9)', () => {
     const rest = { deadlineMs: 5, durationSeconds: 90 };
     const live = chat(threeSquats);
     const finished = chat(threeSquats, {}, { ended: true, rest });
     expect(exercise(finished, 'Back Squat').lines).toEqual(exercise(live, 'Back Squat').lines);
-    expect(finished).toMatchObject({ current: null, dock: null, prompt: chatCopy.correcting });
+    expect(finished).toMatchObject({ current: null, prompt: chatCopy.correcting });
+    expect(tilesOf(finished.dock).primary).toMatchObject({ label: 'Done', answer: { type: 'done' } });
+    expect(tilesOf(finished.dock).tiles.map((tile) => [tile.label, tile.answer])).toEqual([['Add a set', { type: 'browse' }]]);
     expect(finished.thread.map((item) => item.kind)).toEqual(['exercise', 'prompt']);
     expect(exercise(finished, 'Back Squat').startsCollapsed).toBe(false);
     expect(formOf(chat(threeSquats, { focus: { kind: 'edit', setId: 's1' } }, { ended: true }).dock)).toMatchObject({ setId: 's1' });
+  });
+});
+
+describe('adding a set to a finished session (TRN-9)', () => {
+  const add = (templateExerciseId: string, setType: 'working' | 'warmup', ui: Partial<ChatUiState> = {}) =>
+    chat(squats([80, 9]), { focus: { kind: 'enter', templateExerciseId, setType }, ...ui }, { ended: true });
+
+  test('every exercise of the session is offered, straight to weight and reps', () => {
+    const { prompt, dock } = chat(threeSquats, { focus: { kind: 'browse' } }, { ended: true });
+    expect(prompt).toBe('Which exercise?');
+    expect(tilesOf(dock).tiles.map((tile) => [tile.label, tile.detail, tile.answer])).toEqual([
+      ['Back Squat', 'Done', { type: 'enter', templateExerciseId: 'sq', setType: 'working' }],
+      ['Push-up', '0 of 2 sets', { type: 'enter', templateExerciseId: 'pu', setType: 'working' }],
+      ['Back', null, { type: 'back' }],
+    ]);
+  });
+
+  test('a working set by default, a warmup one tap away', () => {
+    const { prompt, dock } = add('sq', 'working');
+    expect(prompt).toBe('Set 2. What did you do?');
+    expect(formOf(dock)).toMatchObject({ setId: null, type: 'working', loadKg: 80, reps: 9 });
+    expect(dock.tiles.map((tile) => tile.answer)).toEqual([{ type: 'enter', templateExerciseId: 'sq', setType: 'warmup' }, { type: 'back' }]);
+    expect(formOf(add('sq', 'warmup').dock)).toMatchObject({ title: 'Back Squat · Warmup 1', type: 'warmup' });
+  });
+
+  test('a bodyweight exercise takes reps only', () => {
+    expect(formOf(add('pu', 'working').dock)).toMatchObject({ bodyweight: true, loadKg: null, reps: 8 });
+  });
+
+  test('a failed one keeps its values and is settled before anything else (DATA-2)', () => {
+    const pending: PendingSet = { templateExerciseId: 'pu', setType: 'working', loadKg: null, reps: 11, status: 'failed' };
+    const failed = chat(squats([80, 9]), { pending }, { ended: true });
+    expect(tilesOf(failed.dock).primary).toMatchObject({ label: 'Try again', detail: '11 reps' });
+    expect(exercise(failed, 'Push-up').lines.at(-1)).toMatchObject({ text: '11 reps', saved: false });
+    const change = add('pu', 'working', { pending });
+    expect(formOf(change.dock)).toMatchObject({ reps: 11 });
+    expect(change.dock.tiles.map((tile) => tile.answer)).toEqual([{ type: 'back' }]);
   });
 });
 

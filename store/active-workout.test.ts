@@ -33,14 +33,20 @@ test('begin on the same session keeps the rest and the user\'s chosen exercise',
 
 test('rest is a wall-clock deadline that +30 s extends and Skip clears', () => {
   store().startRest(100_000, 90);
-  store().addRest(30_000);
+  store().addRest(30_000, 99_999);
   expect(store()).toMatchObject({ restDeadline: 130_000, restSeconds: 120 });
   store().skipRest();
   expect(store()).toMatchObject({ restDeadline: null, restSeconds: null });
 });
 
+test.each([100_000, 110_000, 500_000])('+30 s after the rest ran out gives 30 s from the tap (at %i)', (at) => {
+  store().startRest(100_000, 90);
+  store().addRest(30_000, at);
+  expect(store()).toMatchObject({ restDeadline: at + 30_000, restSeconds: 30 });
+});
+
 test('+30 s with no rest running does nothing', () => {
-  store().addRest(30_000);
+  store().addRest(30_000, 1);
   expect(store().restDeadline).toBeNull();
 });
 

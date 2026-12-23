@@ -131,6 +131,19 @@ describe('editing and deleting past sessions recomputes immediately (TRN-9)', ()
     expect((await createWorkoutRepository(db).getSession(session.id))?.completed).toBe(true);
     expect(recorded).toEqual([{ event_type: 'set_edit', duration_ms: 2000 }]);
   });
+
+  test('a set added days later keeps the session times and the logged order, and recomputes; undo takes it back', async () => {
+    const { session, sets } = await squatSession([[80, 8], [80, 8]]);
+    const before = await cached();
+    const add = (templateExerciseId: string) => svc.logSet({ sessionId: session.id, templateExerciseId, loadKg: 80, reps: 10, durationMs: 0 });
+    const { set, undo } = await add(squat);
+    expect(set).toMatchObject({ index: 2, committedAt: sets[1].committedAt, editedAt: clock.now() });
+    expect((await add('full-body-bench-press')).set).toMatchObject({ index: 0, committedAt: session.endedAt, editedAt: clock.now() });
+    expect((await svc.readSession(session.id)).session).toMatchObject(session);
+    expect((await cached())?.[2]).toEqual([80, 10]);
+    await svc.undo(undo);
+    expect(await cached()).toEqual(before);
+  });
 });
 
 describe('an active session keeps its prescription but its chips follow edited history (D7)', () => {

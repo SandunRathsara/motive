@@ -35,6 +35,34 @@ appId: dev.motive.app
     id: "primary-tile"
     text: "Bench Press"
 - runFlow: subflows/finish-session.yaml
+# Add a forgotten set to the finished session (TRN-9): choose the exercise, then weight and reps.
+- scrollUntilVisible:
+    element: "Edit sets"
+    direction: DOWN
+- tapOn: "Edit sets"
+- assertVisible: "Finished session"
+- tapOn:
+    id: "tile-add-set"
+- assertVisible: "Which exercise?"
+- tapOn:
+    id: "tile-full-body-bench-press"
+- repeat:
+    times: 8
+    commands:
+      - tapOn: "Increase weight by 2.5 kilograms"
+- tapOn:
+    id: "primary-tile"
+- assertVisible: "4 of 14 sets"
+# It stays a finished session: no rest starts, and Done goes back to its summary.
+- assertNotVisible:
+    id: "rest-line"
+- assertVisible: "Finished session"
+- tapOn:
+    id: "primary-tile"
+    text: "Done"
+- scrollUntilVisible:
+    element: "4 working sets"
+    direction: UP
 # Done returns to where the session started: Today, with the next session offered.
 - tapOn: "Done"
 - assertVisible:

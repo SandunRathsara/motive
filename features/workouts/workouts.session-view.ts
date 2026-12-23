@@ -51,7 +51,7 @@ export interface RestState { deadlineMs: number; durationSeconds: number }
 export interface ActiveSessionContent {
   templateName: string;
   startedAt: number;
-  /** False for a finished session being corrected (G9): nothing new is asked. */
+  /** False for a finished session being corrected (G9): no set is asked for. */
   active: boolean;
   deload: boolean;
   exercises: SessionExerciseView[];

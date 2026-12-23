@@ -176,13 +176,14 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Bodyweight exercises record Failed Sets but never Stall or Load Reset.
     - Stall counters restart after a Load Reset; the reset session is the first of a new count.
   - After a Stall, the next Recommended Set is a **Load Reset**: about −10% rounded down to the increment, reps back to the bottom of the range, and one reason line ("Reset after 2 sessions under 6 reps"). A Load Reset is part of the progression rule, never a Plan Change.
-- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. Logging continues during rest.
+- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. +30 s after the rest has run out gives 30 s from the tap. Logging continues during rest.
 - **TRN-8** **Session summary:** volume (kg) from working sets, summing load × reps of loaded sets only; bodyweight working sets count toward sets per muscle group and a separate reps total. Also sets per muscle group, a comparison with the last session of that template, and one deterministic "next time" line built from progression outcomes ("Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set"). It is computed offline. The AI Coach does not generate it.
 - **TRN-9** **Edits:**
   - Sets can be edited mid-session without leaving the screen. Sessions are editable and deletable.
-  - Recommended Sets and Stall state are computed when a session finishes, and recomputed immediately when past sets are edited or deleted.
+  - Recommended Sets and Stall state are computed when a session finishes, and recomputed immediately when past sets are added, edited or deleted.
   - Evidence Snapshots already proposed stay frozen.
   - Editable on a session: its sets (add, edit, retype, delete) and the session itself (delete). Its template and start/end times are not editable in Phase 1.
+  - **Adding to a finished session:** **Add a set** asks which of its exercises, then weight and reps, as a working set or a warmup. It starts no rest and doesn't reopen the session. The set takes the time of that exercise's last set (the session's end if it had none), so the logged order holds; edited at records when it was added. It counts as a set edited after saving, never as a set-logging time (§10b).
   - During an active session the prescription stays frozen at start (PLAN-7), but unlogged sets' Recommended Sets refresh after a past-session edit.
   - Deleting a Session Template keeps its sessions and set history, which still appear in exercise history and recent sessions. Re-adding the same exercise creates a new Template Exercise with no progression history.
 - **TRN-10** **Training review** runs at the first app open after a training week closes, after the Health refresh on open has been attempted. It runs offline from the Personal Health Record. Skipped reviews aren't replayed. It evaluates the two training Plan Change rules:

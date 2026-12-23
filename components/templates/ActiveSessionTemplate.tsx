@@ -16,7 +16,7 @@ type UndoProps = Parameters<typeof UndoToast>[0];
  * thread scrolls, and the answers are docked in the thumb zone (UX-8). The undo toast sits above the dock, so
  * the primary tile stays put. Nothing blocks: logging continues during rest (UX-10, TRN-7).
  */
-export function ActiveSessionTemplate({ model, actions, errorText, undo, now = Date.now, onAnswer, onDone, onDeleteSession, onOpenHistory }: {
+export function ActiveSessionTemplate({ model, actions, errorText, undo, now = Date.now, onAnswer, onDeleteSession, onOpenHistory }: {
   model: ActiveSessionViewModel;
   actions: Pick<ActiveSessionActions, 'touch' | 'addThirtySeconds' | 'skipRest'>;
   /** Calm "Not saved" copy from the last failed commit (set, finish or delete). */
@@ -24,10 +24,8 @@ export function ActiveSessionTemplate({ model, actions, errorText, undo, now = D
   undo: Pick<UndoProps, 'offer' | 'errorText' | 'onUndo'>;
   /** Wall clock for the elapsed timer and rest; tests inject a fixed one. */
   now?: () => number;
-  /** Every tap in the chat. The route handles `finish`, which navigates to the summary. */
+  /** Every tap in the chat. The route handles `finish` and `done`, which navigate. */
   onAnswer: (answer: ChatAnswer) => void;
-  /** Leave a finished session that was being corrected. */
-  onDone: () => void;
   onDeleteSession: () => void;
   onOpenHistory?: (exerciseId: string) => void;
 }) {
@@ -57,9 +55,7 @@ export function ActiveSessionTemplate({ model, actions, errorText, undo, now = D
               </View>
               <View testID="session-dock" className="max-h-[65%] shrink gap-2 border-t border-line-soft bg-bg px-4 pb-2 pt-3">
                 <InlineNotice text={errorText} error />
-                {model.chat.dock
-                  ? <SessionDock dock={model.chat.dock} busy={model.chat.busy} onAnswer={onAnswer} />
-                  : <ActionButton label="Done" onPress={onDone} />}
+                <SessionDock dock={model.chat.dock} busy={model.chat.busy} onAnswer={onAnswer} />
               </View>
             </View>
           </KeyboardAvoidingView>
