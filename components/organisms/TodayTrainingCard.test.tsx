@@ -39,10 +39,9 @@ test('with no templates there is no action, only guidance', async () => {
   expect(screen.getByText('Add a Session Template in your Training Program')).toBeOnTheScreen();
 });
 
-test('a busy start disables the button and a failed start is shown as text', async () => {
-  await render(<TodayTrainingCard model={start} busy errorText="Not saved. Nothing was changed. Try again." onOpen={jest.fn()} />);
+test('a busy start disables the button', async () => {
+  await render(<TodayTrainingCard model={start} busy onOpen={jest.fn()} />);
   expect(screen.getByRole('button', { name: 'Start Upper' })).toBeDisabled();
-  expect(screen.getByText('Not saved. Nothing was changed. Try again.')).toBeOnTheScreen();
 });
 
 test('loading and error states never block the rest of Today', async () => {

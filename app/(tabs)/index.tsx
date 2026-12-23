@@ -8,6 +8,7 @@ import { usePlanChangeActions, useRecommendation, useTodayPlan } from '@/feature
 import { useDataCards } from '@/features/safety';
 import { useTodayTraining } from '@/features/workouts';
 import { TodayDataCards } from '@/components/organisms/safety/TodayDataCards';
+import { InlineNotice } from '@/components/atoms/InlineNotice';
 import { TodayTrainingCard } from '@/components/organisms/TodayTrainingCard';
 import { RecommendationCard } from '@/components/organisms/RecommendationCard';
 import { QuickAddSet } from '@/components/molecules/QuickAddSet';
@@ -41,8 +42,12 @@ export default function TodayRoute() {
     dataCards={<TodayDataCards model={dataCards} />}
     intake={<TodayIntake model={intake} onOpenKcal={() => router.push('/expenditure')} onOpenFuel={openFuel}
       onOpenDay={(date) => router.navigate({ pathname: '/fuel', params: { date } })} onAddFood={addFood} />}
-    training={<TodayTrainingCard model={training.model} busy={training.starting} errorText={training.errorText} onOpen={openSession} />}
-    quickAdd={<QuickAddRow><QuickAddFood onPress={addFood} /><QuickAddSet model={training.model} busy={training.starting} onPress={openSession} /></QuickAddRow>}
+    training={<TodayTrainingCard model={training.model} busy={training.starting} onOpen={openSession} />}
+    quickAdd={<>
+      {/* Beside the pinned controls, so a failed start is seen wherever the page is scrolled. */}
+      <InlineNotice text={training.errorText} error />
+      <QuickAddRow><QuickAddFood onPress={addFood} /><QuickAddSet model={training.model} busy={training.starting} onPress={openSession} /></QuickAddRow>
+    </>}
     trendLine={<TodayTrendLine candidate={trend.data ?? null}
       onPress={(type) => router.push({ pathname: '/settings/signal/[type]', params: { type } })} />} />;
 }
