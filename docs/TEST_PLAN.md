@@ -125,7 +125,7 @@ Together these cover `npm run verify` plus the verification flows. If either sid
 
 These need the owner, a real iPhone or paid accounts:
 
-- Real-device checks: HealthKit, camera and photo metadata, airplane mode, VoiceOver, large text, the Call buttons on safety cards.
+- Real-device checks: HealthKit, camera and photo metadata, airplane mode, VoiceOver, large text, the Call buttons on safety cards. The owner's step-by-step list is [MANUAL_TESTS.md](MANUAL_TESTS.md).
 - The deployed Worker: Cloudflare setup, provider and food database keys, `npm --prefix worker run log-test`.
 - The 40-meal benchmark (`harness/README.md`), which spends API credit.
 - EAS builds and release tags.
