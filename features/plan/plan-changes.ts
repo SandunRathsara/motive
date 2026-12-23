@@ -5,7 +5,7 @@ import { planChangeService } from './services/plan-change-service';
 
 export type { ExplainedPlanChange } from './plan-changes.types';
 export { registerPlanChangeKinds } from './services/plan-change-registry';
-export { submitReviewIn } from './services/plan-change-lifecycle';
+export { submitReviewIn, withdrawPendingIn } from './services/plan-change-lifecycle';
 export { usePlanChange } from './hooks/usePlanChange';
 
 /**

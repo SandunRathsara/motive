@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { activityLevelOptions, calculateCalorieFloor, nutritionKeys, type ActivityLevel, type Sex } from '@/features/nutrition';
-import { useCurrentPlan } from '@/features/plan';
+import { healthKeys } from '@/features/health';
+import { activityLevelOptions, calculateCalorieFloor, nutritionKeys, withdrawKcalBelowFloorIn, type ActivityLevel, type Sex } from '@/features/nutrition';
+import { planKeys, useCurrentPlan } from '@/features/plan';
 import { useEditProfile, useProfile, type Profile } from '@/features/profile';
 import { dayKey } from '@/lib/utils/time';
 import { profileFormSchema } from '../onboarding.schemas';
 import { readReferenceTrendWeight } from '../services/reference-weight';
-import { onboardingKeys } from './query-keys';
 
 /** `age` is null until the user types one, so an untouched age keeps following the derived age. */
 type ProfileDraft = { sex: Sex; age: string | null; heightCm: string; activityLevel: ActivityLevel };
@@ -24,8 +24,9 @@ export function useProfileEditor() {
   const client = useQueryClient();
   const query = useProfile();
   const plan = useCurrentPlan();
-  const trend = useQuery({ queryKey: onboardingKeys.referenceWeight, queryFn: () => readReferenceTrendWeight() });
-  const edit = useEditProfile();
+  // Under the health root, so a sync that commits new weights refreshes it.
+  const trend = useQuery({ queryKey: [...healthKeys.all, 'referenceWeight'], queryFn: () => readReferenceTrendWeight() });
+  const edit = useEditProfile(withdrawKcalBelowFloorIn);
   const [touched, setTouched] = useState<Partial<Record<TextField, boolean>>>({});
   const profile = query.data?.profile ?? null;
   const defaultValues: ProfileDraft = {
@@ -36,9 +37,11 @@ export function useProfileEditor() {
     const parsed = validate(value, profile);
     if (!parsed.success) return;
     const { sex, heightCm, activityLevel, age } = parsed.data;
-    // The floor behind the nutrition screens is derived from the Profile. A failure is shown from `edit.isError`.
+    // The floor behind the nutrition screens is derived from the Profile, and a proposal below it was withdrawn. A failure is shown from `edit.isError`.
     edit.mutateAsync({ sex, heightCm: Number(heightCm), activityLevel, ...(ageWasChanged(value, profile) ? { age: Number(age) } : {}) })
-      .then(() => client.invalidateQueries({ queryKey: nutritionKeys.all }), () => {});
+      .then(() => Promise.all([
+        client.invalidateQueries({ queryKey: nutritionKeys.all }), client.invalidateQueries({ queryKey: planKeys.all }),
+      ]), () => {});
   } });
   const values = useStore(form.store, (state) => state.values);
   const parsed = profile ? validate(values, profile) : null;

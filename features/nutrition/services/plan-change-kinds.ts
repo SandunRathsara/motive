@@ -1,8 +1,14 @@
+import { getWeightEvidenceIn } from '@/features/health';
+import { withdrawPendingIn } from '@/features/plan';
+import { createProfileRepository } from '@/features/profile';
 import type { PlanChangeEvaluation, PlanChangeKindDefinition } from '@/lib/contracts/plan-change';
+import type { SqlConnection } from '@/lib/persistence';
+import { dayKey } from '@/lib/utils/time';
 import { NutritionReviewError } from '../nutrition.errors';
 import { explainKcalChange, explainProteinChange } from '../nutrition.explanations';
 import { evaluateKcalReview, evaluateProteinFloor, reviewRules, type KcalDecision, type ProteinDecision } from '../nutrition.rules';
 import { kcalSnapshotSchema, proteinSnapshotSchema, type KcalSnapshot, type NutritionReview, type ProteinSnapshot } from '../nutrition.schemas';
+import { calculateCalorieFloor } from '../nutrition.utils';
 import { readNutritionContext, type NutritionContext } from './nutrition-context';
 
 type KnownReview = Pick<NutritionReview, 'window' | 'loggedDays' | 'weighIns'> & {
@@ -86,6 +92,16 @@ export const proteinKind: PlanChangeKindDefinition<ProteinSnapshot> = {
   evaluate: (tx, now) => evaluateWith(() => readNutritionContext(tx, now), (context) => proteinEvaluation(context, decideProtein(context))),
   explain: explainProteinChange,
 };
+
+/** ONB-5, NUT-8: a Profile edit can raise the floor above a pending kcal proposal, which must then not be applied. Runs in the edit's transaction. */
+export async function withdrawKcalBelowFloorIn(tx: SqlConnection, now: number): Promise<void> {
+  const { profile } = await createProfileRepository(tx, () => now).read();
+  if (!profile) throw new NutritionReviewError('invalidRecord');
+  const today = dayKey(now);
+  const { latestKnownTrendWeight: weight } = await getWeightEvidenceIn(tx, { startDay: today, endDay: today }, { now });
+  const floor = calculateCalorieFloor(profile, weight.known ? weight.value : profile.weightKg);
+  await withdrawPendingIn(tx, 'kcal', ({ after }) => after !== null && after < floor.kcal, now);
+}
 
 /** `never` is the element type `registerPlanChangeKinds` takes for a mixed list of kinds. */
 export const nutritionPlanChangeKinds: readonly PlanChangeKindDefinition<never>[] = [

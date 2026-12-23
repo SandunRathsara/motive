@@ -1,6 +1,6 @@
-import type { PlanChangeEvaluation, PlanChangeKind, PlanChangeReviewInput, PlanChangeReviewOutcome } from '@/lib/contracts/plan-change';
+import type { PlanChangeEvaluation, PlanChangeKind, PlanChangeRecord, PlanChangeReviewInput, PlanChangeReviewOutcome } from '@/lib/contracts/plan-change';
 import type { SqlConnection } from '@/lib/persistence';
-import { nextHeld, transition, type LifecycleState } from '../plan-changes.core';
+import { nextHeld, pendingChange, transition, type LifecycleState } from '../plan-changes.core';
 import type { PlanField } from '../plan.schemas';
 import { planChangeKindDefinition, registeredPlanChangeKinds } from './plan-change-registry';
 import { loadLifecycle, saveLifecycle } from './plan-change-repository';
@@ -59,4 +59,15 @@ export async function supersedeByFieldsIn(tx: SqlConnection, changedFields: read
   const before = await loadLifecycle(tx);
   const superseded = transition(before, { type: 'userEdit', kinds }, now);
   if (superseded !== before) await saveLifecycle(tx, before, await fillSlot(tx, superseded, now), now);
+}
+
+/**
+ * For a user edit that creates no Plan Version (ONB-5): withdraws the pending proposal of `kind` when the edit made
+ * it break its own rule, inside the caller's transaction. The caller refreshes the plan queries after the commit.
+ */
+export async function withdrawPendingIn(tx: SqlConnection, kind: PlanChangeKind, breaksRule: (change: PlanChangeRecord) => boolean, now: number): Promise<void> {
+  const before = await loadLifecycle(tx);
+  const pending = pendingChange(before);
+  if (!pending || pending.kind !== kind || !breaksRule(pending)) return;
+  await saveLifecycle(tx, before, await fillSlot(tx, transition(before, { type: 'userEdit', kinds: [kind] }, now), now), now);
 }
