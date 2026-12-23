@@ -11,3 +11,12 @@ export interface VerificationScenario {
   readonly group: 'training' | 'safety' | 'food' | 'nutrition' | 'coach';
   load(tx: SqlConnection, now: number): Promise<void>;
 }
+
+/**
+ * Writes one confirmed Food Entry with one item per input, through the food feature's own tables. `null` seeds
+ * an unknown nutrient. The food feature implements it; scenarios of other features receive it as a parameter.
+ */
+export type SeedFoodEntries = (
+  tx: SqlConnection,
+  entries: readonly { mealTime: number; name: string; kcal: number | null; proteinG: number | null }[],
+) => Promise<void>;

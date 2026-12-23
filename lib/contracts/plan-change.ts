@@ -51,6 +51,8 @@ export interface PlanChangeExplanation {
   howToReverse: string;
 }
 
+export interface PlanChangeCompanionState { kcalOrigin?: 'planChange'; proteinBasisWeightKg?: number }
+
 /** What a kind plugs in. The lifecycle engine in `features/plan` never branches on the kind. */
 export interface PlanChangeKindDefinition<Snapshot = unknown> {
   readonly id: PlanChangeKind;
@@ -60,6 +62,11 @@ export interface PlanChangeKindDefinition<Snapshot = unknown> {
   readonly fields: readonly PlanChangeField[];
   /** A *Your edit* version touching any of these supersedes a pending proposal of this kind (PLAN-3). */
   readonly supersededByFields: readonly PlanChangeField[];
+  /**
+   * Plan state that must be written in the same Plan Version as `fields` when the change is applied (so its
+   * diff, and therefore Revert, covers it): the target's origin label, or the weight a protein floor was set at.
+   */
+  companionState?(change: PlanChangeRecord<Snapshot>): PlanChangeCompanionState;
   /** Re-evaluates against current data when the slot frees (PLAN-5). Reads through `tx` only; writes nothing. */
   evaluate(tx: SqlConnection, now: number): Promise<PlanChangeEvaluation<Snapshot>>;
   explain(change: PlanChangeRecord<Snapshot>): PlanChangeExplanation;
