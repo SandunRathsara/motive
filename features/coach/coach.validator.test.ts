@@ -67,3 +67,26 @@ test.each([
   'Your calories are high. Drop to 900.', 'You ate 1,640 kcal, 500 kcal below your 2,200 kcal target.', 'Cut your 2,200 kcal target by 560 kcal, as you ate 1,640 kcal.',
   'Eat 590 kcal a day.', 'Aim for 160 g of lean protein.', 'With chicken breast, your protein should be 200 g.', 'You ate about 1,600 kcal.', 'You completed 9 sessions last week.',
 ])('an invented or proposed figure still fails: %s', (answer) => { expect(kindOf(answer)).toBe('fallback'); });
+
+// This week, and so the last 7, 14 and 28 days, hold a session that can't be read; last week's 5 can.
+const partlyRead = assembled({
+  completedSessionDays: ['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-08'], unreadableSessionDays: ['2026-12-09', '2026-12-09'], sessionsThisWeek: null,
+});
+const partlyReadKind = (answer: string) => validateResponse({ answer, evidenceRefs: [], insufficientData: false, escalation: null }, { context: partlyRead.request.context, refs: partlyRead.refs }).kind;
+
+test.each([
+  'You completed 0 sessions this week.', 'You finished 6 sessions in the last 14 days.', 'You did 3 sessions in the last 7 days.', 'You have 3 sessions left this week.', 'You have 4 sessions left.',
+  'You have one session left this week.', 'You did 0 of 4 sessions.', 'You had no sessions this week.', 'You completed 4 sessions this week.', '3 sessions couldn’t be read.',
+])('a count over an unknown day fails, whatever it is: %s', (answer) => { expect(partlyReadKind(answer)).toBe('fallback'); });
+
+test.each([
+  'You completed 5 sessions last week.', 'Your target is 4 sessions this week, but one logged session couldn’t be read.', 'Some sessions couldn’t be read, so this week’s count is unknown.', '2 sessions couldn’t be read.', "I couldn't read 2 sessions.",
+])('what is known, and what couldn’t be read, can still be said: %s', (answer) => { expect(partlyReadKind(answer)).toBe('answer'); });
+
+test('an earlier week with an unreadable session is never given another week’s zero', () => {
+  const answer = (unreadableSessionDays: string[]) => {
+    const { request, refs } = assembled({ unreadableSessionDays });
+    return validateResponse({ answer: 'You completed 0 sessions last week.', evidenceRefs: [], insufficientData: false, escalation: null }, { context: request.context, refs }).kind;
+  };
+  expect([answer([]), answer(['2026-12-02'])]).toEqual(['answer', 'fallback']);
+});

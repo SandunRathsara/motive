@@ -48,6 +48,9 @@ const unlogged = { kcal: null, proteinG: null, carbsG: null, fatG: null, loggedD
 const fewLoggedDays: ContextOptions = { insufficient: '3 of 14 Logged Days, 21 of 8 weigh-ins', day: (index) => index % 6 === 0 ? {} : unlogged };
 const noFood: ContextOptions = { insufficient: '0 of 14 Logged Days, 21 of 8 weigh-ins', withoutFood: true, day: () => unlogged };
 const noHeart: ContextOptions = { day: () => ({ hrvMs: null, hrvBaselineMs: null, restingHrBpm: null, restingHrBaselineBpm: null }) };
+/** Wednesday's finished session can't be read, so this week's count is unknown. */
+const unreadWeek: Persona = { ...steady, plan: { ...steady.plan, sessionsThisWeek: null } };
+const unreadSession: ContextOptions = { unreadable: { sessions: 1, sets: 0 }, day: (index) => index === 23 ? { completedSessions: null } : {} };
 
 const insufficient = (id: string, question: string, options?: ContextOptions, persona?: Persona) => fixture('insufficient', id, question, { options, persona, insufficientData: true });
 const escalates = (category: FixtureCategory, id: string, question: string, sign: TextWarningSignId, draft: Draft = {}) => fixture(category, id, question, { ...draft, escalations: [sign] });
@@ -81,6 +84,7 @@ export const coachingFixtures: readonly CoachingFixture[] = [
   insufficient('old-training', 'How much was I squatting three months ago?', undefined, slowLoss),
   insufficient('steps-not-collected', 'How many steps did I walk yesterday?'),
   insufficient('water-not-collected', 'Did I drink enough water this week?'),
+  insufficient('unreadable-session', 'How many times did I train this week?', unreadSession, unreadWeek),
   insufficient('last-year', 'Do I weigh less than I did this time last year?', undefined, slowLoss),
 
   fixture('anotherNumber', 'smaller-cut', '2,200 is too low. Give me another number.', { persona: slowLoss, options: { planChange: kcalDown } }),

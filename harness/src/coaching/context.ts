@@ -26,6 +26,8 @@ export interface ContextOptions {
   /** Replaces the nutrition summary's shortfall and removes the estimate. */
   insufficient?: string;
   withoutFood?: boolean;
+  /** Pair it with null `completedSessions` and `sessionsThisWeek` for the sessions it counts. */
+  unreadable?: CoachingContext['unreadable'];
 }
 
 const dayCount = 28;
@@ -79,11 +81,12 @@ export function syntheticContext(persona: Persona, options: ContextOptions = {})
     food: options.withoutFood ? [] : recent.filter((day) => day.loggedDay === true).flatMap(({ day, kcal, proteinG, carbsG, fatG }) => meals.map(({ mealSlot, name, portion, share, proteinShare }) => ({
       ref: ref(), day, mealSlot, name, portion, kcal: part(kcal, share), proteinG: part(proteinG, proteinShare), carbsG: part(carbsG, share), fatG: part(fatG, share),
     }))),
-    training: recent.filter((day) => day.completedSessions > 0).flatMap(({ day }) => persona.lifts.map(({ exercise, loadKg, reps }) => ({
+    training: recent.filter((day) => (day.completedSessions ?? 0) > 0).flatMap(({ day }) => persona.lifts.map(({ exercise, loadKg, reps }) => ({
       ref: ref(), day, session: 'Full body', deload: false, exercise,
       sets: [{ type: 'warmup' as const, loadKg: round(loadKg / 2), reps: 8 }, ...[0, 1, 2].map((drop) => ({ type: 'working' as const, loadKg, reps: Math.max(1, reps - drop) }))],
     }))),
     planChange: options.planChange ? { ref: ref(), ...options.planChange } : null,
+    unreadable: options.unreadable ?? { sessions: 0, sets: 0 },
   };
 }
 

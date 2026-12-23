@@ -148,7 +148,7 @@ export function coachingRequest(overrides: Partial<CoachingRequest> = {}): Coach
       }],
       coverage: { weight: coverage, sleep: coverage, hrv: coverage, restingHeartRate: coverage, loggedDays: coverage },
       plan: { ref: 'e2', goal: 'fatLoss', ratePresetPctPerWeek: 0.5, kcalTarget: 2_200, proteinFloorG: 130, weeklySessionTarget: 3, sessionsThisWeek: 1, ageYears: 35 },
-      nutrition: null, food: [], training: [], planChange: null,
+      nutrition: null, food: [], training: [], planChange: null, unreadable: { sessions: 0, sets: 0 },
     },
     ...overrides,
   };

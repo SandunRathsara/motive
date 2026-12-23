@@ -10,7 +10,7 @@ const context = {
   units: { weight: 'kg', sleep: 'min', hrv: 'ms', restingHeartRate: 'bpm', energy: 'kcal', macros: 'g' },
   days: [], coverage: { weight: known, sleep: known, hrv: known, restingHeartRate: known, loggedDays: known },
   plan: { ref: 'e1', goal: 'fatLoss', ratePresetPctPerWeek: -0.5, kcalTarget: 2000, proteinFloorG: 150, weeklySessionTarget: 3, sessionsThisWeek: 1, ageYears: 35 },
-  nutrition: null, food: [], training: [], planChange: null,
+  nutrition: null, food: [], training: [], planChange: null, unreadable: { sessions: 0, sets: 0 },
 };
 const body = (extra: object = {}) => JSON.stringify({ question: 'Why?', turns: [], context: { ...context, ...extra } });
 

@@ -128,7 +128,8 @@ export function dayRows(day: Omit<CoachingContext['days'][number], 'ref'>): Labe
     { label: 'Energy', value: total(day.kcal, 'kcal'), ...note }, { label: 'Protein', value: total(day.proteinG, 'g'), ...note },
     { label: 'Carbs', value: total(day.carbsG, 'g'), ...note }, { label: 'Fat', value: total(day.fatG, 'g'), ...note },
     { label: 'Logged Day', value: day.loggedDay === null ? unknown : day.loggedDay ? 'Yes' : 'No' },
-    { label: 'Completed sessions', value: String(day.completedSessions) },
+    day.completedSessions === null ? { label: 'Completed sessions', value: unknown, note: 'a session couldn’t be read' }
+      : { label: 'Completed sessions', value: String(day.completedSessions) },
   ];
 }
 
@@ -161,7 +162,7 @@ export function sentContext(body: string, sentText: string): SentContextViewMode
   const parsed = coachingRequestSchema.safeParse(raw);
   if (!parsed.success) return null;
   const { question, turns, context } = parsed.data;
-  const { coverage } = context;
+  const { coverage, unreadable } = context;
   const counts = ({ known, of }: { known: number; of: number }) => `${known} of ${of} days`;
   return {
     sentText, exactText: body,
@@ -174,12 +175,14 @@ export function sentContext(body: string, sentText: string): SentContextViewMode
           evidence: context.planChange.evidence.map(({ label, value, notUsedInDecision }) => ({ label, value, context: notUsedInDecision })) } }),
       ] }] : []),
       { title: 'Your plan', rows: [
-        ...planRows(context.plan), { label: 'Sessions this week', value: String(context.plan.sessionsThisWeek) }, { label: 'Age', value: unit(context.plan.ageYears, 'years') },
+        ...planRows(context.plan), { label: 'Sessions this week', value: context.plan.sessionsThisWeek === null ? unknown : String(context.plan.sessionsThisWeek) }, { label: 'Age', value: unit(context.plan.ageYears, 'years') },
       ] },
       ...(context.nutrition ? [{ title: 'Nutrition', rows: nutritionRows(context.nutrition) }] : []),
       { title: 'How much is known', rows: [
         { label: 'Weight', value: counts(coverage.weight) }, { label: 'Sleep', value: counts(coverage.sleep) }, { label: 'HRV', value: counts(coverage.hrv) },
         { label: 'Resting HR', value: counts(coverage.restingHeartRate) }, { label: 'Logged Days', value: counts(coverage.loggedDays) },
+        ...(unreadable.sessions ? [{ label: 'Sessions that couldn’t be read', value: `${unreadable.sessions} in the last 28 days` }] : []),
+        ...(unreadable.sets ? [{ label: 'Sets that couldn’t be read', value: `${unreadable.sets} in the last 7 days` }] : []),
       ] },
       { title: 'Daily figures', rows: [...context.days].reverse().map((day) => ({
         label: formatDay(day.day), value: dayRows(day).map(({ label, value, note }) => `${label} ${value}${note ? ` (${note})` : ''}`).join(' · '),

@@ -37,6 +37,17 @@ test('food and sets outside the last 7 days are never sent, whatever the reader 
   expect(request.context.training).toEqual([]);
 });
 
+test('unreadable training is counted within its window, and its figures are null, not 0', () => {
+  const { request } = assembled({
+    unreadableSessionDays: [shiftDay(asOf, -28), shiftDay(asOf, -27), shiftDay(asOf, -1)], unreadableSetDays: [shiftDay(asOf, -7), shiftDay(asOf, -6)], sessionsThisWeek: null,
+  });
+  expect(request.context.unreadable).toEqual({ sessions: 2, sets: 1 });
+  // One session of yesterday is readable: 1 would still be a guess.
+  expect([-27, -2, -1].map((offset) => request.context.days.at(offset - 1)?.completedSessions)).toEqual([null, 0, null]);
+  expect(request.context.plan.sessionsThisWeek).toBeNull();
+  expect(assembled().request.context.unreadable).toEqual({ sessions: 0, sets: 0 });
+});
+
 test('over budget it drops uncited food oldest first, then uncited sets, and keeps cited evidence', () => {
   const base = snapshot();
   const foodItems = Array.from({ length: 7 }, (_, index) => ({ ...base.foodItems[0], itemId: `item-${index}`, name: `Food ${index} ${'x'.repeat(200)}`, day: shiftDay(asOf, index - 6) }));

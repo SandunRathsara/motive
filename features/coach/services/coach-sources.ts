@@ -9,7 +9,7 @@ import { dayStartMs, formatDay, shiftDay } from '../coach.days';
 import { citationSchema, type Citation } from '../coach.schemas';
 import type { LabelledRow } from '../coach.types';
 import { changeRows, dayRows, explainedChange, nutritionRows, planRows, sourceKey } from '../coach.view-models';
-import { completedSessionDays } from './coach-snapshot';
+import { readTrainingDays } from './coach-snapshot';
 
 export type CitedSource = { title: string; rows: readonly LabelledRow[] } | null;
 export type SourceTarget = Pick<Citation, 'kind' | 'id' | 'day'>;
@@ -38,11 +38,11 @@ export async function readCitedSource(target: SourceTarget, now = Date.now()): P
       const day = target.id, next = dayStartMs(shiftDay(day, 1));
       const range = { from: day, to: day };
       // As of that day's close, so a cited value never picks up later samples.
-      const [health, intakes, nutrition, days] = await Promise.all([
+      const [health, intakes, nutrition, training] = await Promise.all([
         getHealthCoachingContext({ now: Math.min(now, next - 1) }), getDayIntakes(range), getNutritionCoachingContext(range),
-        completedSessionDays(dayStartMs(day), next),
+        readTrainingDays(dayStartMs(day), next),
       ]);
-      return { title: formatDay(day), rows: dayRows(coachingDay(day, { health, intakes, loggedDays: nutrition.loggedDays, completedSessionDays: days })) };
+      return { title: formatDay(day), rows: dayRows(coachingDay(day, { health, intakes, loggedDays: nutrition.loggedDays, ...training })) };
     }
     case 'meal': {
       const item = (await citedMeals([target])).get(target.id);

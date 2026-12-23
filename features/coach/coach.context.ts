@@ -17,8 +17,12 @@ export interface CoachSnapshot {
   foodItems: readonly ConfirmedFoodItem[];
   nutrition: NutritionCoachingContext;
   sessions: readonly CoachSession[];
+  /** Day keys, one per completed session, then one per completed session or set that can't be read. */
   completedSessionDays: readonly string[];
-  sessionsThisWeek: number;
+  unreadableSessionDays: readonly string[];
+  unreadableSetDays: readonly string[];
+  /** null = unknown: a completed session of this training week can't be read. */
+  sessionsThisWeek: number | null;
   plan: { versionNumber: number; state: Pick<PlanState, 'goal' | 'ratePreset' | 'kcalTarget' | 'proteinFloorG' | 'weeklySessionTarget'> };
   ageYears: number | null;
   planChange: ExplainedPlanChange | null;
@@ -41,7 +45,7 @@ const known = (value: HealthContextValue, decimals = 0) => (value.known ? round(
 
 type CoachingDay = CoachingContext['days'][number];
 /** One day as sent and as shown on a citation. Unknown stays null: no entries is not 0 kcal, nor is a day of unmatched items. */
-export function coachingDay(day: string, input: Pick<CoachSnapshot, 'health' | 'intakes' | 'completedSessionDays'> & { loggedDays: NutritionCoachingContext['loggedDays'] }): Omit<CoachingDay, 'ref'> {
+export function coachingDay(day: string, input: Pick<CoachSnapshot, 'health' | 'intakes' | 'completedSessionDays' | 'unreadableSessionDays'> & { loggedDays: NutritionCoachingContext['loggedDays'] }): Omit<CoachingDay, 'ref'> {
   const health = input.health.days.find((entry) => entry.day === day);
   const intake = input.intakes.find((entry) => entry.day === day);
   const total = (key: NutrientKey) => {
@@ -58,7 +62,7 @@ export function coachingDay(day: string, input: Pick<CoachSnapshot, 'health' | '
     kcal: total('kcal'), proteinG: total('proteinG'), carbsG: total('carbsG'), fatG: total('fatG'),
     unknownFoodItems: intake ? Math.max(...Object.values(intake.totals).map((entry) => entry.unknownCount)) : 0,
     loggedDay: intake && intake.pendingDraftCount > 0 ? null : input.loggedDays.find((entry) => entry.day === day)?.logged ?? null,
-    completedSessions: input.completedSessionDays.filter((entry) => entry === day).length,
+    completedSessions: input.unreadableSessionDays.includes(day) ? null : input.completedSessionDays.filter((entry) => entry === day).length,
   };
 }
 
@@ -128,6 +132,11 @@ export function assembleRequest(input: {
     sets: exercise.sets.map(({ type, loadKg, reps }) => ({ type, loadKg, reps })),
   })));
 
+  const unreadable = {
+    sessions: snapshot.unreadableSessionDays.filter((day) => day >= firstDay && day <= snapshot.asOf).length,
+    sets: snapshot.unreadableSetDays.filter(recent).length,
+  };
+
   const cited = new Set((input.cited ?? []).map(sourceKey));
   const isUncited = (item: { ref: string }) => !cited.has(sourceKey(refs.get(item.ref)!));
   for (;;) {
@@ -141,7 +150,7 @@ export function assembleRequest(input: {
           weight: covered((day) => day.weightKg !== null), sleep: covered((day) => day.sleepMin !== null), hrv: covered((day) => day.hrvMs !== null),
           restingHeartRate: covered((day) => day.restingHrBpm !== null), loggedDays: covered((day) => day.loggedDay === true),
         },
-        plan, nutrition, food, training, planChange,
+        plan, nutrition, food, training, planChange, unreadable,
       },
     };
     const body = JSON.stringify(coachingRequestSchema.parse(request));

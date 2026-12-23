@@ -29,6 +29,8 @@ describe('context strictness', () => {
     ['a name', { ...valid, context: { ...valid.context, ownerName: 'Synthetic' } }],
     ['a birth date', { ...valid, context: { ...valid.context, plan: { ...valid.context.plan, birthDate: '1990-01-01' } } }],
     ['a missing value instead of null', { ...valid, context: { ...valid.context, days: [{ ...day, hrvMs: undefined }] } }],
+    ['no count of what was unreadable', { ...valid, context: { ...valid.context, unreadable: undefined } }],
+    ['the id of an unreadable session', { ...valid, context: { ...valid.context, unreadable: { ...valid.context.unreadable, ids: ['x'] } } }],
     ['a seventh turn', { ...valid, turns: Array.from({ length: 7 }, () => ({ role: 'owner', text: 'Hi' })) }],
     ['a provider thread', { ...valid, threadId: 'x' }],
   ])('rejects %s without calling the model', async (_, body) => {
@@ -36,6 +38,18 @@ describe('context strictness', () => {
     expect(reply).toMatchObject({ status: 400, json: { error: 'invalidRequest' } });
     expect(calls).toEqual([]);
   });
+});
+
+it('accepts unknown session counts, and tells the model they are not zero', async () => {
+  const { context } = coachingRequest();
+  const body = coachingRequest({ context: {
+    ...context, days: [{ ...context.days[0], completedSessions: null }], plan: { ...context.plan, sessionsThisWeek: null }, unreadable: { sessions: 1, sets: 2 },
+  } });
+  const { reply, calls } = await ask([coachAnswer], body);
+  expect(reply.status).toBe(200);
+  const sent = JSON.parse(calls[0].body) as { system: string; messages: { content: { text: string }[] }[] };
+  expect(JSON.parse(sent.messages[0].content[0].text)).toEqual(body);
+  for (const field of ['null means unknown, never zero', 'completedSessions', 'sessionsThisWeek', '"unreadable"']) expect(sent.system).toContain(field);
 });
 
 describe('answer validation', () => {

@@ -53,10 +53,11 @@ test('a cited day with nothing recorded is unknown, not zero', async () => {
   expect(await values('day', yesterday, yesterday)).toMatchObject({ Weight: 'unknown', Energy: 'unknown', Protein: 'unknown', 'Logged Day': 'unknown', 'Completed sessions': '0' });
 });
 
-test('a cited day with an unreadable session is an error, not a day without training', async () => {
+test('a cited day with an unreadable session opens with an unknown count, not as a day without training', async () => {
+  await weighIn(1, at(yesterday, '07:00'), 80);
   await seedCoachSession(db, 'broken', at(yesterday));
   await db.run("UPDATE workout_session SET prescription_json = '{}'");
-  await expect(readCitedSource(cite('day', yesterday, yesterday), now)).rejects.toMatchObject({ code: 'readFailed' });
+  expect(await values('day', yesterday, yesterday)).toMatchObject({ Weight: '80 kg', 'Completed sessions': 'unknown' });
   expect(await values('day', today, today)).toMatchObject({ 'Completed sessions': '0' });
 });
 

@@ -122,9 +122,20 @@ test('going to the background stops the request; a passing inactive state doesn�
   expect(await sending).toEqual({ status: 'stopped' });
 });
 
-test('a session that can’t be read sends nothing and says why', async () => {
+test('a session that can’t be read doesn’t block the question: the request says so, and the coach never gives it as zero', async () => {
   await grantConsent('aiCoach');
   await db.run("UPDATE workout_session SET prescription_json = '{}'");
+  ask.mockResolvedValue({ ...reply, answer: 'One session couldn’t be read, so this week’s count is unknown.' });
+  expect(await send()).toEqual({ status: 'answered' });
+  expect(JSON.parse(ask.mock.calls[0][0])).toMatchObject({ context: { plan: { sessionsThisWeek: null }, unreadable: { sessions: 1, sets: 0 } } });
+  ask.mockResolvedValue({ ...reply, answer: 'You completed 0 sessions this week.' });
+  expect(await send()).toEqual({ status: 'fallback' });
+  expect((await coachRepository.listMessages('t')).rows.at(-1)).toMatchObject({ kind: 'fallback', reason: 'invalidAnswer' });
+});
+
+test('a plan that can’t be read sends nothing and says why', async () => {
+  await grantConsent('aiCoach');
+  await db.run("UPDATE plan_version SET snapshot_json = '{}'");
   expect(await send()).toEqual({ status: 'fallback' });
   expect(ask).not.toHaveBeenCalled();
   expect((await coachRepository.listMessages('t')).rows).toMatchObject([{ sendState: 'notSentFailed' }, { kind: 'fallback', reason: 'recordUnreadable' }]);

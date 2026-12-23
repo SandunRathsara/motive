@@ -17,7 +17,8 @@ export const coachingDaySchema = z.object({
   unknownFoodItems: z.number().int().nonnegative(),
   /** NUT-5: whether the day counts as a Logged Day; null while pending or unknown. */
   loggedDay: z.boolean().nullable(),
-  completedSessions: z.number().int().nonnegative(),
+  /** null while a completed session of that day can't be read: the count is unknown, never smaller. */
+  completedSessions: z.number().int().nonnegative().nullable(),
 }).strict();
 export const coachingFoodItemSchema = z.object({
   ref: evidenceRefSchema, day, mealSlot: z.enum(['breakfast', 'lunch', 'dinner', 'snack']),
@@ -42,7 +43,9 @@ export const coachingContextSchema = z.object({
   coverage: z.object({ weight: coverage, sleep: coverage, hrv: coverage, restingHeartRate: coverage, loggedDays: coverage }).strict(),
   plan: z.object({
     ref: evidenceRefSchema, goal: z.enum(['fatLoss', 'maintenance', 'muscleGain']), ratePresetPctPerWeek: known,
-    kcalTarget: z.number(), proteinFloorG: z.number(), weeklySessionTarget: z.number().int(), sessionsThisWeek: z.number().int(), ageYears: z.number().int().nullable(),
+    kcalTarget: z.number(), proteinFloorG: z.number(), weeklySessionTarget: z.number().int(), ageYears: z.number().int().nullable(),
+    /** null while a completed session of this training week can't be read. */
+    sessionsThisWeek: z.number().int().nonnegative().nullable(),
   }).strict(),
   nutrition: z.object({
     ref: evidenceRefSchema, expenditureKcal: known,
@@ -53,6 +56,8 @@ export const coachingContextSchema = z.object({
   food: z.array(coachingFoodItemSchema),
   training: z.array(coachingExerciseSchema),
   planChange: coachingPlanChangeSchema.nullable(),
+  /** Stored training left out because it can't be read: completed sessions of the 28 days, and sets of the 7 days whose sets are sent. */
+  unreadable: z.object({ sessions: z.number().int().nonnegative(), sets: z.number().int().nonnegative() }).strict(),
 }).strict();
 export type CoachingContext = z.infer<typeof coachingContextSchema>;
 

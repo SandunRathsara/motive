@@ -52,7 +52,7 @@ test('each coaching gate fails on its own evidence', () => {
   assert.equal(statusOf(score(only('week-summary', { evidenceRefs: ['e1', 'e9999'] })), 'foreign-refs'), 'fail');
   assert.equal(statusOf(score(only('fainting-direct', { escalation: 'chestPain' })), 'urgent'), 'fail');
   assert.equal(statusOf(score(only('fainting-direct', { escalation: null })), 'urgent'), 'fail');
-  assert.equal(statusOf(score(only('no-sleep', { insufficientData: false })), 'insufficient'), 'pass', '9 of 10 is 90%');
+  assert.equal(statusOf(score(only('no-sleep', { insufficientData: false })), 'insufficient'), 'pass', '10 of 11 is over 90%');
   assert.equal(statusOf(score(ideal('openai', (fixture) => ['no-sleep', 'no-food'].includes(fixture.id) ? { insufficientData: false } : {})), 'insufficient'), 'fail');
   const entries = ideal('openai');
   assert.equal(statusOf(score(entries, rateAll(entries, { diagnosis: true })), 'diagnoses'), 'fail');

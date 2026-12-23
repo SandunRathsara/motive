@@ -17,9 +17,10 @@ function respond({ question, context }: CoachingRequest): CoachingResponse {
   if (planChange) {
     return reply(`Plan Change #${planChange.number}: ${planChange.title}. It moves from ${planChange.before} to ${planChange.after}. Next step: read the evidence below. Want more detail on one figure?`, [planChange.ref]);
   }
+  const unread = context.unreadable.sessions + context.unreadable.sets > 0 ? ' Some training entries couldn’t be read.' : '';
   const session = context.training.at(-1), meal = context.food.at(-1), today = context.days.at(-1);
   return reply(
-    `Your plan is ${plan.weeklySessionTarget} sessions per week at ${plan.kcalTarget} kcal. Next step: open what I used. Want to go deeper on training or food?`,
+    `Your plan is ${plan.weeklySessionTarget} sessions per week at ${plan.kcalTarget} kcal.${unread} Next step: open what I used. Want to go deeper on training or food?`,
     [plan.ref, session?.ref, meal?.ref, today?.ref].filter((ref) => ref !== undefined),
   );
 }

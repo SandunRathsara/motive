@@ -37,9 +37,9 @@ test.each([
 
 test('terms name the provider, and the version covers provider, retention and data categories', () => {
   const terms = termsFor('aiCoach', 'Anthropic');
-  expect(terms).toMatchObject({ provider: 'Anthropic', termsVersion: 'Anthropic/retention-2026-12-23/data-2' });
+  expect(terms).toMatchObject({ provider: 'Anthropic', termsVersion: 'Anthropic/retention-2026-12-23/data-3' });
   expect(terms.retention).toContain('Data already sent to Anthropic');
-  expect(termsFor('aiCoach', null)).toMatchObject({ provider: null, termsVersion: 'none/retention-0/data-2' });
+  expect(termsFor('aiCoach', null)).toMatchObject({ provider: null, termsVersion: 'none/retention-0/data-3' });
 });
 
 test('the consent copy names what the requests carry beyond the obvious (AI-1)', () => {

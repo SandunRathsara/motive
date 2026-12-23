@@ -22,30 +22,37 @@ function toCoachSession(session: LoggedSession): CoachSession {
   return { id: session.sessionId, day: session.day, templateName: session.templateName, deload: session.deload, exercises: [...exercises.values()] };
 }
 
-/** Day keys of completed sessions, one per session. Rejects on an unreadable one: a count that leaves it out would state a day without training. */
-export async function completedSessionDays(fromMs: number, beforeMs: number): Promise<string[]> {
-  const { rows, skippedCount } = await createWorkoutRepository().listSessions({ status: 'finished', startedFromMs: fromMs, startedBeforeMs: beforeMs });
-  if (skippedCount) throw new CoachError('readFailed');
-  return rows.filter((session) => session.completed).map((session) => dayKey(session.startedAt));
+/** Completed sessions by day, with the days of what can't be read beside them, so a count that leaves one out is unknown and never smaller. */
+export async function readTrainingDays(fromMs: number, beforeMs: number): Promise<Pick<CoachSnapshot, 'completedSessionDays' | 'unreadableSessionDays' | 'unreadableSetDays'>> {
+  const repository = createWorkoutRepository(), range = { startedFromMs: fromMs, startedBeforeMs: beforeMs };
+  const [{ rows }, unreadable] = await Promise.all([repository.listSessions({ status: 'finished', ...range }), repository.listUnreadable(range)]);
+  const dayOf = ({ startedAt }: { startedAt: number }) => dayKey(startedAt);
+  return {
+    completedSessionDays: rows.filter((session) => session.completed).map(dayOf),
+    unreadableSessionDays: unreadable.sessions.map(dayOf), unreadableSetDays: unreadable.sets.map(dayOf),
+  };
 }
 
 /**
  * Reads the other features' public contracts only. Escalation records have no reader here (SAFE-8). Any failed read
- * rejects, so a partial record is never described to the coach as "no data".
+ * rejects, so a partial record is never described to the coach as "no data". Training rows that can't be read don't
+ * block the question: they are counted, and the figures they belong to are unknown.
  */
 export async function readCoachSnapshot(now: number, planChangeNumber: number | null): Promise<CoachSnapshot> {
   const asOf = dayKey(now);
   const month = { from: shiftDay(asOf, -27), to: asOf };
-  const [health, intakes, foodItems, nutrition, week, days, weekDays, plan, profile, planChange] = await Promise.all([
+  const [health, intakes, foodItems, nutrition, week, training, plan, profile, planChange] = await Promise.all([
     getHealthCoachingContext({ now }), getDayIntakes(month), getConfirmedFoodItems({ from: shiftDay(asOf, -6), to: asOf }),
-    getNutritionCoachingContext(month), getLastSevenDays(now), completedSessionDays(dayStartMs(month.from), now + 1),
-    completedSessionDays(trainingWeekBounds(now).startMs, now + 1), planStore.current(), createProfileRepository(undefined, () => now).read(),
+    getNutritionCoachingContext(month), getLastSevenDays(now), readTrainingDays(dayStartMs(month.from), now + 1),
+    planStore.current(), createProfileRepository(undefined, () => now).read(),
     planChangeNumber === null ? null : getPlanChange(planChangeNumber),
   ]);
   if (plan.status !== 'present' || !plan.version || (planChangeNumber !== null && !planChange)) throw new CoachError('readFailed');
+  const thisWeek = (day: string) => day >= trainingWeekBounds(now).startDay;
   return {
-    asOf, health, intakes, foodItems, nutrition, sessions: week.sessions.map(toCoachSession), completedSessionDays: days,
-    sessionsThisWeek: weekDays.length, plan: { versionNumber: plan.version.number, state: plan.version.snapshot },
+    asOf, health, intakes, foodItems, nutrition, sessions: week.sessions.map(toCoachSession), ...training,
+    sessionsThisWeek: training.unreadableSessionDays.some(thisWeek) ? null : training.completedSessionDays.filter(thisWeek).length,
+    plan: { versionNumber: plan.version.number, state: plan.version.snapshot },
     ageYears: profile.profile?.age ?? null, planChange,
   };
 }

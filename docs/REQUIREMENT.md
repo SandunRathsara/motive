@@ -467,6 +467,7 @@ _Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/is
   - Free-form questions are answered only from the Coaching Context (AI-1).
   - **Answer shape:** a direct answer, citation chips for the data used, one next step and an offer to go deeper, about 80 words at most.
   - Citations are request-local evidence refs mapped back on the device and open the cited data. Insufficient data is stated, never filled in.
+  - Training that can't be read never blocks a question. Its day's session count, and this week's if it falls in this week, are unknown (never zero); the Coaching Context counts the unreadable sessions (28 days) and sets (7 days), the coach says so when the question is about training, and What the coach can see shows it (owner decision, 2026-12-23).
   - Coach questions about a meal use its confirmed line items, never its photo.
 - **COACH-3** **Consent:** **AI Coach** consent is asked once, before the first coach request. It names the provider, what is sent, its retention and what works without it, and it is revocable in Settings. Without it, Coach shows only deterministic explanations.
 - **COACH-4** **Labelling:** every AI surface carries "AI · uses your data", linking to **What the coach can see**, which shows the last Coaching Context sent. Food review carries the label too, wherever recognized items are shown (a draft or a reopened entry). No Coaching Context is sent for food, so there it opens the provider, what food recognition sends and its retention; the meal's own photo and text are on the same screen.

@@ -7,8 +7,12 @@ import type { CoachingContext } from '@/lib/contracts/ai-proxy';
  */
 export interface AllowedNumbers {
   kcal: readonly number[]; proteinG: readonly number[]; changeNumbers: readonly number[];
-  /** Targets and quoted weekly figures; then what the daily figures count: completed sessions by week, and over 7, 14 and 28 days. */
-  sessionsPerWeek: readonly number[]; sessionWeeks: readonly number[]; sessionTotals: readonly number[]; sessionsLeft: number;
+  /**
+   * Targets and quoted weekly figures; then what the daily figures count: completed sessions by week, and over 7, 14 and 28 days.
+   * A week or total with an unknown day has no figure, and `sessionsLeft` is null while this week's count is unknown.
+   */
+  sessionsPerWeek: readonly number[]; sessionWeeks: readonly number[]; sessionTotals: readonly number[]; sessionsLeft: number | null;
+  unreadableSessions: number;
   /** Sums the device works out per meal; they describe the record and are never a new amount. */
   mealKcal: readonly number[]; mealProteinG: readonly number[];
 }
@@ -123,19 +127,30 @@ function proteinNumbers(sentence: string, carried: string | undefined, food: Coa
 const perWeek = String.raw`(?:(?:\/\s*|(?:a|per|each|every)\s+)week|weekly)\b`;
 const sessionCount = `(${joined(wordNumber)})\\s*-?\\s*(?:(?:training|full|completed|weekly|more|extra|additional)\\s+)*(?:sessions?|workouts?)\\b`;
 
+const couldNotBeRead = /^\s+(?:that\s+)?(?:couldn['’]t|could not|can['’]t|cannot)\s+be\s+read\b/;
+const noSessions = /\b(?:no|zero)\s+(?:(?:training|full|completed)\s+)*(?:sessions?|workouts?)\b/;
+const thisWeekOnly = (sentence: string) => /\bthis week\b/.test(sentence) && !/\blast week\b/.test(sentence);
+/** While this week holds a session that can't be read, a count of it is a guess, even one that equals the target or another week's: zero above all. */
+const guessesThisWeek = (sentence: string, values: readonly number[], before: string, after: string) =>
+  values.includes(0) || /^\s+(?:left|remaining)\b/.test(after)
+  || (thisWeekOnly(sentence) && /\b(?:did|done|completed|finished|logged|trained|had)\b[^,;]*$/.test(before));
+
 /** True when a sentence states a weekly target or a number of sessions that the request doesn't give. */
 function contradictsSessions(sentence: string, allowed: AllowedNumbers): boolean {
   const recorded = !proposes.test(sentence) && /\b(?:did|done|completed|finished|logged|trained|had|were|was|last|past|so far)\b/.test(sentence);
   const isRate = (value: number) => isIn(allowed.sessionsPerWeek, value) || (recorded && allowed.sessionWeeks.includes(value));
+  if (allowed.sessionsLeft === null && noSessions.test(sentence) && thisWeekOnly(sentence)) return true;
   for (const match of sentence.matchAll(new RegExp(sessionCount, 'g'))) {
     const values = tokens(match[1], wordNumber);
-    if (values.every(isRate)) continue;
     const after = sentence.slice(match.index + match[0].length), before = sentence.slice(0, match.index);
+    if (allowed.sessionsLeft === null && guessesThisWeek(sentence, values, before, after)) return true;
+    if (values.every(isRate)) continue;
     if (match[0].includes('weekly') || new RegExp(`^\\s*${perWeek}`).test(after)) return true;
     // A bare "5 sessions" is checked too: "go up to 5 sessions" is a weekly target with the week left out.
     if (values.every((value) => isRate(value) || (recorded && allowed.sessionTotals.includes(value)))) continue;
     if (/\b(?:last|past|previous|next|first)\s+$/.test(before) || /^\s+(?:ago|in a row)\b/.test(after)) continue;
     if ((/^\s+(?:left|remaining|to go|short|away|more)\b/.test(after) || /\bmore\b/.test(match[0])) && values.every((value) => value === allowed.sessionsLeft)) continue;
+    if ((couldNotBeRead.test(after) || /\bread\s+$/.test(before)) && values.every((value) => value === allowed.unreadableSessions)) continue;
     if (values.every((value) => value === 1) && !/\b(?:to|of)\s+$/.test(before)) continue;
     return true;
   }
@@ -182,7 +197,7 @@ export function allowedNumbers(context: CoachingContext): AllowedNumbers {
     const [from, to] = [planChange.before, planChange.after].map((text) => tokens(normalizeAnswer(text)).at(0));
     if (from !== undefined && to !== undefined) quoted.push(Math.abs(from - to));
   }
-  // One unknown item makes its meal's total unknown.
+  // One unknown item makes its meal's total unknown, and one unknown day its week's.
   const sum = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
   const meals = new Map<string, { kcal: number | null; proteinG: number | null }>();
   for (const { day, mealSlot, kcal, proteinG } of food) {
@@ -190,16 +205,21 @@ export function allowedNumbers(context: CoachingContext): AllowedNumbers {
     meals.set(`${day} ${mealSlot}`, { kcal: sum(meal.kcal, kcal), proteinG: sum(meal.proteinG, proteinG) });
   }
   const mealTotals = [...meals.values()];
-  const weeks = new Map<number, number>();
-  for (const { day, completedSessions } of days) weeks.set(weekOf(day), (weeks.get(weekOf(day)) ?? 0) + completedSessions);
+  const weeks = new Map<number, number | null>();
+  for (const { day, completedSessions } of days) {
+    const soFar = weeks.get(weekOf(day));
+    weeks.set(weekOf(day), sum(soFar === undefined ? 0 : soFar, completedSessions));
+  }
   return {
     kcal: [plan.kcalTarget, nutrition?.expenditureKcal ?? null, ...days.map((day) => day.kcal), ...food.map((item) => item.kcal), ...quoted].filter(isKnown),
     proteinG: [plan.proteinFloorG, ...days.map((day) => day.proteinG), ...food.map((item) => item.proteinG), ...quoted].filter(isKnown),
     mealKcal: mealTotals.map((meal) => meal.kcal).filter(isKnown), mealProteinG: mealTotals.map((meal) => meal.proteinG).filter(isKnown),
-    sessionsPerWeek: [plan.weeklySessionTarget, plan.sessionsThisWeek, ...stated.flatMap(quotedSessions)],
-    sessionWeeks: [...weeks.values()],
-    sessionTotals: [7, 14, 28].map((length) => days.slice(-length).reduce((total, day) => total + day.completedSessions, 0)),
-    sessionsLeft: Math.max(0, plan.weeklySessionTarget - plan.sessionsThisWeek),
+    sessionsPerWeek: [plan.weeklySessionTarget, plan.sessionsThisWeek, ...stated.flatMap(quotedSessions)].filter(isKnown),
+    // An empty week may not lend its zero to the week that holds a session that can't be read.
+    sessionWeeks: [...weeks.values()].filter(isKnown).filter((count) => count > 0 || context.unreadable.sessions === 0),
+    sessionTotals: [7, 14, 28].map((length) => days.slice(-length).reduce<number | null>((total, day) => sum(total, day.completedSessions), 0)).filter(isKnown),
+    sessionsLeft: plan.sessionsThisWeek === null ? null : Math.max(0, plan.weeklySessionTarget - plan.sessionsThisWeek),
+    unreadableSessions: context.unreadable.sessions,
     changeNumbers: [...(planChange ? [planChange.number] : []), ...stated.flatMap(changeNumbers)],
   };
 }

@@ -78,6 +78,19 @@ test('What the coach can see reads the exact body and never shows an unknown as 
   expect(sentContext('{"broken":true}', '')).toBeNull();
 });
 
+test('What the coach can see says what couldn’t be read, and shows its figures as unknown', () => {
+  const day = '2026-12-09';
+  const { body } = assembled({ unreadableSessionDays: [day], unreadableSetDays: [day, day], sessionsThisWeek: null });
+  const rows = (title: string, sent = body) => sentContext(sent, '')?.sections.find((section) => section.title === title)?.rows;
+  expect(rows('How much is known')).toEqual(expect.arrayContaining([
+    { label: 'Sessions that couldn’t be read', value: '1 in the last 28 days' }, { label: 'Sets that couldn’t be read', value: '2 in the last 7 days' },
+  ]));
+  expect(rows('Your plan')).toContainEqual({ label: 'Sessions this week', value: 'unknown' });
+  expect(rows('Daily figures')?.[1].value).toContain('Completed sessions unknown (a session couldn’t be read)');
+  expect(rows('Daily figures')?.[0].value).toContain('Completed sessions 0');
+  expect(rows('How much is known', assembled().body)?.some(({ label }) => label.includes('couldn’t'))).toBe(false);
+});
+
 test('access says why nothing can be sent, and Ask the coach follows it', () => {
   const access = (changes: Partial<Parameters<typeof coachAccess>[0]>) => coachAccess({ configured: true, status: 'granted', online: true, ...changes });
   expect(access({}).state).toBe('ready');

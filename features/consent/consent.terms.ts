@@ -28,8 +28,8 @@ const uses: Record<ConsentKind, { dataVersion: number; dataSent: string; without
     withoutIt: 'Meals are still saved as drafts. They stay pending, and don’t count toward your day, until you turn recognition on.',
   },
   aiCoach: {
-    dataVersion: 2,
-    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily figures for weight, sleep, HRV, resting heart rate, food and training, with weight trend and usual ranges; food items, and sets with their exercise and session names, from the last 7 days or that the answer cites; your Goal and its rate, targets, weekly sessions and age in years; your estimated energy expenditure, how closely you followed your targets and your last weekly review; and the plan change you ask about with its evidence. Never photos, your name, app or device names, or raw Apple Health samples.',
+    dataVersion: 3,
+    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily figures for weight, sleep, HRV, resting heart rate, food and training, with weight trend and usual ranges; food items, and sets with their exercise and session names, from the last 7 days or that the answer cites; how many sessions and sets couldn’t be read; your Goal and its rate, targets, weekly sessions and age in years; your estimated energy expenditure, how closely you followed your targets and your last weekly review; and the plan change you ask about with its evidence. Never photos, your name, app or device names, or raw Apple Health samples.',
     withoutIt: 'Coach still explains plan changes with Motive’s own rules, on this iPhone and offline.',
   },
 };

@@ -47,7 +47,7 @@ export function snapshot(changes: Partial<CoachSnapshot> = {}): CoachSnapshot {
       id: 'session-secret', day: shiftDay(asOf, -1), templateName: 'Full Body', deload: false,
       exercises: [{ name: 'Back Squat', sets: [{ type: 'working', loadKg: 80, reps: 8 }] }, { name: 'Pull-up', sets: [{ type: 'working', loadKg: null, reps: 6 }] }],
     }],
-    completedSessionDays: [shiftDay(asOf, -1)], sessionsThisWeek: 1,
+    completedSessionDays: [shiftDay(asOf, -1)], unreadableSessionDays: [], unreadableSetDays: [], sessionsThisWeek: 1,
     plan: { versionNumber: 2, state: { goal: 'fatLoss', ratePreset: -0.5, kcalTarget: 2_200, proteinFloorG: 128, weeklySessionTarget: 4 } },
     ageYears: 35, planChange: null, ...changes,
   };

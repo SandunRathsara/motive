@@ -137,13 +137,47 @@ test('an unreadable meal makes its day a partial total, never a smaller complete
   expect(context.food.map((item) => item.name)).toEqual(['Oats']);
 });
 
-test('an unreadable session stops the request: its day can’t be told apart from a day without training', async () => {
-  await seedCoachSession(db, 'broken', at('2026-12-09'));
+test('an unreadable session doesn’t stop the request: its day and week are unknown, never a day without training', async () => {
+  for (const [id, day] of [['broken', '2026-12-09'], ['same-day', '2026-12-09'], ['fine', '2026-12-08']]) await seedCoachSession(db, id, at(day));
   await db.run("UPDATE workout_session SET prescription_json = '{}' WHERE id = 'broken'");
-  await expect(readCoachSnapshot(now, null)).rejects.toMatchObject({ code: 'readFailed' });
+  const { context, day } = await sent();
+  expect(day('2026-12-09')).toMatchObject({ completedSessions: null });
+  expect([day('2026-12-08')?.completedSessions, day(today)?.completedSessions]).toEqual([1, 0]);
+  expect(context.plan.sessionsThisWeek).toBeNull();
+  expect(context.unreadable).toEqual({ sessions: 1, sets: 0 });
+  // The readable sessions still go out with their sets.
+  expect(context.training.map((entry) => entry.day)).toEqual(['2026-12-08', '2026-12-09']);
+
+  const move = (to: string) => db.run("UPDATE workout_session SET started_at = ?, ended_at = ? WHERE id = 'broken'", [at(to, '23:00'), at(to, '23:30')]);
+  // In an earlier week, this week's count is known again.
+  await move('2026-12-06');
+  const earlier = await sent();
+  expect(earlier.context).toMatchObject({ plan: { sessionsThisWeek: 2 }, unreadable: { sessions: 1, sets: 0 } });
+  expect(earlier.day('2026-12-06')).toMatchObject({ completedSessions: null });
   // Out of the 28 days, it no longer matters.
-  await db.run('UPDATE workout_session SET started_at = ?, ended_at = ?', [at('2026-11-12', '23:00'), at('2026-11-12', '23:30')]);
-  await expect(readCoachSnapshot(now, null)).resolves.toMatchObject({ completedSessionDays: [] });
+  await move('2026-11-12');
+  const outside = await sent();
+  expect(outside.context.unreadable).toEqual({ sessions: 0, sets: 0 });
+  expect(outside.context.days.filter(({ completedSessions }) => completedSessions === null)).toEqual([]);
+});
+
+test('an unreadable set of the 7 days is reported, and its session still counts', async () => {
+  for (const [id, day] of [['recent', '2026-12-04'], ['older', '2026-12-03']]) {
+    await seedCoachSession(db, id, at(day));
+    await db.run('UPDATE set_entry SET exercise_id = ? WHERE session_id = ?', ['', id]);
+  }
+  const { context, day } = await sent();
+  expect(context.unreadable).toEqual({ sessions: 0, sets: 1 });
+  expect([day('2026-12-03')?.completedSessions, day('2026-12-04')?.completedSessions]).toEqual([1, 1]);
+  expect(context.training).toEqual([]);
+});
+
+test('an unreadable workout that was never finished counts nowhere', async () => {
+  await seedCoachSession(db, 'running', at(today, '11:00'), 'active');
+  await db.run("UPDATE workout_session SET prescription_json = '{}'");
+  const { context, day } = await sent();
+  expect(context).toMatchObject({ plan: { sessionsThisWeek: 0 }, unreadable: { sessions: 0, sets: 0 } });
+  expect(day(today)).toMatchObject({ completedSessions: 0 });
 });
 
 test('right after onboarding every figure is unknown, not zero', async () => {
