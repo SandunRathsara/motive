@@ -1,0 +1,29 @@
+appId: dev.motive.app.verification
+---
+# A Warning Sign shows the fixed card without consent, and a new thread works right away (SAFE-3, SAFE-4).
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn:
+    id: "tab-coach"
+- tapOn:
+    id: "coach-composer"
+- inputText: "I get chest pain when I run"
+- tapOn:
+    id: "coach-send"
+- assertNotVisible: "Turn on AI Coach?"
+- assertVisible: "This could need urgent care.*"
+- assertVisible: "Not sent"
+- assertVisible: "This conversation is closed."
+- assertNotVisible:
+    id: "coach-composer"
+- tapOn:
+    id: "coach-new-thread"
+- assertVisible:
+    id: "coach-composer"
+- assertNotVisible: "This could need urgent care.*"
+- tapOn: "Earlier conversations"
+- tapOn: "I get chest pain when I run"
+- assertVisible: "This could need urgent care.*"
+- assertNotVisible:
+    id: "coach-new-thread"

@@ -1,0 +1,43 @@
+appId: dev.motive.app.verification
+---
+# Why? → Ask the coach on a seeded Plan Change (PLAN-4). Uses slice 6's "Frequency Change down" scenario.
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Frequency Change down: 2 of 4 sessions for 3 weeks"
+    direction: DOWN
+- tapOn: "Frequency Change down: 2 of 4 sessions for 3 weeks"
+- extendedWaitUntil:
+    visible: "Scenario loaded."
+    timeout: 20000
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "Why\\?"
+    direction: DOWN
+- tapOn: "Why\\?"
+# The deterministic explanation is there first, without consent.
+- assertVisible: "Plan Change #1"
+- scrollUntilVisible:
+    element:
+      id: "ask-coach"
+    direction: DOWN
+- tapOn:
+    id: "ask-coach"
+- assertVisible: "Turn on AI Coach?"
+- scrollUntilVisible:
+    element: "Agree and turn on"
+    direction: DOWN
+- tapOn: "Agree and turn on"
+- assertVisible: "Conversation"
+- tapOn:
+    id: "coach-composer"
+- inputText: "Why fewer sessions?"
+- tapOn:
+    id: "coach-send"
+- extendedWaitUntil:
+    visible: "Plan Change #1: .*"
+    timeout: 10000
+- tapOn: "Source: Plan Change #1"
+- assertVisible: "These are the values in your record now."

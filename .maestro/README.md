@@ -112,7 +112,7 @@ From slice 7 the build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`) instead of `COD
 
 Release embeds the bundle through Xcode's bundle phase. If Maestro reports a missing `testmanagerd` unix socket after a host sleep, shutdown/boot the simulator and wait for `bootstatus -b`; increasing driver timeout alone did not repair the stale socket.
 
-`smoke.yaml` launches with `clearState`, completes typed onboarding, taps Today → Train → Fuel → Coach → Today by accessible label, verifies Today targets and the other tabs' placeholders, checks selected tab state, and rejects Recovery. The initial Today selector uses selected state because the native hierarchy contains duplicate header nodes; an index selector can tap the header instead of the tab.
+`smoke.yaml` launches with `clearState`, completes typed onboarding, taps Today → Train → Fuel → Coach → Today by accessible label, verifies Today targets, Train, Coach's explanations section and Fuel's placeholder, checks selected tab state, and rejects Recovery. The initial Today selector uses selected state because the native hierarchy contains duplicate header nodes; an index selector can tap the header instead of the tab.
 
 ## Simulator recovery evidence
 
@@ -127,3 +127,17 @@ Artifacts are local to `/tmp/motive-sim-evidence/`; destructive ad-hoc flows sta
 - Rough warm relaunch: Maestro `launchApp` plus Today assertion measured 6.089 s, including automation/settling overhead. This is not a UX-7 measurement or evidence of <1 s on the real iPhone.
 
 `secure_delete` is connection-local: system sqlite3's value is not proof of the app connection's setting. Real-device runtime evidence, Data Protection, Finder-backup inspection, tagged EAS installs of both variants, downgrade/forced-migration failure, VoiceOver, Reduce Motion and real UX-7 timing remain required.
+
+## Verification-variant flows
+
+`.maestro/verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't descend into it, so run it on its own against a verification build:
+
+```sh
+maestro test .maestro/verification
+```
+
+- `coach-chat.yaml`: consent, a cited answer ("chest day"), What the coach can see, an invalid answer, and revoking.
+- `coach-warning-sign.yaml`: "chest pain" without consent shows the Escalation Card, then a new thread.
+- `coach-why.yaml`: Why? → Ask the coach on slice 6's "Frequency Change down" scenario.
+
+The scripted coach replaces the network only in this variant. It answers every question from the request's own figures; these phrases pick another outcome: `scripted timeout`, `scripted cap`, `scripted invalid`, `scripted escalation`, `scripted insufficient`. **None of these flows has been run yet.**
