@@ -31,7 +31,7 @@ export default function TodayRoute() {
   // Resume, or start the next template, then land on the session where the Recommended Set is one tap away.
   const openSession = () => { void training.open().then((id) => { if (id) router.push({ pathname: '/session/[id]', params: { id } }); }); };
   return <TodayTemplate model={plan} estimateReviewed={nutrition.estimateReviewed}
-    nutritionStatus={<TodayNutritionStatus model={nutrition} />}
+    nutritionStatus={<TodayNutritionStatus model={nutrition} onOpenReviews={() => router.push('/expenditure')} />}
     onOpenSettings={() => router.push('/settings')}
     onEditKcal={() => router.push('/expenditure')}
     onOpenPlan={() => router.push('/plan')}
@@ -39,7 +39,8 @@ export default function TodayRoute() {
       onWhy={(number) => router.push({ pathname: '/plan/[number]', params: { number: String(number) } })} />}
     onEditProtein={() => router.push({ pathname: '/settings/target', params: { field: 'protein' } })}
     dataCards={<TodayDataCards model={dataCards} />}
-    intake={<TodayIntake model={intake} onOpenKcal={() => router.push('/expenditure')} onOpenFuel={openFuel} onAddFood={addFood} />}
+    intake={<TodayIntake model={intake} onOpenKcal={() => router.push('/expenditure')} onOpenFuel={openFuel}
+      onOpenDay={(date) => router.navigate({ pathname: '/fuel', params: { date } })} onAddFood={addFood} />}
     training={<TodayTrainingCard model={training.model} busy={training.starting} errorText={training.errorText} onOpen={openSession} />}
     quickAdd={<QuickAddRow><QuickAddFood onPress={addFood} /><QuickAddSet model={training.model} busy={training.starting} onPress={openSession} /></QuickAddRow>}
     trendLine={<TodayTrendLine candidate={trend.data ?? null}

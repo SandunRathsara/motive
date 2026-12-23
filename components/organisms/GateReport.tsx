@@ -32,7 +32,7 @@ export function GateReport({ model }: { model: GateReportViewModel }) {
           }))].map(({ build, label }) => <Pressable key={build ?? 'all'} accessibilityRole="button"
             accessibilityLabel={label} accessibilityState={{ selected: model.selectedBuild === build }}
             onPress={() => model.selectBuild(build)}
-            className={`min-h-14 min-w-[44px] max-w-full justify-center rounded-sm border bg-surface px-4 py-3 ${model.selectedBuild === build ? 'border-accent' : 'border-line'}`}>
+            className={`min-h-14 min-w-[44px] max-w-full justify-center rounded-sm border bg-surface px-4 py-3 active:opacity-70 ${model.selectedBuild === build ? 'border-accent' : 'border-line'}`}>
             <Text className="text-lg text-text">{model.selectedBuild === build ? '✓ ' : ''}{label}</Text>
           </Pressable>)}
         </View>

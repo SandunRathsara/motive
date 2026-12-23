@@ -4,7 +4,7 @@ function DayButton({ label, symbol, testID, onPress }: { label: string; symbol: 
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !onPress }}
       disabled={!onPress} onPress={onPress ?? undefined}
-      className={`min-h-14 min-w-[48px] items-center justify-center rounded-md border border-line bg-surface ${onPress ? '' : 'opacity-40'}`}>
+      className={`min-h-14 min-w-[48px] items-center justify-center rounded-md border border-line bg-surface active:opacity-70 ${onPress ? '' : 'opacity-40'}`}>
       <Text className="text-2xl text-text">{symbol}</Text>
     </Pressable>
   );

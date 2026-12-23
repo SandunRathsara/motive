@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { planStore, planKeys, createPlanRepository, type PlanVersion } from '@/features/plan';
+import { foodKeys } from '@/features/food';
 import { createProfileRepository, profileKeys } from '@/features/profile';
 import { getTrendWeight, getLatestKnownTrendWeight } from '@/features/health';
 import { useEditGoal, useEditKcalTarget, useEditProteinFloor } from './useNutritionEdits';
@@ -18,6 +19,7 @@ async function setup<T>(hook: () => T) {
   client.setQueryData(planKeys.current, version);
   client.setQueryData(planKeys.versions, [version]);
   client.setQueryData(profileKeys.current, { weightKg: 80 });
+  client.setQueryData(foodKeys.today('2026-11-09'), {});
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
   return { client, ...await renderHook(hook, { wrapper }) };
 }
@@ -38,6 +40,8 @@ test('a Settings kcal mutation commits through the plan service and invalidates 
   expect(planStore.appendVersion).toHaveBeenCalledWith('Your edit', { kcalTarget: 2400, kcalOrigin: 'yourEdit' });
   expect(client.getQueryState(planKeys.current)?.isInvalidated).toBe(true);
   expect(client.getQueryState(planKeys.versions)?.isInvalidated).toBe(true);
+  // Today's "kcal left" is measured against the target.
+  expect(client.getQueryState(foodKeys.today('2026-11-09'))?.isInvalidated).toBe(true);
   expect(client.getQueryState(profileKeys.current)?.isInvalidated).toBe(false);
 });
 

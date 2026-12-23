@@ -5,7 +5,7 @@ import { useHealthPrefill } from './useHealthPrefill';
 
 jest.mock('@/features/health', () => ({ isHealthAvailableForPrefill: jest.fn(), requestWeightForPrefill: jest.fn() }));
 const now = Date.now();
-const known = { known: true, value: 80.5, coverage: { known: 1, of: 7, unit: 'days' }, provenance: [{ sampleTime: now - 86400000, sampleId: 'sample', userEntered: false, source: { name: 'Scale', bundleId: 'scale' } }] } satisfies CoveredSignalValue;
+const known = { known: true, value: 80.4666666, coverage: { known: 1, of: 7, unit: 'days' }, provenance: [{ sampleTime: now - 86400000, sampleId: 'sample', userEntered: false, source: { name: 'Scale', bundleId: 'scale' } }] } satisfies CoveredSignalValue;
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(isHealthAvailableForPrefill).mockResolvedValue(true);

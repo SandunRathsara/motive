@@ -81,7 +81,7 @@ The user's estimated daily energy expenditure, inferred from Logged Day intake r
 _Avoid_: TDEE, maintenance calories, calories burned
 
 **Logged Day**:
-A day whose Food Entries are treated as the complete intake for that day when estimating expenditure. Days without entries, days the user marks as not fully logged, and unconfirmed probably-incomplete days are not Logged Days.
+A day whose Food Entries are treated as the complete intake for that day when estimating expenditure. Days without entries, with a meal still to review or with an item of unknown kcal, days the user marks as not fully logged, and unconfirmed probably-incomplete days are not Logged Days. Today never is one yet.
 _Avoid_: tracked day, complete day
 
 **Under-Floor Signal**:

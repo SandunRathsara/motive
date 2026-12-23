@@ -44,6 +44,7 @@ export { trainingPlanChangeKinds, trainingOpenReview } from './services/training
 export { workoutKeys } from './hooks/query-keys';
 export { useTodayTraining } from './hooks/useTodayTraining';
 export { useTrainingWeek } from './hooks/useTrainingWeek';
+export { useHealthLinkTexts } from './hooks/useHealthLinkTexts';
 export { useActiveSession } from './hooks/useActiveSession';
 export type { ActiveSessionActions } from './hooks/useActiveSession';
 export { useSessionSummary } from './hooks/useSessionSummary';

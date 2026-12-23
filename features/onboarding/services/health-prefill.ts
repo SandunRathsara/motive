@@ -13,7 +13,8 @@ export async function prefillHealthWeight(): Promise<HealthWeightPrefill | null>
     const trend = await requestWeightForPrefill();
     if (!trend?.known || !Number.isFinite(trend.value) || trend.value < nutritionInputBounds.weightKg.min || trend.value > nutritionInputBounds.weightKg.max || !trend.provenance.length) return null;
     const latest = trend.provenance.reduce((a, b) => a.sampleTime > b.sampleTime ? a : b);
-    return { weightKg: trend.value, origin: { kind: 'health', sampleTime: latest.sampleTime, sourceName: [...new Set(trend.provenance.map((sample) => sample.source.name))].join(', ') } };
+    // One decimal, as weights are shown everywhere else: the mean itself has many.
+    return { weightKg: Math.round(trend.value * 10) / 10, origin: { kind: 'health', sampleTime: latest.sampleTime, sourceName: [...new Set(trend.provenance.map((sample) => sample.source.name))].join(', ') } };
   };
   try {
     return await Promise.race([read(), new Promise<null>((resolve) => { timeout = setTimeout(() => resolve(null), healthPrefillTimeoutMs); })]);

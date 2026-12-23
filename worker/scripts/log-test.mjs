@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign as signBytes } from 'node:crypto';
+import { createPrivateKey, generateKeyPairSync, randomBytes, sign as signBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fail, signedHeaders, workerOrigin } from './signing.mjs';

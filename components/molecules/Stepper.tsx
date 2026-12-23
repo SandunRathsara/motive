@@ -37,7 +37,7 @@ export function Stepper({ label, unit, value, step, min = 0, max, disabled = fal
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: `Enter ${noun}` }]}
         onAccessibilityAction={onAction} accessibilityState={{ disabled }} disabled={disabled}
         onPress={onDirectEntry} onLongPress={onDirectEntry}
-        className="min-h-14 min-w-[44px] flex-1 items-center justify-center px-2">
+        className="min-h-14 min-w-[44px] flex-1 items-center justify-center px-2 active:opacity-70">
         <Text className="font-display text-2xl text-text">{formatQuantity(value)}</Text>
         <Text className="text-base text-info">{symbol} · tap to type</Text>
       </Pressable>

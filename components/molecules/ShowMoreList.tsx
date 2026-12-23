@@ -11,7 +11,7 @@ export function ShowMoreList({ limit, noun, children }: { limit: number; noun: s
       {expanded || !capped ? items : items.slice(0, limit)}
       {capped && <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
         accessibilityLabel={expanded ? `Show fewer ${noun}` : `Show all ${items.length} ${noun}`}
-        onPress={() => setExpanded((value) => !value)} className="min-h-12 min-w-[44px] items-center justify-center self-start px-2">
+        onPress={() => setExpanded((value) => !value)} className="min-h-12 min-w-[44px] items-center justify-center self-start px-2 active:opacity-70">
         <Text className="text-base text-accent">{expanded ? `Show fewer ${noun}` : `Show all ${items.length} ${noun}`}</Text>
       </Pressable>}
     </View>

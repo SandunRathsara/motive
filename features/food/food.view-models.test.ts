@@ -111,7 +111,7 @@ test('Fuel puts drafts first and groups entries by Meal Slot', () => {
 
 test('an empty new day shows yesterday; pending meals are counted across days', () => {
   const yesterday = intake({ day: '2026-11-08', entryCount: 3, totals: totals({ kcal: 2_140, proteinG: 132 }) });
-  expect(todayIntakeContent({ today: intake(), yesterday, pendingCount: 0, targets })).toMatchObject({ empty: true, yesterdayText: 'Yesterday: 2,140 kcal · 132 g protein', reviewText: null });
+  expect(todayIntakeContent({ today: intake(), yesterday, pendingCount: 0, targets })).toMatchObject({ empty: true, yesterdayText: 'Yesterday: 2,140 kcal · 132 g protein', yesterdayDay: '2026-11-08', reviewText: null });
   expect(todayIntakeContent({ today: intake({ pendingDraftCount: 1 }), yesterday: intake(), pendingCount: 2, targets })).toMatchObject({
     empty: false, reviewText: '2 meals to review', todayPendingText: expect.stringContaining('pending review'), yesterdayText: 'No food was logged yesterday.',
   });
