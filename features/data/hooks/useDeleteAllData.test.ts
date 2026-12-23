@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { eraseAll } from '../services/erase';
+import { aiRetentionNotice } from '../retention';
 import { useDeleteAllData } from './useDeleteAllData';
 
 jest.mock('../services/erase', () => ({ eraseAll: jest.fn(async () => ({ ok: true })) }));
@@ -14,7 +15,7 @@ test('delete needs disclosures followed by a final confirmation, with no typed p
   expect(result.current.step).toBe('disclosures');
   expect(result.current.disclosures).toContain('Apple Health data');
   expect(result.current.disclosures).toContain('already-shared exports');
-  expect(result.current.disclosures).toContain('Data already sent to the AI provider for coaching or food recognition is kept by them for up to 30 days for abuse monitoring, or longer if flagged, and Motive can’t recall it. Motive’s server keeps none of your health or chat content.');
+  expect(result.current.disclosures).toContain(aiRetentionNotice);
   await act(() => result.current.confirm());
   expect(eraseAll).not.toHaveBeenCalled();
   await act(() => result.current.next());

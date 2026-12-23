@@ -1,0 +1,32 @@
+appId: dev.motive.app
+---
+# Never taps Check connection: this flow must not depend on, or contact, a Worker.
+- launchApp:
+    clearState: true
+- runFlow: subflows/onboard.yaml
+- assertVisible:
+    text: "Today"
+    selected: true
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "AI proxy"
+    direction: DOWN
+- tapOn: "AI proxy"
+- assertVisible:
+    id: "ai-proxy"
+- assertVisible: "This iPhone’s key"
+# Needs a simulator with a Secure Enclave (Apple silicon) and Keychain access. Without either, the owner build
+# correctly shows a reason instead of a key, and this flow fails: there is no key to prove.
+- assertVisible:
+    id: "proxy-fingerprint"
+    text: '([0-9a-f]{4} ?){16}'
+- assertVisible: "Share public key"
+- scrollUntilVisible:
+    element:
+      text: "Check connection"
+    direction: DOWN
+- assertVisible:
+    text: "Check connection"
+    enabled: true
+- assertNotVisible: "MOTIVE · RECOVERY"

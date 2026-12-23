@@ -440,7 +440,7 @@ _Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/is
   - Every timeout, refusal, failed validation or reached cap falls back to the deterministic explanation or "insufficient data", with a plain reason.
   - Unvalidated prose is never streamed.
 - **COACH-7** The coach never starts a conversation, and there are no Insight cards. Coaching on Today is only the pending Plan Change (TODAY-2); everything else is the user asking.
-- **COACH-8** The model provider is chosen by the AI proxy and provider selection slice (coaching bake-off together with the FR-1 meal benchmark), and recorded as an AI-1 amendment. Until then, only the service contract and a mock adapter exist.
+- **COACH-8** The model provider is **Anthropic**, by the owner's decision of 23 December 2026 (AI-1 amendment). The coaching bake-off and the FR-1 meal benchmark run later as a check on that choice; no accuracy or latency gate is proven yet. Without a configured proxy, both services fail with a plain reason and nothing is invented.
 
 _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12)._
 
@@ -506,6 +506,7 @@ _Decided in: [Safety escalation triggers and detection](https://github.com/Sandu
   - the weekly session target and the Training Program editor;
   - **Profile**: sex, age, height and activity level (ONB-5);
   - both consents and What the coach can see;
+  - **AI proxy**: this iPhone's key fingerprint, Share public key, and Check connection (Enrolled, Not enrolled, Clock off, Disabled, Cap reached or Unreachable);
   - **Health Signals**, opening S10;
   - export, delete all data, and delete a signal's history;
   - the Phase 1 report;
@@ -662,7 +663,7 @@ Each item lists what is already fixed. Nothing here may be decided by guessing d
 3. ~~Native accessibility criteria~~ decided: the §4 checklist is inherited by every slice (Bootstrap slice, issue #19).
 4. ~~Coach initiative~~ decided: no coach-initiated conversation and no Insight cards (COACH-7, TODAY-2).
 5. **Emergency region:** the country for `[EMERGENCY]` and `[CRISIS]`, with numbers checked against an official source (Safety slice).
-6. **Model provider:** OpenAI or Anthropic, chosen by the FR-1 selection rule (AI proxy and provider selection slice).
+6. ~~Model provider~~ decided: Anthropic, by the owner, ahead of the FR-1 benchmark and coaching bake-off, which remain to be run (COACH-8; AI-1 amendment, AI proxy slice, issue #25).
 7. ~~HealthKit library~~ decided: a custom local Swift Expo module, `modules/motive-healthkit` (`MotiveHealthKit`), under HK-2 (`docs/TECH_STACK.md` §6; Health Signals slice, issue #21). Real-device verification remains required.
 8. **Constraint framing:** whether the protein floor or the kcal target reads as the harder constraint when both are missed (Food capture and recognition slice).
 

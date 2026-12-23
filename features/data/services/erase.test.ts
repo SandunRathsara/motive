@@ -8,12 +8,18 @@ import { eraseRecord, openRecord, type RecordAdapters, type RecordStorage } from
 import { nodeExecutor } from '@/lib/persistence/testing/node-executor';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { completeOnboarding, readOnboardingStatus } from '@/features/onboarding';
+import { consentStatus, grantConsent } from '@/features/consent';
 import { createPlanRepository, planKeys, planStore } from '@/features/plan';
 import { createProfileRepository, profileKeys } from '@/features/profile';
 import { exerciseLibrary, readExerciseLibrary } from '@/features/workouts';
 import { eraseParticipants } from '../registry/erase-participants';
 import { createEraseService } from './erase';
 
+let mockProxyKeyPresent = true;
+jest.mock('@/lib/native/proxy-key', () => ({
+  ...jest.requireActual('@/lib/native/proxy-key'),
+  createNativeProxyKey: () => ({ destroy: async () => { mockProxyKeyPresent = false; }, exists: async () => mockProxyKeyPresent }),
+}));
 const directories: string[] = [];
 const records: RecordAdapters[] = [];
 const initial = useRecordLifecycle.getState();
@@ -90,14 +96,19 @@ test('delete-all clears Profile, estimate, versions, plan listeners and caches; 
   queries.setQueryData(profileKeys.current, saved.profile);
   for (const key of [planKeys.current, planKeys.versions, planKeys.startingEstimate]) queries.setQueryData(key, 'old plan');
   queries.getMutationCache().build(queries, { mutationKey: planKeys.all });
+  await grantConsent('aiCoach');
+  expect(await consentStatus('aiCoach')).toBe('granted');
+  mockProxyKeyPresent = true;
   const oldListener = jest.fn();
   planStore.subscribe(oldListener);
   expect(await createEraseService({ ...deps, participants: [...deps.participants, ...eraseParticipants] }).eraseAll()).toEqual({ ok: true });
+  expect(mockProxyKeyPresent).toBe(false);
   expect(planStore.hasChangeListeners()).toBe(false);
   expect(queries.getQueryCache().getAll()).toHaveLength(0);
   expect(queries.getMutationCache().getAll()).toHaveLength(0);
   const reopened = await openRecord(adapters);
   expect(reopened.status).toBe('ready');
+  expect(await consentStatus('aiCoach')).toBe('notAsked');
   expect(await createProfileRepository().read()).toMatchObject({ profile: null, rows: [], skippedCount: 0 });
   expect(await createPlanRepository().readStartingEstimate()).toMatchObject({ estimate: null, rows: [], skippedCount: 0 });
   expect(await planStore.list()).toEqual({ rows: [], skippedCount: 0 });
