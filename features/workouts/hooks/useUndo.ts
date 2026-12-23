@@ -16,7 +16,7 @@ export function useUndo() {
     mutationFn: (current: UndoOffer) => workoutService.undo(current.token),
     onSuccess: async (_result, current) => {
       if (current.token.kind === 'restoreSession' && current.token.session.endedAt === null) beginActiveSession(current.token.session);
-      if (current.expandOnUndo) useActiveWorkout.getState().expand(current.expandOnUndo);
+      if (current.returnTo) useActiveWorkout.getState().chooseExercise(current.returnTo);
       await client.invalidateQueries({ queryKey: workoutKeys.all });
     },
   });

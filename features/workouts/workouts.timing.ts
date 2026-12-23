@@ -1,11 +1,11 @@
 /**
  * The set-logging timer for the Phase 1 speed gate (§10b, D1). Pure: the hook feeds it wall-clock
- * instants. The timer runs to the commit from the later of the chip becoming actionable and the end or
+ * instants. The timer runs to the commit from the later of the set tile becoming actionable and the end or
  * Skip of rest. A set logged during rest starts at the first touch after the previous commit.
  * Backgrounded time is excluded.
  */
 export interface SetTimer {
-  /** When the chip became actionable: the previous commit, or the session/exercise opening. */
+  /** When the set tile became actionable: the previous commit, or the session/exercise opening. */
   actionableAt: number;
   /** Set by Skip; otherwise the rest ends at its deadline. */
   restEndedAt: number | null;
@@ -22,6 +22,11 @@ export function armSetTimer(at: number): SetTimer {
 
 export function touchSetTimer(timer: SetTimer, at: number): SetTimer {
   return timer.firstTouchAt === null ? { ...timer, firstTouchAt: at } : timer;
+}
+
+/** Another exercise was chosen, so its set tile only becomes actionable now; the rest and background gaps still count. */
+export function reofferSet(timer: SetTimer, at: number): SetTimer {
+  return { ...timer, actionableAt: at, firstTouchAt: null };
 }
 
 export function endRest(timer: SetTimer, at: number): SetTimer {

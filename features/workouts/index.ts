@@ -58,9 +58,10 @@ export type { ProgramDraft, ProgramDraftValidation, ProgramDraftTools } from './
 export { formatKg, formatSet, formatNumber } from './workouts.format';
 export { workoutErrorText } from './workouts.view-models';
 export type { Loadable } from './workouts.view-models';
+export type { ActiveSessionContent } from './workouts.session-view';
 export type {
-  ChipSaveState, SetChipViewModel, ExerciseCardViewModel, ActiveSessionContent, ActiveSessionViewModel, SetSheetViewModel, ChipDraft,
-} from './workouts.session-view';
+  ActiveSessionViewModel, ChatAnswer, ChatLine, ChatTile, ChatViewModel, DockPrompt, SetEntryForm, ThreadItem,
+} from './workouts.chat';
 export type { TodayTrainingContent, TodayTrainingViewModel } from './workouts.today-view';
 export type {
   TemplateCardViewModel, RecentSessionViewModel, OtherActivityViewModel, TrainingWeekContent, TrainingWeekViewModel,

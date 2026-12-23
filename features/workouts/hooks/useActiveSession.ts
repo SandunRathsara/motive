@@ -1,42 +1,32 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppStateStatus } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useActiveWorkout } from '@/store/active-workout';
 import { workoutService, type EditSetInput, type LogSetInput } from '../services/workout-service';
+import { buildChat, type ActiveSessionViewModel, type ChatAnswer, type ChatFocus, type PendingSet } from '../workouts.chat';
 import { defaultRestSeconds } from '../workouts.history';
-import type { SetType } from '../workouts.schemas';
-import { armSetTimer, backgroundSetTimer, endRest, foregroundSetTimer, setLoggingDurationMs, touchSetTimer } from '../workouts.timing';
+import { buildActiveSession } from '../workouts.session-view';
+import { armSetTimer, backgroundSetTimer, endRest, foregroundSetTimer, reofferSet, setLoggingDurationMs, touchSetTimer } from '../workouts.timing';
 import { undoWindow } from '../workouts.undo';
-import {
-  buildActiveSession, buildSetSheet, type ActiveSessionViewModel, type ChipDraft, type ChipPending, type SetSheetViewModel,
-} from '../workouts.session-view';
 import { workoutErrorText } from '../workouts.view-models';
 import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
 import { useAppStateChange, useDeleteSession, useRefreshWorkouts } from './shared';
 
 export interface ActiveSessionActions {
-  /** Any touch on the session screen: the first one after a commit starts the set timer during rest (D1). */
+  /** Any touch on the thread or dock: the first one after a commit starts the set timer during rest (D1). */
   touch(): void;
-  expand(templateExerciseId: string | null): void;
-  /**
-   * Stepper change. On an unlogged chip it only changes the draft (nothing is saved until the chip is
-   * tapped). On a saved chip it is an edit after save and commits immediately; for a burst of changes
-   * prefer collecting them in the sheet and calling `editSet` once.
-   */
-  adjust(chipKey: string, values: Partial<ChipDraft>): Promise<boolean>;
-  /** One tap: logs the chip as shown. A failed commit leaves it marked not saved; tapping again retries. */
-  logChip(chipKey: string): Promise<boolean>;
-  /** Log arbitrary values, for example a warmup or an extra set from the sheet. */
-  logSet(values: { templateExerciseId: string; type?: SetType; loadKg: number | null; reps: number }): Promise<boolean>;
-  editSet(setId: string, values: { loadKg?: number | null; reps?: number; type?: SetType }): Promise<boolean>;
-  deleteSet(setId: string): Promise<boolean>;
+  /** Everything the chat can be told, except finishing, which the route pairs with navigation. */
+  answer(answer: Exclude<ChatAnswer, { type: 'finish' }>): Promise<void>;
   /** Resolves to the finished session id for navigating to the summary, or null when not saved. */
   finish(): Promise<string | null>;
   deleteSession(): Promise<boolean>;
   addThirtySeconds(): void;
   skipRest(): void;
 }
+
+/** The next primary tile lands where the last one was, so the second tap of a double tap answers nothing. */
+const doubleTapMs = 400;
 
 // Backgrounded time is excluded from the set timer (D1).
 function onAppStateChange(state: AppStateStatus) {
@@ -45,21 +35,25 @@ function onAppStateChange(state: AppStateStatus) {
   store.setSetTimer(state === 'active' ? foregroundSetTimer(store.setTimer, Date.now()) : backgroundSetTimer(store.setTimer, Date.now()));
 }
 
-/** How long the owner took for this set, per D1: from when the chip became actionable, not counting rest. */
+/** How long the owner took for this set, per D1: from when the set tile became actionable, not counting rest. */
 function measureSetDuration(tappedAt: number): number {
   const store = useActiveWorkout.getState();
   return setLoggingDurationMs(store.setTimer ?? armSetTimer(tappedAt), tappedAt, store.restDeadline);
 }
 
-/** S3/S4: the active session (also used to correct a finished one, G9) with chips, rest and undo. */
+/** S3: the active session as a chat (also used to correct a finished one, G9), with rest and undo. */
 export function useActiveSession(sessionId: string) {
   const query = useQuery({ queryKey: workoutKeys.session(sessionId), queryFn: () => workoutService.readSession(sessionId) });
-  const expandedExerciseId = useActiveWorkout((state) => state.expandedExerciseId);
+  const chosenExerciseId = useActiveWorkout((state) => state.chosenExerciseId);
   const restDeadline = useActiveWorkout((state) => state.restDeadline);
   const restSeconds = useActiveWorkout((state) => state.restSeconds);
-  const [drafts, setDrafts] = useState<Record<string, ChipDraft>>({});
-  const [pending, setPending] = useState<Record<string, ChipPending>>({});
+  const [skippedIds, setSkippedIds] = useState<readonly string[]>([]);
+  const [focus, setFocus] = useState<ChatFocus | null>(null);
+  const [pending, setPending] = useState<PendingSet | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
+  // Refs, not state: two taps can arrive before a render. One commit runs at a time.
+  const committing = useRef(false);
+  const answeredAt = useRef(-Infinity);
 
   const detail = query.data;
   const isActive = detail?.session.endedAt === null;
@@ -76,106 +70,103 @@ export function useActiveSession(sessionId: string) {
   const finishMutation = useMutation({ mutationKey: workoutKeys.finishSession, mutationFn: () => workoutService.finishSession(sessionId), onSuccess: refresh });
   const deleteSessionMutation = useDeleteSession();
 
-  const rest = restDeadline !== null && restSeconds !== null ? { deadlineMs: restDeadline, durationSeconds: restSeconds } : null;
-  const content = useMemo(
-    () => (detail ? buildActiveSession(detail, { expandedExerciseId, drafts, pending, rest }) : null),
-    // `rest` is derived from the two primitives below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [detail, expandedExerciseId, drafts, pending, restDeadline, restSeconds],
-  );
+  const content = useMemo(() => {
+    if (!detail) return null;
+    const rest = restDeadline !== null && restSeconds !== null ? { deadlineMs: restDeadline, durationSeconds: restSeconds } : null;
+    const session = buildActiveSession(detail, rest);
+    return { ...session, chat: buildChat(session, { chosenExerciseId, skippedIds, focus, pending }) };
+  }, [detail, restDeadline, restSeconds, chosenExerciseId, skippedIds, focus, pending]);
   const model: ActiveSessionViewModel = content ? { status: 'ready', ...content }
     : query.isError ? { status: 'error', retry: () => { void query.refetch(); } } : { status: 'loading' };
 
-  const findChip = useCallback((key: string) => {
-    for (const card of content?.exercises ?? []) {
-      const chip = card.chips.find((candidate) => candidate.key === key);
-      if (chip) return { card, chip };
-    }
-    return null;
-  }, [content]);
-
-  // Chip slots shift after a log or a delete, so a draft left behind would reappear on another chip.
-  const clearDrafts = useCallback((templateExerciseId: string) => {
-    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${templateExerciseId}:`))));
-  }, []);
-
-  const afterCommit = useCallback((templateExerciseId: string, committedAt: number, type: SetType = 'working') => {
-    const card = content?.exercises.find((exercise) => exercise.templateExerciseId === templateExerciseId);
-    const store = useActiveWorkout.getState();
-    store.startRest(committedAt + (card?.restSeconds ?? defaultRestSeconds) * 1000, card?.restSeconds ?? defaultRestSeconds);
-    store.setSetTimer(armSetTimer(committedAt));
-    // This content predates the commit: one unlogged working chip means this was the final prescribed set.
-    // Carry the user to the next unfinished exercise; Extra set stays available, never the main action.
-    if (type === 'working' && card && !card.complete && card.chips.filter((chip) => chip.kind === 'working' && chip.setId === null).length === 1) {
-      const next = content?.exercises.find((exercise) => !exercise.complete && exercise.templateExerciseId !== templateExerciseId);
-      if (next) store.expand(next.templateExerciseId);
-    }
-  }, [content]);
-
   const attempt = useCallback(async <T,>(work: () => Promise<T>): Promise<T | null> => {
-    try { setFailure(null); return await work(); } catch (error) { setFailure(error); return null; }
+    committing.current = true;
+    setFailure(null);
+    try {
+      const result = await work();
+      committing.current = false;
+      return result;
+    } catch (error) {
+      committing.current = false;
+      setFailure(error);
+      return null;
+    }
   }, []);
+
+  const isDoubleTap = () => Date.now() - answeredAt.current < doubleTapMs;
+
+  async function log({ templateExerciseId, setType, loadKg, reps }: Omit<PendingSet, 'status'>) {
+    if (!isActive) return;
+    const values = { templateExerciseId, setType, loadKg, reps };
+    const durationMs = measureSetDuration(Date.now());
+    setPending({ ...values, status: 'saving' });
+    const result = await attempt(() => logMutation.mutateAsync({ sessionId, templateExerciseId, type: setType, loadKg, reps, durationMs }));
+    setFocus(null);
+    // Kept with its values, so Try again and Change it lose nothing (DATA-2).
+    if (!result) { setPending({ ...values, status: 'failed' }); return; }
+    answeredAt.current = Date.now();
+    setPending(null);
+    const { committedAt } = result.set;
+    const seconds = content?.exercises.find((exercise) => exercise.templateExerciseId === templateExerciseId)?.restSeconds ?? defaultRestSeconds;
+    const store = useActiveWorkout.getState();
+    store.startRest(committedAt + seconds * 1000, seconds);
+    store.setSetTimer(armSetTimer(committedAt));
+    undoWindow.offer(result.undo, 'Set logged', Date.now(), templateExerciseId);
+  }
+
+  const open = (next: ChatFocus | null) => { setFailure(null); setFocus(next); };
 
   const actions: ActiveSessionActions = {
     touch() {
       const store = useActiveWorkout.getState();
-      if (store.setTimer) store.setSetTimer(touchSetTimer(store.setTimer, Date.now()));
+      // The second tap of a double tap is not the start of the next set.
+      if (store.setTimer && !isDoubleTap()) store.setSetTimer(touchSetTimer(store.setTimer, Date.now()));
     },
-    expand: (templateExerciseId) => useActiveWorkout.getState().expand(templateExerciseId),
-    async adjust(key, values) {
-      const found = findChip(key);
-      if (!found) return false;
-      const next = { loadKg: values.loadKg !== undefined ? values.loadKg : found.chip.loadKg, reps: values.reps ?? found.chip.reps };
-      if (found.chip.setId) return (await attempt(() => editMutation.mutateAsync({ setId: found.chip.setId as string, ...next }))) !== null;
-      setDrafts((current) => ({ ...current, [key]: next }));
-      return true;
-    },
-    async logChip(key) {
-      const found = findChip(key);
-      if (!found || found.chip.setId || found.chip.needsLoad || found.chip.saveState === 'saving' || !isActive) return false;
-      const { chip } = found;
-      const durationMs = measureSetDuration(Date.now());
-      setPending((current) => ({ ...current, [key]: { status: 'saving', loadKg: chip.loadKg, reps: chip.reps } }));
-      const result = await attempt(() => logMutation.mutateAsync({
-        sessionId, templateExerciseId: chip.templateExerciseId, loadKg: chip.loadKg, reps: chip.reps, durationMs,
-      }));
-      if (!result) {
-        setPending((current) => ({ ...current, [key]: { status: 'failed', loadKg: chip.loadKg, reps: chip.reps } }));
-        return false;
+    async answer(answer) {
+      if (committing.current || isDoubleTap()) return undefined;
+      switch (answer.type) {
+        case 'log': return log(answer);
+        case 'retry': return pending ? log(pending) : undefined;
+        case 'discard': setFailure(null); setPending(null); return undefined;
+        case 'enter': return open({ kind: 'enter', templateExerciseId: answer.templateExerciseId, setType: answer.setType });
+        case 'edit': return open({ kind: 'edit', setId: answer.setId });
+        case 'browse': return open({ kind: 'browse' });
+        case 'back': return open(null);
+        case 'choose': {
+          answeredAt.current = Date.now();
+          const store = useActiveWorkout.getState();
+          store.chooseExercise(answer.templateExerciseId);
+          if (store.setTimer) store.setSetTimer(reofferSet(store.setTimer, Date.now()));
+          setSkippedIds((ids) => ids.filter((id) => id !== answer.templateExerciseId));
+          return open(null);
+        }
+        case 'skip': answeredAt.current = Date.now(); setSkippedIds((ids) => [...ids, answer.templateExerciseId]); return undefined;
+        case 'save': {
+          const { setId, setType, loadKg, reps } = answer;
+          if (!await attempt(() => editMutation.mutateAsync({ setId, type: setType, loadKg, reps }))) return undefined;
+          answeredAt.current = Date.now();
+          return open(null);
+        }
+        case 'delete': {
+          const result = await attempt(() => deleteSetMutation.mutateAsync(answer.setId));
+          if (!result) return undefined;
+          answeredAt.current = Date.now();
+          undoWindow.offer(result.undo, 'Set deleted');
+          return open(null);
+        }
       }
-      setPending(({ [key]: _done, ...rest }) => rest);
-      clearDrafts(chip.templateExerciseId);
-      afterCommit(chip.templateExerciseId, result.set.committedAt);
-      undoWindow.offer(result.undo, 'Set logged', Date.now(), chip.templateExerciseId);
-      return true;
-    },
-    async logSet(values) {
-      const durationMs = measureSetDuration(Date.now());
-      const result = await attempt(() => logMutation.mutateAsync({ sessionId, durationMs, ...values }));
-      if (!result) return false;
-      clearDrafts(values.templateExerciseId);
-      if (isActive) afterCommit(values.templateExerciseId, result.set.committedAt, values.type ?? 'working');
-      undoWindow.offer(result.undo, 'Set logged', Date.now(), isActive ? values.templateExerciseId : undefined);
-      return true;
-    },
-    async editSet(setId, values) {
-      return (await attempt(() => editMutation.mutateAsync({ setId, ...values }))) !== null;
-    },
-    async deleteSet(setId) {
-      const result = await attempt(() => deleteSetMutation.mutateAsync(setId));
-      if (!result) return false;
-      const owner = content?.exercises.find((card) => card.chips.some((chip) => chip.setId === setId));
-      if (owner) clearDrafts(owner.templateExerciseId);
-      undoWindow.offer(result.undo, 'Set deleted');
-      return true;
     },
     async finish() {
+      if (committing.current || isDoubleTap()) return null;
+      // Finishing would drop the values of a set that isn't saved, so that question is settled first (DATA-2).
+      if (pending) { setFocus(null); return null; }
       const finished = await attempt(() => finishMutation.mutateAsync());
       if (!finished) return null;
       useActiveWorkout.getState().end();
       return finished.id;
     },
     async deleteSession() {
+      if (committing.current) return false;
       return (await attempt(() => deleteSessionMutation.mutateAsync(sessionId))) !== null;
     },
     addThirtySeconds: () => useActiveWorkout.getState().addRest(30_000),
@@ -186,11 +177,5 @@ export function useActiveSession(sessionId: string) {
     },
   };
 
-  /** S4: the sheet for one chip (non-blocking; the session stays interactive behind it). */
-  const sheet = useCallback((chipKey: string): SetSheetViewModel | null => {
-    const found = findChip(chipKey);
-    return found ? buildSetSheet(found.card, found.chip) : null;
-  }, [findChip]);
-
-  return { model, actions, sheet, errorText: workoutErrorText(failure) };
+  return { model, actions, errorText: workoutErrorText(failure) };
 }

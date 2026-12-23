@@ -9,6 +9,7 @@ import { progressionPrescription } from '../workouts.history';
 import { computeProgression } from '../workouts.progression';
 import type { SetEntry, TemplateExercise, WorkoutSession } from '../workouts.schemas';
 import { undoWindow } from '../workouts.undo';
+import type { ChatAnswer, ChatViewModel } from '../workouts.chat';
 import { workoutKeys } from './query-keys';
 import { useActiveSession } from './useActiveSession';
 import { useProgramEditor } from './useProgramEditor';
@@ -25,6 +26,7 @@ jest.mock('../services/workout-service', () => ({
   },
 }));
 const service = jest.mocked(workoutService);
+type SetAnswer = Extract<ChatAnswer, { type: 'log' }>;
 
 const squat: TemplateExercise = { id: 'sq', exerciseId: 'back-squat', workingSets: 3, repRange: { min: 6, max: 10 }, incrementKg: 2.5 };
 const t0 = Date.UTC(2026, 10, 9, 10);
@@ -70,7 +72,7 @@ describe('useTodayTraining', () => {
     await act(async () => { id = await result.current.open(); });
     expect(id).toBe('s1');
     expect(service.startSession).toHaveBeenCalledWith('full-body');
-    expect(useActiveWorkout.getState()).toMatchObject({ activeSessionId: 's1', expandedExerciseId: 'sq' });
+    expect(useActiveWorkout.getState()).toMatchObject({ activeSessionId: 's1', chosenExerciseId: null });
   });
 
   test('Resume returns the active session without starting another', async () => {
@@ -106,115 +108,118 @@ describe('useTodayTraining', () => {
 });
 
 describe('useActiveSession', () => {
-  test('logging a chip commits it as shown, starts the rest, offers undo and refreshes', async () => {
-    service.readSession.mockResolvedValue(detail());
-    service.logSet.mockResolvedValue({ set: set(0, 80, 9), undo: { kind: 'deleteSet', setId: 'set-0' } });
+  const suggested: SetAnswer = { type: 'log', templateExerciseId: 'sq', setType: 'working', loadKg: 80, reps: 9 };
+  const saved = { set: set(0, 80, 9), undo: { kind: 'deleteSet' as const, setId: 'set-0' } };
+  const open = async () => {
     const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
     await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    const chip = (result.current.model as { exercises: { chips: { key: string; primaryText: string }[] }[] }).exercises[0].chips[0];
-    expect(chip.primaryText).toBe('80 × 9');
-    let ok = false;
-    await act(async () => { ok = await result.current.actions.logChip(chip.key); });
-    expect(ok).toBe(true);
-    expect(service.logSet).toHaveBeenCalledWith({ sessionId: 's1', templateExerciseId: 'sq', loadKg: 80, reps: 9, durationMs: expect.any(Number) });
+    const chat = (): ChatViewModel => {
+      if (result.current.model.status !== 'ready') throw new Error('not ready');
+      return result.current.model.chat;
+    };
+    const answer = (given: Parameters<typeof result.current.actions.answer>[0]) => act(async () => { await result.current.actions.answer(given); });
+    return { result, chat, answer };
+  };
+  /** Freezes the clock `ms` from now, so the double-tap guard doesn't depend on how fast the test runs. */
+  const freeze = (ms = 0) => { const at = Date.now() + ms; jest.spyOn(Date, 'now').mockReturnValue(at); };
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test('one tap on the primary tile commits it, starts the rest, offers undo and refreshes', async () => {
+    service.readSession.mockResolvedValue(detail());
+    service.logSet.mockResolvedValue(saved);
+    const { chat, answer } = await open();
+    expect(chat().dock).toMatchObject({ primary: { label: '80 kg × 9', answer: suggested } });
+    await answer(suggested);
+    expect(service.logSet).toHaveBeenCalledWith({ sessionId: 's1', templateExerciseId: 'sq', type: 'working', loadKg: 80, reps: 9, durationMs: expect.any(Number) });
     expect(service.readSession.mock.calls.length).toBeGreaterThan(1);
     const store = useActiveWorkout.getState();
     expect(store.restSeconds).toBe(90);
     expect(store.restDeadline).not.toBeNull();
-    expect(undoWindow.get()).toMatchObject({ label: 'Set logged', token: { kind: 'deleteSet', setId: 'set-0' } });
+    expect(undoWindow.get()).toMatchObject({ label: 'Set logged', returnTo: 'sq', token: { kind: 'deleteSet', setId: 'set-0' } });
   });
 
   test('the measured set time follows D1: a set logged after the rest counts from the rest end', async () => {
     service.readSession.mockResolvedValue(detail());
-    service.logSet.mockResolvedValue({ set: set(0, 80, 9), undo: { kind: 'deleteSet', setId: 'set-0' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
+    service.logSet.mockResolvedValue(saved);
+    const { answer } = await open();
     const now = Date.now();
     await act(() => {
       useActiveWorkout.getState().setSetTimer({ actionableAt: now - 200_000, restEndedAt: null, firstTouchAt: null, backgrounded: [], backgroundedAt: null });
       useActiveWorkout.getState().startRest(now - 4_000, 90);
     });
-    await act(async () => { await result.current.actions.logChip('sq:0'); });
+    await answer(suggested);
     const { durationMs } = service.logSet.mock.calls[0][0];
     expect(durationMs).toBeGreaterThanOrEqual(3_900);
     expect(durationMs).toBeLessThan(6_000);
   });
 
-  test('a failed commit leaves the chip marked not saved with its values, and a retry saves it (DATA-2)', async () => {
+  test('a double tap logs one set and cannot finish the session', async () => {
     service.readSession.mockResolvedValue(detail());
-    service.logSet.mockRejectedValueOnce(new WorkoutsError('writeFailed'))
-      .mockResolvedValueOnce({ set: set(0, 80, 9), undo: { kind: 'deleteSet', setId: 'set-0' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    const firstChip = () => (result.current.model as { exercises: { chips: { saveState: string; loadKg: number | null; reps: number }[] }[] }).exercises[0].chips[0];
-    await act(async () => { expect(await result.current.actions.logChip('sq:0')).toBe(false); });
-    expect(firstChip()).toMatchObject({ saveState: 'failed', loadKg: 80, reps: 9 });
+    service.logSet.mockResolvedValue(saved);
+    const { result, answer } = await open();
+    freeze();
+    await act(async () => { await Promise.all([result.current.actions.answer(suggested), result.current.actions.answer(suggested)]); });
+    await act(() => result.current.actions.touch());
+    await answer(suggested);
+    expect(service.logSet).toHaveBeenCalledTimes(1);
+    expect(useActiveWorkout.getState().setTimer?.firstTouchAt).toBeNull();
+    await act(async () => { expect(await result.current.actions.finish()).toBeNull(); });
+    expect(service.finishSession).not.toHaveBeenCalled();
+    freeze(1_000);
+    await answer(suggested);
+    expect(service.logSet).toHaveBeenCalledTimes(2);
+  });
+
+  test('a failed commit keeps the set with its values, and Try again saves it (DATA-2)', async () => {
+    service.readSession.mockResolvedValue(detail());
+    service.logSet.mockRejectedValueOnce(new WorkoutsError('writeFailed')).mockResolvedValueOnce(saved);
+    const { result, chat, answer } = await open();
+    await answer({ ...suggested, reps: 7 });
+    expect(chat().dock).toMatchObject({ primary: { label: 'Try again', detail: '80 kg × 7', answer: { type: 'retry' } } });
     expect(result.current.errorText).toBe('Not saved. Nothing was changed. Try again.');
     expect(undoWindow.get()).toBeNull();
     expect(useActiveWorkout.getState().restDeadline).toBeNull();
-    await act(async () => { expect(await result.current.actions.logChip('sq:0')).toBe(true); });
-    expect(firstChip()).toMatchObject({ saveState: 'idle' });
+    await answer({ type: 'retry' });
+    expect(service.logSet).toHaveBeenLastCalledWith(expect.objectContaining({ loadKg: 80, reps: 7 }));
+    expect(chat().dock).toMatchObject({ primary: { label: '80 kg × 9' } });
     expect(result.current.errorText).toBeUndefined();
   });
 
-  test('a failed set can be edited with the steppers before it is retried (DATA-2)', async () => {
+  test('a failed set can be changed before it is retried, or dropped', async () => {
     service.readSession.mockResolvedValue(detail());
-    service.logSet.mockRejectedValueOnce(new WorkoutsError('writeFailed'))
-      .mockResolvedValueOnce({ set: set(0, 82.5, 7), undo: { kind: 'deleteSet', setId: 'set-0' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    const firstChip = () => (result.current.model as { exercises: { chips: { saveState: string; loadKg: number | null; reps: number }[] }[] }).exercises[0].chips[0];
-    await act(async () => { await result.current.actions.logChip('sq:0'); });
-    expect(firstChip()).toMatchObject({ saveState: 'failed', loadKg: 80, reps: 9 });
-    await act(async () => { await result.current.actions.adjust('sq:0', { loadKg: 82.5, reps: 7 }); });
-    expect(firstChip()).toMatchObject({ saveState: 'failed', loadKg: 82.5, reps: 7 });
-    await act(async () => { expect(await result.current.actions.logChip('sq:0')).toBe(true); });
-    expect(service.logSet).toHaveBeenLastCalledWith(expect.objectContaining({ loadKg: 82.5, reps: 7 }));
+    service.logSet.mockRejectedValue(new WorkoutsError('writeFailed'));
+    const { result, chat, answer } = await open();
+    await answer({ ...suggested, loadKg: 82.5, reps: 7 });
+    // Finishing waits, so the values are never dropped silently.
+    await act(async () => { expect(await result.current.actions.finish()).toBeNull(); });
+    expect(service.finishSession).not.toHaveBeenCalled();
+    await answer({ type: 'enter', templateExerciseId: 'sq', setType: 'working' });
+    expect(chat().dock).toMatchObject({ kind: 'entry', form: { loadKg: 82.5, reps: 7 } });
+    await answer({ type: 'back' });
+    expect(chat().dock).toMatchObject({ primary: { label: 'Try again' } });
+    await answer({ type: 'discard' });
+    expect(chat().dock).toMatchObject({ primary: { label: '80 kg × 9' } });
   });
 
-  test('a stepper draft is what gets logged; a chip without a load is not loggable', async () => {
-    service.readSession.mockResolvedValue(detail([], null));
-    service.logSet.mockResolvedValue({ set: set(0, 60, 6), undo: { kind: 'deleteSet', setId: 'set-0' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    await act(async () => { expect(await result.current.actions.logChip('sq:0')).toBe(false); });
-    expect(service.logSet).not.toHaveBeenCalled();
-    await act(async () => { await result.current.actions.adjust('sq:0', { loadKg: 60 }); });
-    await act(async () => { await result.current.actions.logChip('sq:0'); });
-    expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ loadKg: 60, reps: 6 }));
-  });
-
-  test('a stepper draft does not survive a sheet log or a delete, so it cannot reappear on a later chip', async () => {
-    service.readSession.mockResolvedValue(detail([], null));
-    service.logSet.mockResolvedValue({ set: set(0, 60, 6), undo: { kind: 'deleteSet', setId: 'set-0' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    const firstChip = () => (result.current.model as { exercises: { chips: { key: string; loadKg: number | null }[] }[] }).exercises[0].chips[0];
-    await act(async () => { await result.current.actions.adjust('sq:0', { loadKg: 100 }); });
-    expect(firstChip().loadKg).toBe(100);
-    // The set is logged from the sheet with other values; the unlogged slot must not keep the old draft.
-    await act(async () => { await result.current.actions.logSet({ templateExerciseId: 'sq', loadKg: 60, reps: 6 }); });
-    service.readSession.mockResolvedValue(detail([], null));
-    await act(async () => { await client.invalidateQueries({ queryKey: workoutKeys.all }); });
-    await waitFor(() => expect(firstChip().loadKg).toBeNull());
-  });
-
-  test('adjusting a saved chip is an edit after save', async () => {
+  test('changing a logged set is one edit; a failed edit keeps the form open', async () => {
     service.readSession.mockResolvedValue(detail([set(0, 80, 9)]));
-    service.editSet.mockResolvedValue({ set: set(0, 82.5, 9) });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    await act(async () => { await result.current.actions.adjust('sq:0', { loadKg: 82.5 }); });
-    expect(service.editSet).toHaveBeenCalledWith({ setId: 'set-0', loadKg: 82.5, reps: 9 });
+    service.editSet.mockRejectedValueOnce(new WorkoutsError('writeFailed')).mockResolvedValueOnce({ set: set(0, 82.5, 9) });
+    const { chat, answer } = await open();
+    await answer({ type: 'edit', setId: 'set-0' });
+    const save = { type: 'save', setId: 'set-0', setType: 'working', loadKg: 82.5, reps: 9 } as const;
+    await answer(save);
+    expect(chat().dock).toMatchObject({ kind: 'entry', form: { setId: 'set-0' } });
+    await answer(save);
+    expect(service.editSet).toHaveBeenLastCalledWith({ setId: 'set-0', type: 'working', loadKg: 82.5, reps: 9 });
+    expect(chat().dock).toMatchObject({ kind: 'tiles' });
   });
 
-  test('delete offers undo; finish ends the active session and returns its id; +30 s and Skip drive the rest bar', async () => {
+  test('delete offers undo; finish ends the active session and returns its id; +30 s and Skip drive the rest', async () => {
     service.readSession.mockResolvedValue(detail([set(0, 80, 9)]));
     service.deleteSet.mockResolvedValue({ undo: { kind: 'restoreSet', entry: set(0, 80, 9) } });
     service.finishSession.mockResolvedValue(session({ endedAt: t0 + 1, completed: true }));
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    await act(async () => { await result.current.actions.deleteSet('set-0'); });
+    const { result, answer } = await open();
+    await answer({ type: 'delete', setId: 'set-0' });
     expect(undoWindow.get()).toMatchObject({ label: 'Set deleted' });
     await act(() => { useActiveWorkout.getState().startRest(Date.now() + 90_000, 90); });
     await act(() => result.current.actions.addThirtySeconds());
@@ -222,55 +227,50 @@ describe('useActiveSession', () => {
     await act(() => result.current.actions.skipRest());
     expect(useActiveWorkout.getState().restDeadline).toBeNull();
     let finished: string | null = null;
+    freeze(1_000);
     await act(async () => { finished = await result.current.actions.finish(); });
     expect(finished).toBe('s1');
     expect(useActiveWorkout.getState().activeSessionId).toBeNull();
   });
 
-  test('logging the final prescribed set moves to the next unfinished exercise; earlier sets stay put', async () => {
+  test('after the final set the chat offers the next exercise; choosing it restarts the set timer there', async () => {
     const bench: TemplateExercise = { id: 'bp', exerciseId: 'bench-press', workingSets: 3, repRange: { min: 6, max: 10 }, incrementKg: 2.5 };
-    const twoExercises = (sets: SetEntry[]) => {
-      const base = detail(sets);
-      return {
-        session: { ...base.session, prescription: { templateName: 'Full Body', exercises: [squat, bench] } },
-        exercises: [base.exercises[0], {
-          ...base.exercises[0], templateExercise: bench, sets: [],
-          exercise: { id: 'bench-press', name: 'Bench Press', muscleGroup: 'chest' as const, equipment: 'barbell' as const, bodyweight: false },
-        }],
-      };
-    };
-    service.readSession.mockResolvedValue(twoExercises([set(0, 80, 9)]));
-    service.logSet.mockResolvedValue({ set: set(1, 80, 9), undo: { kind: 'deleteSet', setId: 'set-1' } });
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    await act(() => { useActiveWorkout.getState().expand('sq'); });
-    await act(async () => { await result.current.actions.logChip('sq:1'); });
-    expect(useActiveWorkout.getState().expandedExerciseId).toBe('sq');
-
-    service.readSession.mockResolvedValue(twoExercises([set(0, 80, 9), set(1, 80, 9)]));
-    await act(async () => { await client.invalidateQueries({ queryKey: workoutKeys.all }); });
-    await waitFor(() => expect((result.current.model as { exercises: { chips: { setId: string | null }[] }[] }).exercises[0].chips[1].setId).toBe('set-1'));
-    await act(async () => { await result.current.actions.logChip('sq:2'); });
-    expect(useActiveWorkout.getState().expandedExerciseId).toBe('bp');
+    const base = detail([set(0, 80, 9), set(1, 80, 9), set(2, 80, 9)]);
+    service.readSession.mockResolvedValue({
+      session: { ...base.session, prescription: { templateName: 'Full Body', exercises: [squat, bench] } },
+      exercises: [base.exercises[0], {
+        ...base.exercises[0], templateExercise: bench, sets: [],
+        exercise: { id: 'bench-press', name: 'Bench Press', muscleGroup: 'chest' as const, equipment: 'barbell' as const, bodyweight: false },
+      }],
+    });
+    const { chat, answer } = await open();
+    freeze();
+    expect(chat().dock).toMatchObject({ primary: { label: 'Bench Press', answer: { type: 'choose', templateExerciseId: 'bp' } } });
+    await answer({ type: 'skip', templateExerciseId: 'bp' });
+    expect(chat().dock).toMatchObject({ primary: { answer: { type: 'finish' } } });
+    const timer = { actionableAt: 1, restEndedAt: null, firstTouchAt: 2, backgrounded: [], backgroundedAt: null };
+    await act(() => { useActiveWorkout.getState().setSetTimer(timer); });
+    // The second tap of a double tap on Skip answers nothing.
+    await answer({ type: 'choose', templateExerciseId: 'bp' });
+    expect(chat().current?.name).toBe('Back Squat');
+    freeze(1_000);
+    await answer({ type: 'choose', templateExerciseId: 'bp' });
+    expect(chat().current).toEqual({ name: 'Bench Press', setText: 'Set 1 of 3' });
+    expect(useActiveWorkout.getState().setTimer).toMatchObject({ firstTouchAt: null });
+    expect(useActiveWorkout.getState().setTimer?.actionableAt).toBeGreaterThan(1);
+    // A double tap on the exercise must not also log its first set.
+    await answer({ ...suggested, templateExerciseId: 'bp' });
+    expect(service.logSet).not.toHaveBeenCalled();
   });
 
   test('a failed finish keeps the session active', async () => {
     service.readSession.mockResolvedValue(detail());
     service.finishSession.mockRejectedValue(new WorkoutsError('writeFailed'));
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
+    const { result } = await open();
     let finished: string | null = 'x';
     await act(async () => { finished = await result.current.actions.finish(); });
     expect(finished).toBeNull();
     expect(useActiveWorkout.getState().activeSessionId).toBe('s1');
-  });
-
-  test('the sheet for a chip carries the exercise increment', async () => {
-    service.readSession.mockResolvedValue(detail([set(0, 80, 9)]));
-    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
-    await waitFor(() => expect(result.current.model.status).toBe('ready'));
-    expect(result.current.sheet('sq:0')).toMatchObject({ title: 'Back Squat · Set 1', setId: 'set-0', incrementKg: 2.5 });
-    expect(result.current.sheet('nope')).toBeNull();
   });
 });
 
@@ -288,13 +288,13 @@ describe('useUndo', () => {
     await act(async () => { expect(await result.current.undo()).toBe(false); });
   });
 
-  test('undoing a set log returns to that exercise, even after a final-set log moved on', async () => {
+  test('undoing a set log returns to that exercise, even after the user moved on', async () => {
     service.undo.mockResolvedValue(undefined);
-    useActiveWorkout.getState().expand('bp');
+    useActiveWorkout.getState().chooseExercise('bp');
     undoWindow.offer({ kind: 'deleteSet', setId: 'set-2' }, 'Set logged', Date.now(), 'sq');
     const { result } = await renderHook(() => useUndo(), { wrapper });
     await act(async () => { expect(await result.current.undo()).toBe(true); });
-    expect(useActiveWorkout.getState().expandedExerciseId).toBe('sq');
+    expect(useActiveWorkout.getState().chosenExerciseId).toBe('sq');
   });
 
   test('restoring a deleted active session makes it active again', async () => {

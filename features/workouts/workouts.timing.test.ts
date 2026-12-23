@@ -1,11 +1,11 @@
 import {
-  armSetTimer, backgroundSetTimer, endRest, foregroundSetTimer, setLoggingDurationMs, touchSetTimer,
+  armSetTimer, backgroundSetTimer, endRest, foregroundSetTimer, reofferSet, setLoggingDurationMs, touchSetTimer,
 } from './workouts.timing';
 
 const s = (seconds: number) => seconds * 1000;
 
 describe('set-logging duration (D1, §10b)', () => {
-  test('without a rest it runs from when the chip became actionable to the commit', () => {
+  test('without a rest it runs from when the set tile became actionable to the commit', () => {
     const timer = armSetTimer(s(100));
     expect(setLoggingDurationMs(timer, s(104), null)).toBe(s(4));
   });
@@ -29,6 +29,15 @@ describe('set-logging duration (D1, §10b)', () => {
 
   test('logged during rest with no earlier touch, the commit tap is the first touch', () => {
     expect(setLoggingDurationMs(armSetTimer(s(100)), s(150), s(190))).toBe(0);
+  });
+
+  test('choosing another exercise makes its set tile actionable from that moment, with or without a rest', () => {
+    const chosen = reofferSet(touchSetTimer(armSetTimer(s(100)), s(128)), s(130));
+    expect(setLoggingDurationMs(chosen, s(134), null)).toBe(s(4));
+    // Still resting: the touch that chose the exercise is not the first touch of the set.
+    expect(setLoggingDurationMs(touchSetTimer(chosen, s(133)), s(134), s(190))).toBe(s(1));
+    // The rest still ends later than the choice.
+    expect(setLoggingDurationMs(chosen, s(195), s(190))).toBe(s(5));
   });
 
   test('backgrounded time is excluded', () => {
