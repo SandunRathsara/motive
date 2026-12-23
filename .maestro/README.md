@@ -1,5 +1,9 @@
 # iOS simulator smoke verification
 
+## Verification-variant flows
+
+`verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't enter subfolders, so run them separately on a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`: `maestro test .maestro/verification`. `plan-change-lifecycle` covers a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now. It has not been run yet.
+
 ## Session UX fix — 14 November 2026
 
 Release arm64 owner build (clean owner prebuild, `/tmp/motive-sim-dd`, untagged) on iPhone 17e / iOS 27.2, content size `large`. `package.json` unchanged. Typecheck, lint, Jest (**131 suites / 1,138 tests**), architecture and Maestro (**9/9**) passed. Changes: the docked exercise header sits outside the scrolling sets; the next set is a primary **Log set** button (first session: **Enter weight**, opening numeric entry); per-set **Details** replaces Edit; the final prescribed set expands the next unfinished exercise, and undoing that log returns to it; the back label reads **Back** instead of **(tabs)**; the set sheet avoids the keyboard.
