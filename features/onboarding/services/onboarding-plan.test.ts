@@ -102,8 +102,8 @@ test('a failure after every onboarding write rolls back Profile, estimate and v1
   expect(listener).not.toHaveBeenCalled();
   const saved = await completeOnboarding(inputs, { connection: db, now: () => now });
   expect(saved.version.number).toBe(1);
-  expect((await createProfileRepository(db).read()).profile).toEqual({
-    sex: 'male', age: 30, heightCm: 180, activityLevel: 1.5, weightKg: 80, weightOrigin: { kind: 'typed' }, createdAt: now,
+  expect((await createProfileRepository(db, () => now).read()).profile).toEqual({
+    sex: 'male', age: 30, recordedAge: 30, ageRecordedAt: now, heightCm: 180, activityLevel: 1.5, weightKg: 80, weightOrigin: { kind: 'typed' }, createdAt: now,
   });
   expect((await createPlanRepository(db).readStartingEstimate()).estimate).toEqual({ valueKcal: 2670, createdAt: now });
   expect(listener).toHaveBeenCalledTimes(1);

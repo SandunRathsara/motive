@@ -32,7 +32,7 @@ export function createNutritionEdits(options: { connection?: SqlExecutor; now?: 
     return result.version.snapshot;
   }
   async function profileAndWeight() {
-    const result = await createProfileRepository(options.connection).read();
+    const result = await createProfileRepository(options.connection, options.now).read();
     if (!result.profile || result.skippedCount) throw new NutritionEditError('invalidRecord');
     return { profile: result.profile, weightKg: await referenceWeight(result.profile.weightKg) };
   }
