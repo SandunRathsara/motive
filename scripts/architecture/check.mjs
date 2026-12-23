@@ -22,6 +22,20 @@ const PROGRESSION_MODULE = /^features\/workouts\/workouts\.progression(?:\.[\w-]
 // docs/ARCHITECTURE.md §4; slice 2 (DATA-4): one native share adapter, behind the data feature's services.
 const SHARE_ADAPTER = 'features/data/services/share.ts';
 
+// docs/ARCHITECTURE.md §4 (SAFE-8): what the coach may use from safety. Records, episodes and the export stay out of
+// the Coaching Context because nothing that reads them is on this list.
+const COACH_SAFETY_CONTRACT = new Set([
+  'checkText', 'recordModelEscalation', 'markOverridden', 'escalationCard', 'dial', 'useEscalationCall', 'SafetyError', 'SafetyErrorCode',
+  'EscalationCardViewModel', 'EscalationAction', 'EscalationTier', 'TextCheckResult', 'TextCheckSource', 'DialTarget',
+]);
+// docs/ARCHITECTURE.md §4 (§10b): safety fixtures and seeds never reach an owner bundle.
+const SAFETY_VERIFICATION_MODULE = /^features\/safety\/(?:safety\.fixtures|safety\.seed|verification|services\/verification-tools)(?:\.ts)?$/;
+const SAFETY_VERIFICATION_LOADER = 'features/safety/services/load-verification-tools.ts';
+/** The one entry another feature's verification code may import besides its index (lib/contracts/verification-scenario.ts). */
+const VERIFICATION_ENTRY = /^features\/[^/]+\/verification(?:\.ts)?$/;
+const mayUseVerificationEntry = (relative) => relative.startsWith('features/verification/') || SAFETY_VERIFICATION_MODULE.test(relative) || /^features\/safety\/.*\.test\.ts$/.test(relative);
+const VERIFICATION_GUARD = "process.env.EXPO_PUBLIC_APP_VARIANT === 'verification'";
+
 function filesIn(directory) {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).flatMap((entry) => {
@@ -82,6 +96,21 @@ export function checkArchitecture(root = process.cwd()) {
       if (PROGRESSION_MODULE.test(relative) && (target === 'features/health' || (target ?? '').startsWith('features/health/'))) {
         add(node, 'progression-health', `Progression rules cannot import '${specifier}' (TRN-11).`, 4);
       }
+      if (relative.startsWith('features/coach/') && /^features\/safety(?:\/index\.ts)?$/.test(target ?? '') && names.some((name) => !COACH_SAFETY_CONTRACT.has(name))) {
+        add(node, 'coach-safety', `The coach may use only the safety text contract from '${specifier}' (SAFE-8).`, 4);
+      }
+      // The export registry reads every record, escalations included.
+      if (relative.startsWith('features/coach/') && /^features\/data(?:\/index\.ts)?$/.test(target ?? '') && names.some((name) => ['*', 'exportSections'].includes(name))) {
+        add(node, 'coach-safety', `The coach can't use the export registry from '${specifier}': it holds escalation records (SAFE-8).`, 4);
+      }
+      if (relative === 'features/safety/index.ts' && /^features\/safety\/services\/safety-repository(?:\.ts)?$/.test(target ?? '')) {
+        add(node, 'safety-records', 'The safety repository is private: keep it out of the public index (SAFE-8).', 4);
+      }
+      if (SAFETY_VERIFICATION_MODULE.test(target ?? '') && !typeOnly && !SAFETY_VERIFICATION_MODULE.test(relative)
+        && !/^features\/safety\/.*\.test\.ts$/.test(relative) && !relative.startsWith('features/verification/')
+        && !(relative === SAFETY_VERIFICATION_LOADER && ts.isConditionalExpression(node.parent) && node.parent.whenTrue === node && node.parent.condition.getText(source) === VERIFICATION_GUARD)) {
+        add(node, 'verification-only', `Load '${specifier}' only through ${SAFETY_VERIFICATION_LOADER}, behind the inlined variant check.`, 4);
+      }
       // docs/ARCHITECTURE.md §4: enforce the importer/dependency table, including type-only contracts.
       let forbidden = false;
       const publicFeature = /^features\/[^/]+\/index\.ts$/.test(target ?? '');
@@ -93,7 +122,7 @@ export function checkArchitecture(root = process.cwd()) {
         forbidden = dependency !== 'components' && !(target === 'lib/theme' || target.startsWith('lib/theme/')) && !(typeOnly && featureContract);
       } else if (layer === 'features' && target !== null) {
         // docs/ARCHITECTURE.md §4–§5: feature hooks/services may read shared client stores.
-        forbidden = (!['features', 'lib', 'store'].includes(dependency) && !(isHealthService && healthNativeModule)) || (dependency === 'features' && target.split('/')[1] !== domain && !/^features\/[^/]+\/index\.ts$/.test(target));
+        forbidden = (!['features', 'lib', 'store'].includes(dependency) && !(isHealthService && healthNativeModule)) || (dependency === 'features' && target.split('/')[1] !== domain && !/^features\/[^/]+\/index\.ts$/.test(target) && !(VERIFICATION_ENTRY.test(target) && mayUseVerificationEntry(relative)));
       } else if (layer === 'store' && target !== null) {
         // docs/ARCHITECTURE.md §4: independent stores depend only on domain types and pure lib utilities/contracts.
         // A colocated test may import the one store it covers (ARCHITECTURE §2, §8).
@@ -150,6 +179,11 @@ export function checkArchitecture(root = process.cwd()) {
         const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text :
           ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression) ? callee.argumentExpression.text : '';
         if (nativeModuleLoaders.has(name)) add(node, 'healthkit-boundary', 'MotiveHealthKit belongs in features/health/services/.', 4);
+      }
+      // docs/ARCHITECTURE.md §4 (DATA-7): a safety log line carries an error code or a count, never an id or text.
+      if (relative.startsWith('features/safety/') && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'logEvent' && node.arguments[1]
+        && !(ts.isObjectLiteralExpression(node.arguments[1]) && node.arguments[1].properties.every((property) => ts.isPropertyAssignment(property) && ['errorCode', 'count'].includes(property.name.getText(source))))) {
+        add(node, 'safety-logging', 'Safety logs carry only errorCode or count.', 4);
       }
       // docs/ARCHITECTURE.md §2, §4: catch JSX syntax as well as JSX file extensions.
       if (layer === 'features' && !/\.[jt]sx$/.test(file) && (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node))) add(node, 'feature-jsx', 'Features must not contain JSX.', 4);
