@@ -141,6 +141,11 @@ Open gates requiring a record before implementation:
   - **Erase:** the `health` participant quiesces and drains sync before record removal, then resets subscribers and drops the singleton registration.
   - **Singleton:** `features/health/services/health.ts` lazily creates the native adapter and sync service and registers it with `setActiveHealthSync`. Registration subscribes once to post-commit Query invalidation. A fresh record gets a new registered instance; stopped instances are never reused. The root triggers foreground sync only after the record is ready and writes are allowed, without gating rendering.
 
+- **Amendment (23 December 2026, AI Coach):** from [Slice 11: AI Coach](https://github.com/SandunRathsara/motive/issues/29).
+  - **Migration v10:** adds `coach_thread` and `coach_message`. Plan Change numbers, escalation IDs and cited sources are plain references without foreign keys, because a cited source may be deleted.
+  - **Export:** `coach` v1 covers threads and messages, never an assembled Coaching Context.
+  - **Erase:** the `coach` participant aborts the request in flight, drains the last commit and clears the in-memory Coaching Context.
+
 ### HK-1: HealthKit read scope and provenance
 
 - **Date:** 1 November 2026. **Status:** accepted. **Source:** [Health signal read set and provenance policy](https://github.com/SandunRathsara/motive/issues/6), informed by [HealthKit integration approach for Expo](https://github.com/SandunRathsara/motive/issues/2). Records the read types, permission scope, empty-sample handling and provenance parts of the §3 HealthKit gate. HK-2 resolves the native-module selection.
@@ -200,6 +205,13 @@ Open gates requiring a record before implementation:
   - **Requests:** the check is a signed `GET` with an empty body; recognition and coaching are signed JSON `POST`s. Nonces are 32 lowercase hex characters. The origin must be `https` with no path, and redirects are refused. A clock-skew rejection is retried once on the server's time. App-side limits: 10 s for the check, 45 s for recognition, 70 s for coaching.
   - **Order of refusals on the device:** provider or address missing (`notConfigured`), size, then consent, checked before every signature (the retry included) and again just before the request leaves.
   - **Consent storage:** migration v7 adds the append-only `consent` table; triggers refuse updates and deletes. A revoke appends a copy of the grant with its revocation time. The full history is exported as `consents` v1.
+
+- **Amendment (23 December 2026, AI Coach):** from [Slice 11: AI Coach](https://github.com/SandunRathsara/motive/issues/29).
+  - **Number check (D2):** every number an answer gives with kcal, grams of protein or sessions per week, and every Plan Change number, must equal a value in that request's Coaching Context, or the answer fails validation. The check is strict: an average the model works out itself also fails, so watch the fallback rate while dogfooding.
+  - **Context budget (D3):** compact JSON. Over 32 KB, uncited food line items are dropped first, then uncited sets, oldest first. Daily aggregates, the Plan Change and turns are never trimmed; if it still doesn't fit, nothing is sent.
+  - **Length and deadline (D4):** more than 120 words fails validation. The coach stops waiting after 45 s, sooner than the transport's 70 s.
+  - **In flight:** one request at a time across all threads. Backgrounding, revoking consent and delete-all abort it, and a late answer is dropped.
+  - **What the coach can see** reads back the exact serialized body. It lives in `store/last-coaching-context.ts`, in memory only (PHR-1), so it is empty after a relaunch, a revoke or delete-all.
 
 ### FR-1: Food recognition pipeline and provider-selection benchmark
 
@@ -278,7 +290,8 @@ Open gates requiring a record before implementation:
 | `test:e2e` | `maestro test .maestro`, iOS simulator only; native HealthKit paths also require real-device verification. |
 
 - Tests are colocated as `*.test.ts(x)` (ARCHITECTURE §2); `jest.config.js` discovers both extensions. Migration tests use Node's built-in `node:sqlite` through `lib/persistence/testing/node-executor.ts`, with no added SQL-engine dependency; this adapter is test-only.
-- `scripts/check-architecture.mjs` invokes `scripts/architecture/check.mjs`, whose source comments cite ARCHITECTURE §3–§5. Rule IDs: `provider-sdk`, `provider-host`, `healthkit-boundary`, `proxy-key-boundary`, `native-share`, `store-placement`, `import-boundary`, `feature-jsx`, `inline-style`, `store-count`, `console-usage`. Fixture tests under `scripts/architecture/` verify rejection. The checker also rejects `StyleSheet.create`; lint and architecture rules must stay aligned with the documented boundaries.
+- `scripts/check-architecture.mjs` invokes `scripts/architecture/check.mjs`, whose source comments cite ARCHITECTURE §3–§5. Rule IDs: `provider-sdk`, `provider-host`, `healthkit-boundary`, `proxy-key-boundary`, `native-share`, `store-placement`, `import-boundary`, `feature-jsx`, `inline-style`, `store-count`, `console-usage`, `scripted-coach`. Fixture tests under `scripts/architecture/` verify rejection. The checker also rejects `StyleSheet.create`; lint and architecture rules must stay aligned with the documented boundaries.
+- Coach end-to-end flows are deterministic ([Slice 11](https://github.com/SandunRathsara/motive/issues/29), D5): only the verification variant bundles a scripted coaching adapter, and its answers go through the same validation as real ones. They live in `.maestro/verification/`, apart from `test:e2e`, and need a verification build. The real Worker is checked on a device.
 - A feature is done only when applicable gates pass and unrun gates are explicitly reported.
 
 ## 8. Official references for implementation work

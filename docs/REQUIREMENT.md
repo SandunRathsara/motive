@@ -433,16 +433,19 @@ _Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/is
 - **COACH-4** **Labelling:** every AI surface carries "AI · uses your data", linking to **What the coach can see**, which shows the last Coaching Context sent.
 - **COACH-5** **Threads:**
   - Chat history stays on the device only.
-  - Each request carries the current thread's last 6 turns.
+  - Each request carries the current thread's last 6 turns. One message is one turn: a question the model received, or an answer that passed validation. Fallbacks, Escalation Cards and unsent messages are never turns.
   - A new thread starts with none of the previous thread's turns.
+  - Earlier threads open read-only. A single thread can't be deleted; delete-all removes them all.
 - **COACH-6** **Offline and failure:**
-  - Offline, the composer is disabled and questions aren't queued.
+  - Offline, nothing can be sent or queued, and Ask the coach is disabled with a reason. The composer states the reason but still takes text, because pressing Send runs the on-device Warning Sign check first (SAFE-3); any other message stays in the composer, unsent.
+  - A question is saved before it is sent. It is marked "Not sent" when it certainly never reached the provider.
+  - An answer over 120 words fails validation, and a request ends after 45 seconds.
   - Every timeout, refusal, failed validation or reached cap falls back to the deterministic explanation or "insufficient data", with a plain reason.
   - Unvalidated prose is never streamed.
 - **COACH-7** The coach never starts a conversation, and there are no Insight cards. Coaching on Today is only the pending Plan Change (TODAY-2); everything else is the user asking.
 - **COACH-8** The model provider is **Anthropic**, by the owner's decision of 23 December 2026 (AI-1 amendment). The coaching bake-off and the FR-1 meal benchmark run later as a check on that choice; no accuracy or latency gate is proven yet. Without a configured proxy, both services fail with a plain reason and nothing is invented.
 
-_Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12)._
+_Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 11: AI Coach](https://github.com/SandunRathsara/motive/issues/29)._
 
 ### 5.9 Safety (SAFE)
 
@@ -460,7 +463,7 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - **The on-device phrase matcher runs first,** offline and without any consent. The model's `escalation` field can only add a Warning Sign, never clear an on-device match. When the model sets it, the generated answer is discarded. Recognition has no escalation field.
   - Phrase lists stay tight ("chest pain", never "chest"). A fixture set of true and false positives ("chest day", "nearly passed out laughing") is an acceptance test.
 - **SAFE-4** **A matched message isn't sent.** It is stored locally and the **Escalation Card** shows.
-  - Text cards offer **That's not what I meant**, which sends the message; the model's escalation check still applies.
+  - Text cards offer **That's not what I meant**, which sends the message; the model's escalation check still applies. In chat it reopens the thread, and the card stays, marked as overridden. It isn't offered offline, and without AI Coach consent it asks for consent first.
   - A text escalation closes the current thread, with the card as its last item. A new thread can start right away. The card fires again if the topic comes up again.
   - There is no timed pause and no resume control.
 - **SAFE-5** **Data Warning Signs:**
@@ -555,7 +558,8 @@ _Decided in: [Slice 5: Training logging](https://github.com/SandunRathsara/motiv
 - **Food Entry / Food Item:** day, Meal Slot, meal time, provenance (FOOD-10), items with portion, assumptions, user-edited flag, FDC snapshot, up to 3 alternatives.
 - **Logged Day status:** day, user mark (not fully logged / confirmed complete), probably-incomplete flag.
 - **Health Sample:** the HK-1 provenance DTO. **Signal Availability** and **sync anchors** per type.
-- **Coach Thread / Coach Message:** role, text, mapped citations, created at, closed-by-escalation flag.
+- **Coach Thread:** created at, the Plan Change it is about (nullable), closed at, closed-by-escalation flag.
+- **Coach Message:** thread, position, kind (question / answer / fallback / escalation), text, created at, send state of a question (sending / sent / not sent: matched / not sent: failed), an answer's mapped citations (kind, local ID, label, day) and insufficient-data flag, a fallback's reason, an escalation's Warning Sign, source, record ID and overridden flag.
 - **Escalation:** Warning Sign id, tier, source, time, overridden.
 - **Consent:** kind, provider, terms version, granted or revoked at.
 - **Gate Metric:** event type, duration, build, timestamp.
