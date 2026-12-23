@@ -12,6 +12,9 @@ test('with a session in progress it opens that session', async () => {
   await render(<QuickAddSet model={ready('resume')} onPress={onPress} />);
   const button = screen.getByRole('button', { name: 'Add set' });
   expect(button).toHaveProp('accessibilityHint', 'Opens your Upper session');
+  expect(button).toHaveProp('accessibilityShowsLargeContentViewer', true);
+  expect(button).toHaveProp('accessibilityLargeContentTitle', 'Add set');
+  expect(screen.getByText('Set')).toHaveProp('maxFontSizeMultiplier', 1.5);
   await fireEvent.press(button);
   expect(onPress).toHaveBeenCalledTimes(1);
 });

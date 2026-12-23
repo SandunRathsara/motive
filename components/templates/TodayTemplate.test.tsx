@@ -22,6 +22,15 @@ test('Today shows recorded targets, starting-estimate label, v1 chip and accessi
   expect(screen.queryByText(/consumed|^0 kcal$|readiness|score|not built/i)).toBeNull();
 });
 
+test('the title and the date never break mid-word at the largest text sizes', async () => {
+  await render(<TodayTemplate model={model} {...actions} />);
+  const title = screen.getByRole('header', { name: 'Today' });
+  expect(title).toHaveProp('adjustsFontSizeToFit', true);
+  expect(title).toHaveProp('numberOfLines', 1);
+  // AX3 (about 235%) must still scale in full.
+  expect(screen.getByText('Sunday, November 8')).toHaveProp('maxFontSizeMultiplier', 2.5);
+});
+
 test.each(['yourEdit', 'planChange'] as const)('Today drops the starting label for %s and shows a later change-day chip', async (kcalOrigin) => {
   await render(<TodayTemplate model={{ ...model, chipLabel: 'Plan v3 · changed today', targets: { ...model.targets, kcalOrigin } }} {...actions} />);
   expect(screen.queryByText('starting estimate')).toBeNull();

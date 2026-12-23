@@ -32,8 +32,9 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
     <ScrollView contentContainerClassName="gap-6 px-6 py-8">
       <View className="flex-row items-center gap-4">
         <View className="flex-1 gap-2">
-          <Text accessibilityRole="header" className="text-4xl font-semibold text-text">Today</Text>
-          <Text className="text-lg text-muted">{model.dateLabel}</Text>
+          {/* Beside the Settings button, the largest text sizes would break both lines mid-word. */}
+          <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} className="text-4xl font-semibold text-text">Today</Text>
+          <Text maxFontSizeMultiplier={2.5} className="text-lg text-muted">{model.dateLabel}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" accessibilityHint="Opens Settings"
           onPress={onOpenSettings} className="h-14 w-14 items-center justify-center rounded-full border border-line bg-surface active:opacity-70">
