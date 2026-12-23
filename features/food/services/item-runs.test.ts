@@ -47,7 +47,7 @@ test('offline or without consent nothing is sent', async () => {
   expect(sends).toHaveLength(0);
 });
 
-test.each([
+test.each<[string, RecognitionResponse | ProxyError, () => Promise<boolean>, string]>([
   ['nothing recognized', nothing, async () => true, 'nothingRecognized'],
   ['a changed owner', response, async () => false, 'stale'],
   ['a failed write', response, async () => { throw new Error('disk'); }, 'notSaved'],

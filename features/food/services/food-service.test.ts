@@ -45,7 +45,7 @@ beforeEach(async () => {
   useRecordLifecycle.setState({ phase: 'ready' });
   now = noon; ids = 0; photoFiles = new Set(); metrics = []; offers = [];
   committed = jest.fn(); markOverridden = jest.fn(async () => {}); dial = jest.fn(async () => {});
-  checkText = jest.fn(async () => ({ status: 'clear' }));
+  checkText = jest.fn(async (): Promise<TextCheckResult> => ({ status: 'clear' }));
 });
 afterEach(async () => { await db.close(); });
 

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import type {
   Citation, CoachAccess, CoachCardAction, CoachCardOutcome, CoachConversationViewModel, CoachOverviewViewModel, CoachSendOutcome,
 } from '@/features/coach';
@@ -35,7 +35,7 @@ export function CoachConversation({ header, readOnly = false, keyboardOffset = 0
 }) {
   const { model, access, noticeText, consent, overview, onSend, onAct, onOpenCitation, onCardClosed, onNewThread } = props;
   const [asking, setAsking] = useState(false);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const shown = useRef('');
   const send = async (text: string) => {
     const outcome = await onSend(text);
