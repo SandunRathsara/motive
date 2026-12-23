@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ActiveSessionActions, ActiveSessionViewModel, ChatAnswer } from '@/features/workouts';
@@ -53,8 +53,9 @@ export function ActiveSessionTemplate({ model, actions, errorText, undo, now = D
               <View onTouchStart={(event) => event.stopPropagation()}>
                 <UndoToast offer={undo.offer} errorText={undo.errorText} onUndo={undo.onUndo} className="mx-4 mb-2" />
               </View>
-              <View testID="session-dock" className="max-h-[65%] shrink gap-2 border-t border-line-soft bg-bg px-4 pb-2 pt-3">
-                <InlineNotice text={errorText} error />
+              <View testID="session-dock" className="max-h-[75%] shrink gap-2 border-t border-line-soft bg-bg px-4 pb-2 pt-3">
+                {/* Capped, so a long notice at large text scrolls and leaves room for the primary tile. */}
+                {errorText && <ScrollView className="max-h-24 shrink grow-0"><InlineNotice text={errorText} error /></ScrollView>}
                 <SessionDock dock={model.chat.dock} busy={model.chat.busy} onAnswer={onAnswer} />
               </View>
             </View>

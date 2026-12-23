@@ -27,8 +27,8 @@ export function UndoToast({ offer, errorText, className = '', onUndo }: {
     // Not an accessible group: the Undo button must stay its own VoiceOver target.
     <View className={`gap-2 rounded-md border border-line bg-surface-3 px-4 py-2 ${className}`}>
       {offer && (
-        <View className="flex-row items-center gap-3">
-          <Text accessibilityLiveRegion="polite" className="flex-1 text-lg text-text">{offer.label}</Text>
+        <View className="flex-row flex-wrap items-center gap-x-3">
+          <Text accessibilityLiveRegion="polite" className="min-w-[45%] flex-1 text-lg text-text">{offer.label}</Text>
           <Pressable testID="undo-button" accessibilityRole="button" accessibilityLabel={offer.accessibilityLabel} onPress={onUndo}
             className="min-h-14 min-w-[44px] items-center justify-center rounded-md bg-accent px-4 active:opacity-70">
             <Text className="font-semibold text-lg text-accent-ink">Undo</Text>

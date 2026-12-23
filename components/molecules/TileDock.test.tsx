@@ -29,3 +29,11 @@ test('while disabled nothing answers; without a primary only the choices show', 
   await screen.rerender(<TileDock primary={null} tiles={[tile('a')]} onPress={onPress} />);
   expect(screen.queryByTestId('primary-tile')).toBeNull();
 });
+
+test('the pinned primary tile caps its text, backed by the Large Content Viewer; the scrolling ones grow freely', async () => {
+  await render(<TileDock primary={tile('main', 'Recommended')} tiles={[tile('a')]} onPress={jest.fn()} />);
+  expect(screen.getByText('Label main')).toHaveProp('maxFontSizeMultiplier', 1.5);
+  expect(screen.getByTestId('primary-tile')).toHaveProp('accessibilityShowsLargeContentViewer', true);
+  expect(screen.getByTestId('primary-tile')).toHaveProp('accessibilityLargeContentTitle', 'Label main, Recommended');
+  expect(screen.getByText('Label a').props.maxFontSizeMultiplier).toBeUndefined();
+});
