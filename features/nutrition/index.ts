@@ -16,7 +16,7 @@ export { useExpenditureDetail } from './hooks/useExpenditureDetail';
 export type { ExpenditureDetailViewModel } from './hooks/useExpenditureDetail';
 export type { RateOfGainViewModel, ReviewResultViewModel } from './nutrition.view-models';
 export { nutritionKeys } from './hooks/query-keys';
-export { nutritionPlanChangeKinds } from './services/plan-change-kinds';
+export { nutritionPlanChangeKinds, withdrawKcalBelowFloorIn } from './services/plan-change-kinds';
 export { nutritionOpenReview } from './services/nutrition-review';
 export { nutritionExportSection } from './services/export-section';
 export { nutritionEraseParticipant } from './services/erase-participant';

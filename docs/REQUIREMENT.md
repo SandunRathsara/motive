@@ -110,6 +110,7 @@ _Decided in: [Phase 1 Completion Gate measurement](https://github.com/SandunRath
   - Sex, age, height and activity level are editable, with the ONB-1 bounds. The onboarding weight is recorded evidence and isn't editable; later weights come from Apple Health.
   - Age is a whole number of years stored with the date it was recorded. The current age is the recorded age plus the whole years since that date, and every rule uses the current age. The screen says so. Changing the age restarts its date; editing another field doesn't. The upper age bound applies to what is typed, not to the derived age.
   - An edit affects only what is derived live from the Profile: the BMR and the NUT-8 floor. It never changes the kcal target, the protein floor or the starting estimate, and it creates no Plan Version.
+  - If the new floor is above the proposed value of a pending kcal Plan Change, that proposal is withdrawn in the same save (PLAN-3), so Apply can never set a target below the floor (NUT-8).
   - If the floor is above the current kcal target after an edit, the screen says so calmly and links to the kcal target editor.
 
 _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Profile editing](https://github.com/SandunRathsara/motive/issues/32)._
@@ -405,7 +406,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
 - **PLAN-2** **Anatomy:** a proposal states what changes (fixed before and after values), why (its **Evidence Snapshot**), the expected effect with a time horizon, and how to reverse it. Each Plan Change has its own number (#n).
 - **PLAN-3** **States:** Proposed → Applied | Declined | Superseded, and Applied → Reverted.
   - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the protein floor for a protein proposal, the weekly target for a Frequency Change. A Revert that changes the same field does the same. No user edit supersedes a pending Deload, only the next training review.
-  - A Goal change withdraws any pending nutrition proposal.
+  - A Goal change withdraws any pending nutrition proposal. A Profile edit withdraws a pending kcal proposal that is now below the floor (ONB-5).
   - Proposals never expire with time and can't be edited in place.
 - **PLAN-4** **Actions:**
   - **Apply** (works offline).
