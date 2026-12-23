@@ -51,6 +51,7 @@ export interface RestState { deadlineMs: number; durationSeconds: number }
 /**
  * The rest still running at `at` after a session's last set, read from the record because the deadline itself is
  * only in memory (TRN-3). Editing a set doesn't move when it was committed, so an edit never starts a rest.
+ * A set from the future means the clock was set back, so nothing is known about its rest.
  */
 export function runningRest(prescription: WorkoutSession['prescription'], sets: readonly SetEntry[], at: number): RestState | null {
   if (sets.length === 0) return null;
@@ -58,7 +59,7 @@ export function runningRest(prescription: WorkoutSession['prescription'], sets: 
   const exercise = prescription.exercises.find((candidate) => candidate.id === last.templateExerciseId);
   const durationSeconds = exercise ? restSecondsFor(exercise) : defaultRestSeconds;
   const deadlineMs = last.committedAt + durationSeconds * 1000;
-  return deadlineMs > at ? { deadlineMs, durationSeconds } : null;
+  return last.committedAt <= at && deadlineMs > at ? { deadlineMs, durationSeconds } : null;
 }
 
 export interface ActiveSessionContent {

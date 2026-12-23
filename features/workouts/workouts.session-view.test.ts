@@ -60,6 +60,7 @@ describe('the rest after a relaunch (TRN-3)', () => {
     ['the latest set decides, with its own rest', [pushUpSet, squatSet], 100, { deadlineMs: at(210), durationSeconds: 150 }],
     ['an edit does not move it', [{ ...squatSet, editedAt: at(80) }], 85, { deadlineMs: at(90), durationSeconds: 90 }],
     ['one that ran out is gone', [squatSet], 90, null],
+    ['a clock set back since then', [squatSet], -3_600, null],
     ['nothing logged', [], 0, null],
   ])('%s', (_name, sets, seconds, expected) => {
     expect(runningRest(prescription, sets, at(seconds))).toEqual(expected);
