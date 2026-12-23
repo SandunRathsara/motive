@@ -139,3 +139,15 @@ test('opening a session or its summary reads the sets once', async () => {
     expect(reads.mock.calls.filter(([sql]) => sql.includes('FROM set_entry'))).toHaveLength(1);
   }
 });
+
+test('deleting a session and undoing it brings back its unreadable sets as they were stored', async () => {
+  const { id, sets } = await session(three(80, 8));
+  await damageSet(sets[1]);
+  const stored = () => db.getAll('SELECT * FROM set_entry WHERE session_id = ? ORDER BY id', [id]);
+  const before = await stored();
+  const { undo } = await svc.deleteSession(id);
+  expect(await stored()).toEqual([]);
+  await svc.undo(undo);
+  expect(await stored()).toEqual(before);
+  expect(await completed(id)).toBe(true);
+});

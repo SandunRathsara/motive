@@ -69,7 +69,7 @@ export async function readNutritionContext(tx: SqlConnection, now: number): Prom
   if (skippedEstimates) throw new NutritionReviewError('invalidRecord', skippedEstimates);
   const latestDueDay = await repository.readLatestDueDay();
   const latestRanDay = reviews.rows[0] ? dayKey(reviews.rows[0].ranAt) : null;
-  const savedMarks = await repository.listMarks();
+  const savedMarks = await repository.listMarkValues();
   const marks = new Map(savedMarks.rows.map((row) => [row.day, row.mark]));
   const window = reviewWindow(today);
   const weights = await getWeightEvidenceIn(tx, { startDay: window.from, endDay: today }, { now });

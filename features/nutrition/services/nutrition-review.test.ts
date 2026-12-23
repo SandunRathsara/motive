@@ -244,6 +244,16 @@ test('marking a day changes the evidence, undo restores it, and a blocked write 
   await expect(reads.setMark('2026-11-20', 'notFullyLogged')).rejects.toMatchObject({ code: 'recordWritesBlocked' });
 });
 
+test('a mark with a damaged time still counts, and isn’t reported as left out (DATA-6)', async () => {
+  await seed('nutrition-kcal-decrease');
+  const reads = createNutritionReads({ connection: db, now: () => now });
+  await reads.setMark('2026-11-20', 'notFullyLogged');
+  const { skippedText } = await reads.expenditure();
+  await db.run("UPDATE logged_day_mark SET marked_at = 'soon'");
+  expect(await reads.loggedDay('2026-11-20')).toMatchObject({ statusText: 'Not fully logged' });
+  expect((await reads.expenditure()).skippedText).toBe(skippedText);
+});
+
 test('the export carries marks, reviews and the estimate, and skips an unreadable row', async () => {
   await seed('nutrition-kcal-decrease');
   await createNutritionRepository(db).setMark('2026-11-20', 'confirmedComplete', now);

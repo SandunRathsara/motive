@@ -170,6 +170,9 @@ The owner answered the open questions of the first run on 23 December 2026. This
 | An unreadable entry must not hold up the training review | The review runs. A damaged entry can stop a proposal it could have changed, and never causes one. |
 | Undoing a logged set stops its rest timer | Done, on the active workout only. |
 | An unreadable Plan Version shows no target | Confirmed, nothing changed. |
+| Saving or undoing never loses data that can't be read | Confirming a meal keeps its unreadable parts. Undoing a deleted workout brings back its unreadable sets. |
+| Damaged data must not hide or fake a safety card | An open card stays, without figures if they aren't known. Damaged weekly reviews are never paired wrongly. |
+| Recommended weights ignore what can't be read | A workout with an unreadable set isn't judged for that exercise. The last readable one still counts. |
 
 The data sent to the coach changed, so the app asks for AI Coach consent again.
 

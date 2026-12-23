@@ -39,6 +39,9 @@ export interface UnreadableTraining {
   sets: { sessionId: string; templateExerciseId: string; startedAt: number }[];
 }
 
+/** One `set_entry` row as stored, keyed by column. */
+export type StoredSetRow = Readonly<Record<string, SqlValue>>;
+
 export type SessionPatch = Partial<Pick<WorkoutSession, 'endedAt' | 'completed' | 'deload'>>;
 export type SetPatch = Partial<Pick<SetEntry, 'index' | 'type' | 'loadKg' | 'reps' | 'editedAt'>>;
 
@@ -208,6 +211,16 @@ export function createWorkoutRepository(connection?: SqlConnection) {
           `SELECT * FROM set_entry${where(clauses)} ORDER BY committed_at ASC, set_index ASC, id ASC`, params,
         ));
       });
+    },
+    /** The stored rows that `listSets` skips, for putting them back exactly as they were. */
+    async listUnreadableSetRows(sessionId: string): Promise<StoredSetRow[]> {
+      return read(async () => (await db().getAll<StoredSetRow>('SELECT * FROM set_entry WHERE session_id = ? ORDER BY committed_at, id', [sessionId]))
+        .filter((row) => !setEntryRowSchema.safeParse(row).success));
+    },
+    /** Unvalidated on purpose: only for rows from `listUnreadableSetRows`, so an undo loses nothing (DATA-6). */
+    async restoreSetRow(row: StoredSetRow): Promise<void> {
+      const columns = Object.keys(row);
+      return write(async () => { await db().run(`INSERT INTO set_entry (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, Object.values(row)); });
     },
     async insertSet(input: SetEntry): Promise<void> {
       const entry = valid(setEntrySchema, input);

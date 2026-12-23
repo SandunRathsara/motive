@@ -22,6 +22,8 @@ export function createNutritionRepository(connection?: SqlConnection) {
   };
   return {
     listMarks: () => list(loggedDayMarkRowSchema, 'SELECT * FROM logged_day_mark ORDER BY day'),
+    /** What the rules use of a mark. When it was set plays no part, so a damaged time never loses the owner's answer (DATA-6). */
+    listMarkValues: () => list(loggedDayMarkSchema.pick({ day: true, mark: true }), 'SELECT day, mark FROM logged_day_mark'),
     /** Null removes the mark. */
     async setMark(day: string, mark: LoggedDayMarkValue | null, markedAt: number) {
       await write(loggedDayMarkSchema.pick({ day: true, markedAt: true }).extend({ mark: loggedDayMarkSchema.shape.mark.nullable() }), { day, mark, markedAt }, (value) =>

@@ -17,7 +17,7 @@ import type { SetEntry, SetType, SessionTemplate, TemplateExercise, TrainingProg
 import { compareWithPrevious, nextTimeLine, previousCompletedSession, summarizeSession, type NextTimeOutcome, type SessionComparison, type SessionSummary } from '../workouts.summary';
 import { activeDeload, completeDeloadIfDone } from './deload-state';
 import { loadTraining, progressionOf, stallHistoryOf } from './session-reads';
-import { createWorkoutRepository, inWorkoutTransaction, type UnreadableTraining, type WorkoutRepository } from './workout-repository';
+import { createWorkoutRepository, inWorkoutTransaction, type UnreadableTraining, type WorkoutRepository, type StoredSetRow } from './workout-repository';
 
 const DAY = 86_400_000;
 
@@ -25,7 +25,8 @@ const DAY = 86_400_000;
 export type UndoToken =
   | { kind: 'deleteSet'; setId: string }
   | { kind: 'restoreSet'; entry: SetEntry }
-  | { kind: 'restoreSession'; session: WorkoutSession; sets: SetEntry[] };
+  /** `unreadableSets` go back as they were stored. */
+  | { kind: 'restoreSession'; session: WorkoutSession; sets: SetEntry[]; unreadableSets?: StoredSetRow[] };
 
 export interface LogSetInput {
   sessionId: string;
@@ -290,9 +291,10 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       const session = await r.getSession(sessionId);
       if (!session) throw new WorkoutsError('notFound');
       const sets = (await r.listSets({ sessionId })).rows;
+      const unreadableSets = await r.listUnreadableSetRows(sessionId);
       await r.deleteSession(sessionId);
       if (session.endedAt !== null) await refreshTraining(r, tx);
-      return { undo: { kind: 'restoreSession', session, sets } as UndoToken };
+      return { undo: { kind: 'restoreSession', session, sets, ...(unreadableSets.length ? { unreadableSets } : {}) } as UndoToken };
     });
   }
 
@@ -309,6 +311,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
           if (await r.getSession(token.session.id)) return;
           await r.insertSession(token.session);
           for (const set of token.sets) await r.insertSet(set);
+          for (const row of token.unreadableSets ?? []) await r.restoreSetRow(row);
           if (token.session.endedAt !== null) await refreshTraining(r, tx);
       }
     });
