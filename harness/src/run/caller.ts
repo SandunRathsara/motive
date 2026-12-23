@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { devHeaders, providers, type Provider, type ProxyPath, type UsageReport } from '../contract';
+import { devHeaders, providers, proxyPaths, type Provider, type ProxyPath, type UsageReport } from '../contract';
 import { HarnessStop } from '../files';
 import type { HarnessClient } from '../signing/client';
 import type { Ledger } from './ledger';
@@ -21,13 +21,23 @@ interface CallSpec<Schema extends z.ZodType> { key: string; path: ProxyPath; bod
 /** Sends one budgeted call. Returns null after an outage, which leaves the call pending for the next run. */
 export function createCaller(client: HarnessClient, ledger: Ledger, log: RunLog) {
   const models = new Map<Provider, string>();
+  const promptHashes = new Map<ProxyPath, string>();
   const outages = new Map<Provider, number>();
+  // A resumed run is held to what its finished calls used.
+  for (const entry of log.entries) {
+    if (entry.type === 'outage' || !entry.usage) continue;
+    models.set(entry.provider, entry.usage.model);
+    promptHashes.set(entry.type === 'coaching' ? proxyPaths.coaching : proxyPaths.recognition, entry.usage.promptHash);
+  }
 
-  function checkUsage(usage: UsageReport, provider: Provider): void {
+  function checkUsage(usage: UsageReport, provider: Provider, path: ProxyPath): void {
     if (usage.provider !== provider) throw new HarnessStop(`Asked for ${provider} but the Worker used ${usage.provider}. Is this the dev Worker?`);
     const model = models.get(provider) ?? usage.model;
     if (model !== usage.model) throw new HarnessStop(`${provider} changed model mid-run: ${model} → ${usage.model}`);
     models.set(provider, model);
+    const promptHash = promptHashes.get(path) ?? usage.promptHash;
+    if (promptHash !== usage.promptHash) throw new HarnessStop(`The Worker's prompts or schemas for ${path} changed mid-run. Redeploy the earlier ones, or start a new run directory.`);
+    promptHashes.set(path, promptHash);
   }
 
   return async function call<Schema extends z.ZodType>(spec: CallSpec<Schema>): Promise<FinishedCall<z.infer<Schema>> | null> {
@@ -35,7 +45,7 @@ export function createCaller(client: HarnessClient, ledger: Ledger, log: RunLog)
     const result = await client.call(spec.path, JSON.stringify(spec.body), spec.provider, spec.timeoutMs);
     const { latencyMs, usage } = result;
     ledger.settle(reservation, usage?.costUsd ?? (!result.ok && result.answered ? 0 : spec.worstCaseUsd));
-    if (usage) checkUsage(usage, spec.provider);
+    if (usage) checkUsage(usage, spec.provider, spec.path);
 
     if (!result.ok && isOutageError(result.error)) {
       log.addOutage(spec.key, spec.provider, result.error);

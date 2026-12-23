@@ -2,13 +2,13 @@ import { connectionCheckSchema, proxyLimits, proxyPaths, workerErrorSchema } fro
 import { adminPath, runAdmin } from './admin';
 import { checkAdminSignature, checkDeclaredLength, checkDeviceSignature, checkTimestamp, readSignedHeaders } from './auth';
 import { parseJsonBody, readBody, sha256Hex } from './body';
-import { coach, parseCoachingRequest } from './coaching';
+import { coach, coachingPrompts, parseCoachingRequest } from './coaching';
 import { worstCaseMicroUsd } from './cost';
 import { budgetFor, devHeaders, isDev, selectProvider, type Env } from './env';
 import { WorkerError } from './errors';
 import type { ProxyGuard } from './guard';
-import { adapters, openModelSession, type ModelSession } from './providers/structured-call';
-import { parseRecognitionRequest, recognize } from './recognition';
+import { adapters, openModelSession, secondTry, type ModelSession } from './providers/structured-call';
+import { parseRecognitionRequest, recognitionPrompts, recognize } from './recognition';
 
 export { ProxyGuard } from './guard';
 
@@ -21,7 +21,7 @@ interface Call {
   /** Opens the one model session of this request, so its billed usage can be reported on dev even when it fails. */
   model(): ModelSession;
 }
-interface Route { method: 'GET' | 'POST'; maxBodyBytes: number; admin?: true; run(call: Call): Promise<object> }
+interface Route { method: 'GET' | 'POST'; maxBodyBytes: number; admin?: true; prompts?: readonly object[]; run(call: Call): Promise<object> }
 
 async function check({ request, env, guard }: Call): Promise<object> {
   const now = Date.now();
@@ -35,14 +35,14 @@ async function check({ request, env, guard }: Call): Promise<object> {
 const routes: Record<string, Route> = {
   [proxyPaths.check]: { method: 'GET', maxBodyBytes: 0, run: check },
   [proxyPaths.recognition]: {
-    method: 'POST', maxBodyBytes: proxyLimits.imageBodyBytes,
+    method: 'POST', maxBodyBytes: proxyLimits.imageBodyBytes, prompts: recognitionPrompts,
     run: async ({ body, env, model }) => {
       const request = parseRecognitionRequest(parseJsonBody(body), body.byteLength);
       return recognize(request, model(), env.FDC_API_KEY);
     },
   },
   [proxyPaths.coaching]: {
-    method: 'POST', maxBodyBytes: proxyLimits.textBodyBytes,
+    method: 'POST', maxBodyBytes: proxyLimits.textBodyBytes, prompts: coachingPrompts,
     run: async ({ body, model }) => coach(parseCoachingRequest(parseJsonBody(body)), model()),
   },
   [adminPath]: { method: 'POST', maxBodyBytes: 1_024, admin: true, run: ({ body, env, guard }) => runAdmin(parseJsonBody(body), env, guard) },
@@ -69,23 +69,27 @@ async function authenticate(request: Request, path: string, route: Route, env: E
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     let session: ModelSession | undefined;
-    const usageHeader = (): Record<string, string> => {
+    let route: Route | undefined;
+    const usageHeader = async (): Promise<Record<string, string>> => {
       const usage = isDev(env) ? session?.usage() : null;
-      return usage ? { [devHeaders.usage]: JSON.stringify(usage) } : {};
+      if (!usage) return {};
+      // Lets the harness refuse to mix answers from before and after a prompt or schema change.
+      const promptHash = await sha256Hex(new TextEncoder().encode(JSON.stringify([route?.prompts, secondTry])));
+      return { [devHeaders.usage]: JSON.stringify({ ...usage, promptHash }) };
     };
     try {
       const path = new URL(request.url).pathname;
-      const route = Object.hasOwn(routes, path) ? routes[path] : undefined;
+      route = Object.hasOwn(routes, path) ? routes[path] : undefined;
       if (!route || route.method !== request.method) throw new WorkerError('invalidRequest');
       const guard = env.GUARD.getByName('guard');
       const body = await authenticate(request, path, route, env, guard);
       const model = () => session ??= openModelSession(env, guard, selectProvider(request, env));
-      return json(await route.run({ request, env, guard, body, model }), 200, usageHeader());
+      return json(await route.run({ request, env, guard, body, model }), 200, await usageHeader());
     } catch (error) {
       // Nothing is rethrown: an uncaught exception would reach Cloudflare's own error reporting with its message.
       const failure = error instanceof WorkerError ? error : new WorkerError('upstream');
       const payload = workerErrorSchema.parse({ error: failure.code, ...(failure.serverTimeMs === undefined ? {} : { serverTimeMs: failure.serverTimeMs }) });
-      return json(payload, failure.status, usageHeader());
+      return json(payload, failure.status, await usageHeader());
     }
   },
 } satisfies ExportedHandler<Env>;

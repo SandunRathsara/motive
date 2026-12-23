@@ -122,3 +122,19 @@ test('stops when the Worker cannot prove the provider or the model', async () =>
   await stops((body, provider, count) => ({ ...success(body, provider, count), usage: usage('openai') }), /Worker used openai/);
   await stops((body, provider, count) => ({ ...success(body, provider, count), usage: { ...usage(provider), model: `m${count}` } }), /changed model/);
 });
+
+test('stops when the prompts or the model change, in one run or before a resume', async () => {
+  const changed = (change: object, from: number): Answer => (body, provider, count) => {
+    const result = success(body, provider, count);
+    return count < from ? result : { ...result, usage: { ...usage(provider), ...change } };
+  };
+  await assert.rejects(run(fakeClient(changed({ promptHash: 'prompts-2' }, 3)).client, new RunLog(file())), /prompts or schemas/);
+  for (const [change, message] of [[{ promptHash: 'prompts-2' }, /prompts or schemas/], [{ model: 'other' }, /changed model/]] as const) {
+    const target = file();
+    const capped = fakeClient((body, provider, count) => count === 6 ? { ok: false, error: 'capReached', answered: true, usage: null, latencyMs: 1 } : success(body, provider, count));
+    await assert.rejects(run(capped.client, new RunLog(target)), /capReached/);
+    const resumed = fakeClient(changed(change, 1));
+    await assert.rejects(run(resumed.client, new RunLog(target)), message);
+    assert.equal(resumed.sent.length, 1);
+  }
+});

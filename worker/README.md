@@ -17,7 +17,7 @@ Checks run in this order: kill switch, timestamp, declared length, signature, no
 | Cap (enforced in code) | $25 per `SPEND_PERIOD` label | $10 per calendar month, UTC |
 | Pinned keys | several | exactly one, or every request is rejected |
 | `x-motive-provider: openai \| anthropic` | chooses the provider | ignored |
-| `x-motive-usage` response header | tokens and cost of the request, on errors too | never sent |
+| `x-motive-usage` response header | tokens and cost of the request and a hash of its route's prompts and schemas, on errors too | never sent |
 
 ## Commands
 

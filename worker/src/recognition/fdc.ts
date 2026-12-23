@@ -73,7 +73,7 @@ async function searchOnce(apiKey: string, query: string, dataType: readonly stri
   try {
     const response = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search', {
       method: 'POST',
-      // The key goes in a header, never in a URL.
+      // The key goes in a header, never in a URL: https://api.data.gov/docs/developer-manual/ documents it for every data.gov key.
       headers: { 'content-type': 'application/json', 'x-api-key': apiKey },
       body: JSON.stringify({ query, dataType, pageSize }),
       signal: AbortSignal.timeout(timeoutMs),

@@ -24,7 +24,7 @@ export const item = (name: string, kcal: number | null, overrides: Partial<Recog
   nutrients: nutrients(kcal, 20), alternatives: [], ...overrides,
 });
 
-export const usage = (provider: Provider, costUsd = 0.02): UsageReport => ({ provider, model: `${provider}-test-1`, inputTokens: 1_000, outputTokens: 200, costUsd });
+export const usage = (provider: Provider, costUsd = 0.02): UsageReport => ({ provider, model: `${provider}-test-1`, promptHash: 'prompts-1', inputTokens: 1_000, outputTokens: 200, costUsd });
 const at = '2026-01-15T12:00:00.000Z';
 type Outcome = RecognitionEntry['outcome'];
 export const recognized = (...items: RecognizedItem[]): Outcome =>

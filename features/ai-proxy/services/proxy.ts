@@ -6,7 +6,7 @@ import { createProxyRecognitionService } from '@/lib/ai-proxy/recognition';
 import { createProxyTransport } from '@/lib/ai-proxy/transport';
 import { isOnline } from '@/lib/native/connectivity';
 import { createNativeProxyKey } from '@/lib/native/proxy-key';
-import { consentStatus } from '@/features/consent';
+import { consentStatus, onConsentChanged } from '@/features/consent';
 import { recordWritesAllowed } from '@/store/record-lifecycle';
 
 export const proxyKey = createNativeProxyKey();
@@ -18,6 +18,9 @@ export const proxyTransport = createProxyTransport({
   sendsAllowed: () => recordWritesAllowed(),
   isOnline, fetch: (url, init) => fetch(url, init), now: () => Date.now(),
 });
+
+// Consent is checked before each send; this ends what already left when it is withdrawn.
+onConsentChanged((kind, status) => { if (status !== 'granted') proxyTransport.cancelUse(kind); });
 
 /** Fail with `notConfigured` while the build has no Worker address (or no provider is set). */
 export const createRecognitionService = (): RecognitionService => createProxyRecognitionService(proxyTransport);

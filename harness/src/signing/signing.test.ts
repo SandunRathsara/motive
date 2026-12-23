@@ -9,7 +9,7 @@ import { createClient, signedHeaders, workerOrigin } from './client';
 import { createKey, loadKey, publicKeyInfo } from './key';
 
 const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-const usageHeader = JSON.stringify({ provider: 'openai', model: 'm', inputTokens: 1, outputTokens: 1, costUsd: 0.01 });
+const usageHeader = JSON.stringify({ provider: 'openai', model: 'm', promptHash: 'h', inputTokens: 1, outputTokens: 1, costUsd: 0.01 });
 
 test('signs the canonical request in a form the pinned SPKI key verifies', () => {
   const headers = signedHeaders(privateKey, { method: 'POST', path: proxyPaths.coaching, body: '{"a":1}', timestampMs: 1_700_000_000_000, nonce: 'n'.repeat(32) });

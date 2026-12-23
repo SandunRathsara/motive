@@ -107,20 +107,33 @@ describe('key pinning', () => {
 });
 
 describe('dev-only headers', () => {
+  const promptHash: unknown = expect.stringMatching(/^[0-9a-f]{64}$/);
   const override = (provider: string): RequestOptions => ({ body: coachingRequest(), headers: { [devHeaders.provider]: provider } });
 
   it('lets dev choose the provider and reports what the request was billed', async () => {
     const calls = stubUpstreams({ model: [() => openaiReply(coachAnswer)] });
     const reply = await call(proxyPaths.coaching, override('openai'));
     expect(new URL(calls.model[0].url).hostname).toBe('api.openai.com');
-    expect(JSON.parse(reply.headers.get(devHeaders.usage) ?? '')).toEqual({ provider: 'openai', model: 'gpt-6.1-terra', inputTokens: 1_000, outputTokens: 100, costUsd: 0.0015 });
+    expect(JSON.parse(reply.headers.get(devHeaders.usage) ?? '')).toEqual({ provider: 'openai', model: 'gpt-6.1-terra', inputTokens: 1_000, outputTokens: 100, costUsd: 0.0015, promptHash });
   });
 
   it('adds up every billed call, and reports them on an error too', async () => {
     stubUpstreams({ model: [() => anthropicReply('cut off', {}, 'max_tokens'), () => anthropicReply('cut off', {}, 'max_tokens')] });
     const reply = await call(proxyPaths.coaching, { body: coachingRequest() });
     expect(reply).toMatchObject({ status: 502, json: { error: 'invalidOutput' } });
-    expect(JSON.parse(reply.headers.get(devHeaders.usage) ?? '')).toEqual({ provider: 'anthropic', model: 'claude-sonnet-5-5', inputTokens: 2_000, outputTokens: 200, costUsd: 0.006 });
+    expect(JSON.parse(reply.headers.get(devHeaders.usage) ?? '')).toEqual({ provider: 'anthropic', model: 'claude-sonnet-5-5', inputTokens: 2_000, outputTokens: 200, costUsd: 0.006, promptHash });
+  });
+
+  it('hashes the prompts of the route, never what a request carries', async () => {
+    const nothing = { items: [], unresolved: [] };
+    stubUpstreams({ model: [() => anthropicReply(coachAnswer), () => anthropicReply(coachAnswer), () => anthropicReply(nothing), () => anthropicReply(nothing)] });
+    const hashOf = async (path: string, body: object) =>
+      (JSON.parse((await call(path, { body })).headers.get(devHeaders.usage) ?? '') as { promptHash: string }).promptHash;
+    const coaching = await hashOf(proxyPaths.coaching, coachingRequest());
+    const recognition = await hashOf(proxyPaths.recognition, { mode: 'sentence', text: 'rice' });
+    expect(await hashOf(proxyPaths.coaching, coachingRequest({ question: 'Another one?' }))).toBe(coaching);
+    expect(await hashOf(proxyPaths.recognition, { mode: 'addItem', text: 'tea' })).toBe(recognition);
+    expect(recognition).not.toBe(coaching);
   });
 
   it('rejects an unknown provider on dev', async () => {
