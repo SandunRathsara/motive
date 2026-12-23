@@ -7,7 +7,7 @@ import { createWorkoutRepository, getExerciseById, getLastSevenDays, trainingWee
 import { dayKey } from '@/lib/utils/time';
 import { CoachError } from '../coach.errors';
 import type { CoachSession, CoachSnapshot } from '../coach.context';
-import { shiftDay } from '../coach.days';
+import { dayStartMs, shiftDay } from '../coach.days';
 
 type LoggedSession = Awaited<ReturnType<typeof getLastSevenDays>>['sessions'][number];
 
@@ -22,9 +22,10 @@ function toCoachSession(session: LoggedSession): CoachSession {
   return { id: session.sessionId, day: session.day, templateName: session.templateName, deload: session.deload, exercises: [...exercises.values()] };
 }
 
-/** Day keys of completed sessions, one per session. */
+/** Day keys of completed sessions, one per session. Rejects on an unreadable one: a count that leaves it out would state a day without training. */
 export async function completedSessionDays(fromMs: number, beforeMs: number): Promise<string[]> {
-  const { rows } = await createWorkoutRepository().listSessions({ status: 'finished', startedFromMs: fromMs, startedBeforeMs: beforeMs });
+  const { rows, skippedCount } = await createWorkoutRepository().listSessions({ status: 'finished', startedFromMs: fromMs, startedBeforeMs: beforeMs });
+  if (skippedCount) throw new CoachError('readFailed');
   return rows.filter((session) => session.completed).map((session) => dayKey(session.startedAt));
 }
 
@@ -37,8 +38,8 @@ export async function readCoachSnapshot(now: number, planChangeNumber: number | 
   const month = { from: shiftDay(asOf, -27), to: asOf };
   const [health, intakes, foodItems, nutrition, week, days, weekDays, plan, profile, planChange] = await Promise.all([
     getHealthCoachingContext({ now }), getDayIntakes(month), getConfirmedFoodItems({ from: shiftDay(asOf, -6), to: asOf }),
-    getNutritionCoachingContext(month), getLastSevenDays(now), completedSessionDays(now - 29 * 86_400_000, now + 1),
-    completedSessionDays(trainingWeekBounds(now).startMs, now + 1), planStore.current(), createProfileRepository().read(),
+    getNutritionCoachingContext(month), getLastSevenDays(now), completedSessionDays(dayStartMs(month.from), now + 1),
+    completedSessionDays(trainingWeekBounds(now).startMs, now + 1), planStore.current(), createProfileRepository(undefined, () => now).read(),
     planChangeNumber === null ? null : getPlanChange(planChangeNumber),
   ]);
   if (plan.status !== 'present' || !plan.version || (planChangeNumber !== null && !planChange)) throw new CoachError('readFailed');

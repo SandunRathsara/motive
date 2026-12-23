@@ -33,7 +33,7 @@ export function usePlanChangeDetail(number: number | null): PlanChangeDetailView
 /** Today's single recommendation slot: null hides it (TODAY-2). A failed read hides it too; the Plan screen reports it. */
 export function useRecommendation(): RecommendationViewModel | null {
   const query = useQuery({ queryKey: planKeys.pendingChange, queryFn: () => planChangeService.pending() });
-  return query.data ? buildRecommendation(query.data) : null;
+  return query.data && !query.isError ? buildRecommendation(query.data) : null;
 }
 
 /** S13. */

@@ -3,6 +3,7 @@ import { getHealthCoachingContext } from '@/features/health';
 import { getNutritionCoachingContext } from '@/features/nutrition';
 import { getPlanChange, planStore } from '@/features/plan';
 import { createWorkoutRepository, formatNumber } from '@/features/workouts';
+import type { ConfirmedFoodItem } from '@/lib/contracts/day-intake';
 import { coachingDay, slotLabels } from '../coach.context';
 import { dayStartMs, formatDay, shiftDay } from '../coach.days';
 import { citationSchema, type Citation } from '../coach.schemas';
@@ -15,9 +16,19 @@ export type SourceTarget = Pick<Citation, 'kind' | 'id' | 'day'>;
 
 /** Route params are untrusted; anything malformed has no source. */
 const sourceTargetSchema = citationSchema.omit({ label: true })
-  .refine((target) => target.kind !== 'day' || target.id === target.day, { message: 'A day is its own id' });
+  .refine((target) => (target.kind !== 'day' && target.kind !== 'nutrition') || target.id === target.day, { message: 'A day is its own id' });
 export function parseSourceTarget(params: { kind?: unknown; id?: unknown; day?: unknown }): SourceTarget | null {
   return sourceTargetSchema.safeParse({ kind: params.kind, id: params.id, day: params.day ?? null }).data ?? null;
+}
+
+/** Confirmed items by id. One the owner moved to another day since is still there, so those are looked up in every day. */
+async function citedMeals(cited: readonly Pick<SourceTarget, 'id' | 'day'>[]): Promise<ReadonlyMap<string, ConfirmedFoodItem>> {
+  const ids = new Set(cited.map(({ id }) => id));
+  const found = new Map<string, ConfirmedFoodItem>();
+  const collect = (items: readonly ConfirmedFoodItem[]) => { for (const item of items) if (ids.has(item.itemId)) found.set(item.itemId, item); };
+  for (const day of new Set(cited.map((citation) => citation.day))) if (day) collect(await getConfirmedFoodItems({ from: day, to: day }));
+  if (found.size < ids.size) collect(await getConfirmedFoodItems());
+  return found;
 }
 
 /** The cited values as the record holds them now; null when the source is gone. */
@@ -34,8 +45,7 @@ export async function readCitedSource(target: SourceTarget, now = Date.now()): P
       return { title: formatDay(day), rows: dayRows(coachingDay(day, { health, intakes, loggedDays: nutrition.loggedDays, completedSessionDays: days })) };
     }
     case 'meal': {
-      if (!target.day) return null;
-      const item = (await getConfirmedFoodItems({ from: target.day, to: target.day })).find((entry) => entry.itemId === target.id);
+      const item = (await citedMeals([target])).get(target.id);
       if (!item) return null;
       const value = (amount: number | null, unit: string) => (amount === null ? '—' : `${formatNumber(Math.round(amount))} ${unit}`);
       return { title: item.name, rows: [
@@ -73,11 +83,7 @@ export async function missingSessions(citations: readonly Citation[]): Promise<s
 
 /** Keys of cited food line items that were deleted since. */
 export async function missingMeals(citations: readonly Citation[]): Promise<string[]> {
-  const missing: string[] = [];
   const meals = citations.filter((citation) => citation.kind === 'meal');
-  for (const day of new Set(meals.map((citation) => citation.day))) {
-    const present = new Set(day ? (await getConfirmedFoodItems({ from: day, to: day })).map((item) => item.itemId) : []);
-    for (const citation of meals) if (citation.day === day && !present.has(citation.id)) missing.push(sourceKey(citation));
-  }
-  return missing;
+  const present = await citedMeals(meals);
+  return meals.filter(({ id }) => !present.has(id)).map(sourceKey);
 }

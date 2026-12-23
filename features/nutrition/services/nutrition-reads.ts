@@ -14,7 +14,8 @@ import { createNutritionRepository } from './nutrition-repository';
 export function createNutritionReads(options: { connection?: SqlExecutor; now?: () => number } = {}) {
   const db = () => options.connection ?? requireRecord();
   const now = options.now ?? Date.now;
-  const withContext = <T>(work: (context: NutritionContext) => T | Promise<T>): Promise<T> => db().transaction(async (tx: SqlConnection) => {
+  // Async, so a closed record rejects instead of throwing at a caller that is starting several reads at once.
+  const withContext = async <T>(work: (context: NutritionContext) => T | Promise<T>): Promise<T> => db().transaction(async (tx: SqlConnection) => {
     const context = await readNutritionContext(tx, now());
     if (!context) throw new NutritionReviewError('invalidRecord');
     return work(context);

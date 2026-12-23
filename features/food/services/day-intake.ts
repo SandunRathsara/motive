@@ -52,9 +52,9 @@ export async function getDayIntakes(range: DayRange, tx?: SqlConnection): Promis
   }
 }
 
-/** Confirmed line items by meal time. Unreadable ones are left out here; `getDayIntakes` counts them as unknown. */
-export async function getConfirmedFoodItems(range: DayRange): Promise<ConfirmedFoodItem[]> {
-  const { rows } = await createFoodRepository().listEntries(validRange(range));
+/** Confirmed line items by meal time; every day's when `range` is left out. Unreadable ones are left out here; `getDayIntakes` counts them as unknown. */
+export async function getConfirmedFoodItems(range?: DayRange): Promise<ConfirmedFoodItem[]> {
+  const { rows } = await createFoodRepository().listEntries(range && validRange(range));
   return rows.flatMap(({ entry, items }) => items.map((item) => ({
     itemId: item.id, entryId: entry.id, day: entry.day, mealSlot: entry.mealSlot,
     name: item.name, portionText: portionLabel(item), nutrients: itemNutrients(item),
