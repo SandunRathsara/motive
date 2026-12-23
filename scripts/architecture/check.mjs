@@ -21,6 +21,10 @@ const HEALTHKIT = /healthkit|^react-native-health(?:\/|$)/i;
 const PROGRESSION_MODULE = /^features\/workouts\/workouts\.progression(?:\.[\w-]+)*\.ts$/;
 // docs/ARCHITECTURE.md §4; slice 2 (DATA-4): one native share adapter, behind the data feature's services.
 const SHARE_ADAPTER = 'features/data/services/share.ts';
+// docs/ARCHITECTURE.md §4, BUILD-1: fixture code and the one file that may load it, behind the variant test.
+const FIXTURE_MODULE = /^features\/(?:verification\/(?:verification\.registry|services\/verification-loader)|[^/]+\/verification)(?:\.ts)?$/;
+const FIXTURE_GATE = 'features/verification/verification.gate.ts';
+const VARIANT_TEST = "process.env.EXPO_PUBLIC_APP_VARIANT === 'verification'";
 
 function filesIn(directory) {
   if (!existsSync(directory)) return [];
@@ -28,6 +32,14 @@ function filesIn(directory) {
     const file = path.join(directory, entry.name);
     return entry.isDirectory() ? filesIn(file) : entry.isFile() && SOURCE.test(file) ? [file] : [];
   });
+}
+
+/** True for `<variant test> ? require('…') : …`, the only form the bundler removes from owner builds. */
+function behindVariantTest(node, source) {
+  if (!ts.isCallExpression(node) || node.expression.getText(source) !== 'require') return false;
+  let child = node;
+  while (ts.isAsExpression(child.parent) || ts.isParenthesizedExpression(child.parent)) child = child.parent;
+  return ts.isConditionalExpression(child.parent) && child.parent.whenTrue === child && child.parent.condition.getText(source) === VARIANT_TEST;
 }
 
 function localTarget(root, file, specifier) {
@@ -82,6 +94,12 @@ export function checkArchitecture(root = process.cwd()) {
       if (PROGRESSION_MODULE.test(relative) && (target === 'features/health' || (target ?? '').startsWith('features/health/'))) {
         add(node, 'progression-health', `Progression rules cannot import '${specifier}' (TRN-11).`, 4);
       }
+      // docs/ARCHITECTURE.md §4, BUILD-1: no path in an owner build reaches the fixture loader.
+      const fixtureTarget = FIXTURE_MODULE.test(target ?? '');
+      const fixtureImporter = FIXTURE_MODULE.test(relative) || (layer === 'features' && /\.test\.ts$/.test(relative));
+      if (fixtureTarget && !fixtureImporter && !(relative === FIXTURE_GATE && (typeOnly || behindVariantTest(node, source)))) {
+        add(node, 'verification-gate', `Fixture module '${specifier}' is reachable only from ${FIXTURE_GATE}, behind the variant test.`, 4);
+      }
       // docs/ARCHITECTURE.md §4: enforce the importer/dependency table, including type-only contracts.
       let forbidden = false;
       const publicFeature = /^features\/[^/]+\/index\.ts$/.test(target ?? '');
@@ -93,7 +111,7 @@ export function checkArchitecture(root = process.cwd()) {
         forbidden = dependency !== 'components' && !(target === 'lib/theme' || target.startsWith('lib/theme/')) && !(typeOnly && featureContract);
       } else if (layer === 'features' && target !== null) {
         // docs/ARCHITECTURE.md §4–§5: feature hooks/services may read shared client stores.
-        forbidden = (!['features', 'lib', 'store'].includes(dependency) && !(isHealthService && healthNativeModule)) || (dependency === 'features' && target.split('/')[1] !== domain && !/^features\/[^/]+\/index\.ts$/.test(target));
+        forbidden = (!['features', 'lib', 'store'].includes(dependency) && !(isHealthService && healthNativeModule)) || (dependency === 'features' && target.split('/')[1] !== domain && !/^features\/[^/]+\/index\.ts$/.test(target) && !(fixtureTarget && fixtureImporter));
       } else if (layer === 'store' && target !== null) {
         // docs/ARCHITECTURE.md §4: independent stores depend only on domain types and pure lib utilities/contracts.
         // A colocated test may import the one store it covers (ARCHITECTURE §2, §8).

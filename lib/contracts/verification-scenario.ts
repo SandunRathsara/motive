@@ -2,7 +2,7 @@ import type { SqlConnection } from '@/lib/persistence';
 
 /**
  * A back-dated record seed for the verification build (§10b). Only `features/verification` may import
- * scenario modules, and only behind the build-time `isVerification` constant. Loads only into an
+ * scenario modules, and only behind the build-time variant test in `verification.gate.ts`. Loads only into an
  * onboarded record with no other data; the loader owns the transaction, that check and the Query reset.
  */
 export interface VerificationScenario {
