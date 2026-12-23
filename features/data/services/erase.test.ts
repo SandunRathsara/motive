@@ -20,6 +20,8 @@ jest.mock('@/lib/native/proxy-key', () => ({
   ...jest.requireActual('@/lib/native/proxy-key'),
   createNativeProxyKey: () => ({ destroy: async () => { mockProxyKeyPresent = false; }, exists: async () => mockProxyKeyPresent }),
 }));
+// The image libraries' cache folders need the native file system, which Jest doesn't have.
+jest.mock('@/features/food/services/photos', () => ({ photos: {}, temporaryPhotoRoots: () => [] }));
 const directories: string[] = [];
 const records: RecordAdapters[] = [];
 const initial = useRecordLifecycle.getState();

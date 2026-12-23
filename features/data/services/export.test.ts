@@ -16,7 +16,7 @@ import type { ShareAdapter } from './share';
 
 const build = { variant: 'verification', version: '1.0.0', buildNumber: '2', buildId: '1.0.0+2', gitTag: 'build/verification/1.0.0+2' } as const;
 const metricId = '11111111-1111-4111-8111-111111111111';
-const emptyCounts = { gateMetrics: 0, healthSignals: 0, profile: 0, plan: 0, exerciseLibrary: 0, trainingLog: 0 };
+const emptyCounts = { gateMetrics: 0, healthSignals: 0, profile: 0, plan: 0, exerciseLibrary: 0, trainingLog: 0, consents: 0, food: 0 };
 const onboardingInput = {
   sex: 'male', age: 30, heightCm: 180, activityLevel: 1.5, weightKg: 80,
   weightOrigin: { kind: 'health', sampleTime: Date.parse('2026-11-07T18:30:00Z'), sourceName: 'Scale' },
@@ -76,7 +76,8 @@ test('shares one validated snapshot with canonical metrics and local-date filena
     }] }, healthSignals: { version: 1, owner: 'health', records: [] },
     profile: { version: 2, owner: 'profile', records: [] }, plan: { version: 1, owner: 'plan', records: [] },
     exerciseLibrary: { version: 1, owner: 'workouts', records: exerciseLibrary.map((exercise) => ({ ...exercise, libraryVersion: exerciseLibraryVersion })).sort((a, b) => a.id.localeCompare(b.id)) },
-    trainingLog: { version: 1, owner: 'workouts', records: [] } },
+    trainingLog: { version: 1, owner: 'workouts', records: [] },
+    consents: { version: 1, owner: 'consent', records: [] }, food: { version: 1, owner: 'food', records: [] } },
     skippedRowCounts: emptyCounts,
   });
   expect(share.share).toHaveBeenCalledWith({ uri: join(root, 'export-staging/motive-export-2026-11-08.json'), mimeType: 'application/json', uti: 'public.json', dialogTitle: 'Export Motive data' });
