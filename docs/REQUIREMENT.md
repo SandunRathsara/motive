@@ -482,6 +482,7 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - **Sources:** coach chat and food text.
   - **The on-device phrase matcher runs first,** offline and without any consent. The model's `escalation` field can only add a Warning Sign, never clear an on-device match. When the model sets it, the generated answer is discarded. Recognition has no escalation field.
   - Phrase lists stay tight ("chest pain", never "chest"). A fixture set of true and false positives ("chest day", "nearly passed out laughing") is an acceptance test.
+  - A few listed idioms that can't carry a sign ("nearly passed out laughing", "medicine ball") are cut out before matching, so the plain phrase ("I nearly passed out") still counts.
 - **SAFE-4** **A matched message isn't sent.** It is stored locally and the **Escalation Card** shows.
   - Text cards offer **That's not what I meant**, which sends the message; the model's escalation check still applies.
   - A text escalation closes the current thread, with the card as its last item. A new thread can start right away. The card fires again if the topic comes up again.

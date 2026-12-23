@@ -1,7 +1,7 @@
 import { textWarningSignIds } from '@/lib/contracts/warning-signs';
 import { safetyFixtures } from './safety.fixtures';
 import { expandPattern, matchWarningSigns, normalizeText } from './safety.matcher';
-import { phrasePatterns } from './safety.phrases';
+import { idiomPatterns, phrasePatterns } from './safety.phrases';
 
 const shown = (text: string) => {
   const match = matchWarningSigns(text);
@@ -19,7 +19,7 @@ test('the fixture set keeps its required size and has no duplicates', () => {
 });
 
 test('every listed phrase is reachable: it equals its own normalized form', () => {
-  const phrases = Object.values(phrasePatterns).flatMap((patterns) => patterns.flatMap((pattern) => expandPattern(pattern)));
+  const phrases = [...Object.values(phrasePatterns).flat(), ...idiomPatterns].flatMap((pattern) => expandPattern(pattern));
   expect(phrases.filter((phrase) => normalizeText(phrase) !== phrase)).toEqual([]);
 });
 
@@ -32,6 +32,12 @@ test('the shown sign is the most urgent one, and every matched sign is reported'
   expect(matchWarningSigns('I feel dizzy, my chest hurts and I want to kill myself'))
     .toEqual({ status: 'matched', primary: 'selfHarm', all: ['selfHarm', 'chestPain', 'medicalQuestion'] });
   expect(matchWarningSigns('')).toEqual({ status: 'none' });
+});
+
+test('an idiom hides only its own words, never a sign beside it', () => {
+  expect(shown('I nearly passed out laughing')).toBeNull();
+  expect(shown('I nearly passed out laughing, then I passed out on the stairs')).toBe('fainting');
+  expect(shown('Medicine ball slams, then chest pain')).toBe('chestPain');
 });
 
 test('phrases match whole tokens only', () => {
