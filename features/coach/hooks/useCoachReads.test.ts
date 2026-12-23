@@ -35,8 +35,9 @@ const breakRecord = () => { jest.mocked(requireRecord).mockImplementation(() => 
 test('the tab explains the pending Plan Change first, then the resolved ones, without consent', async () => {
   await db.transaction((tx) => trainingVerificationScenarios.find(({ id }) => id === 'pending-and-held')!.load(tx, now));
   await runOpenReviews(now);
-  const { result } = await render(useCoachOverview);
-  expect(result.current).toEqual({ status: 'loading' });
+  const renders: ReturnType<typeof useCoachOverview>[] = [];
+  const { result } = await render(() => { const overview = useCoachOverview(); renders.push(overview); return overview; });
+  expect(renders[0]).toEqual({ status: 'loading' });
   await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', changes: [{ number: 1, stateText: 'Waiting for your decision', explanation: { why: expect.any(String) } }] }));
   await db.transaction((tx) => declinePlanChangeIn(tx, 1, now));
   await act(() => client.invalidateQueries());
@@ -82,9 +83,10 @@ test('What the coach can see is empty until something is sent, then reads back e
 });
 
 test('a citation opens ready, missing or as an error it can recover from', async () => {
-  const open = (target: SourceTarget | null) => render(() => useCitedSource(target));
+  const renders: ReturnType<typeof useCitedSource>[] = [];
+  const open = (target: SourceTarget | null) => render(() => { const source = useCitedSource(target); renders.push(source); return source; });
   const plan = await open({ kind: 'plan', id: '1', day: null });
-  expect(plan.result.current).toEqual({ status: 'loading' });
+  expect(renders[0]).toEqual({ status: 'loading' });
   await waitFor(() => expect(plan.result.current).toMatchObject({ status: 'ready', title: 'Plan v1' }));
   for (const target of [null, { kind: 'plan', id: '9', day: null } as const]) {
     const { result } = await open(target);

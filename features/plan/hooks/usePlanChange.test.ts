@@ -78,8 +78,9 @@ test('usePlanChange: no change asked for, one that is gone and one that can’t 
   const none = await renderHook(() => usePlanChange(null), { wrapper });
   expect(none.result.current).toEqual({ status: 'ready', value: null });
   expect(service.byNumber).not.toHaveBeenCalled();
-  const found = await renderHook(() => usePlanChange(1), { wrapper });
-  expect(found.result.current).toEqual({ status: 'loading', value: null });
+  const renders: ReturnType<typeof usePlanChange>[] = [];
+  const found = await renderHook(() => { const read = usePlanChange(1); renders.push(read); return read; }, { wrapper });
+  expect(renders[0]).toEqual({ status: 'loading', value: null });
   await waitFor(() => expect(found.result.current).toMatchObject({ status: 'ready', value: { change: { number: 1 } } }));
   service.byNumber.mockResolvedValueOnce(null);
   const gone = await renderHook(() => ({ change: usePlanChange(2), screen: usePlanChangeDetail(2) }), { wrapper });
@@ -90,9 +91,12 @@ test('usePlanChange: no change asked for, one that is gone and one that can’t 
 });
 
 test('the Plan screen: a failed read and a record without a plan are errors, and retry recovers', async () => {
-  service.screen.mockRejectedValueOnce(new Error('read')).mockResolvedValueOnce({ versions: [], changes: [], revertible: [], skippedCount: 0 });
+  let failRead!: () => void;
+  service.screen.mockReturnValueOnce(new Promise((_, reject) => { failRead = () => reject(new Error('read')); }))
+    .mockResolvedValueOnce({ versions: [], changes: [], revertible: [], skippedCount: 0 });
   const { result } = await renderHook(usePlanScreen, { wrapper });
   expect(result.current).toEqual({ status: 'loading' });
+  failRead();
   await waitFor(() => expect(result.current.status).toBe('error'));
   const retry = () => act(() => { if (result.current.status === 'error') result.current.retry(); });
   await retry();
