@@ -136,4 +136,29 @@ A guess, not a promise: about 25 minutes of machine time for a clean pass of Tra
 
 ## Run record
 
-To be filled in during the run: start and end time, final commit, counts per gate, findings fixed, open questions.
+**Passed on 23 December 2026**, 13:13 to 15:14, on commit `d4c7e61`. Only documentation changed after that commit.
+
+| Gate | Machine | Result |
+|---|---|---|
+| Typecheck, lint, architecture | Nemeton | Pass (one known lint warning) |
+| Harness | Nemeton | 44 tests pass |
+| Worker | Nemeton | 139 tests pass |
+| Jest, whole suite | Nemeton | 2,660 tests in 228 suites pass |
+| Owner and verification builds | WolfDen | Pass, clean prebuild with DerivedData reused |
+| Owner Maestro flows | WolfDen | 11 of 11 pass, two after a test setup mistake was corrected |
+| Verification Maestro flows | WolfDen | 12 of 12 pass |
+
+Details of the simulator run are in `.maestro/README.md`.
+
+**Fixed:** 28 app bugs, each with a test: coach and Plan data (5), screens (5), food and nutrition (9), training, safety and storage (8), and an Apple Health that never answers (1). Several tests and flows that were wrong or depended on timing were fixed too. No flow needed an app change.
+
+**Open questions for the owner**
+
+- One unreadable workout session in the last 28 days blocks every coach question. One unreadable set is skipped without telling the coach.
+- Unreadable sessions are left out of Train's weekly count without a message, and an unreadable active session blocks Start with nothing to resume.
+- The whole training review waits while a row it needs is unreadable.
+- Undoing a logged set leaves its rest timer running.
+- An unreadable Plan Version now shows no target instead of an older one.
+- Finding a cited meal that was moved reads the whole food history, which could be slow on a very large record.
+
+**Seen once, not reproduced:** a Today navigation test in `app.screens` failed in one run and passed in every later one. Jest also sometimes warns that a worker process didn't exit; TanStack Form's devtools timer causes it in at least two suites.

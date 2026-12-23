@@ -1,30 +1,40 @@
 # iOS simulator smoke verification
 
-## Selector rules found by reading the source — 23 December 2026 (not yet confirmed on a simulator)
+## Phase 1 final gate — 23 December 2026
+
+Commit `d4c7e61` passed every gate on both machines, following `docs/TEST_PLAN.md`.
+- Linux: typecheck, lint (one known warning), architecture, Jest (**228 suites / 2,660 tests**), Worker (139 tests) and harness (44 tests). Jest also passed in random order with the clock on 1 January 2027 in Los Angeles time.
+- Mac (M1 Pro, two iPhone 17e simulators, iOS 27.2, content size `large`): clean prebuild and Release arm64 build of both variants with the ad-hoc signing command below, reusing DerivedData (3 min 6 s owner, 4 min 27 s verification). Maestro **23/23**: 11 owner flows and 12 verification flows, 85 to 239 s each.
+- 21 flows passed first time. `smoke` and `settings-delete` were blocked at `launchApp` ("did not stop in time") because the verification app was still open on that simulator; its app ID starts with the owner's, which is the likely cause. **Close the verification app before running owner flows on the same simulator** (`xcrun simctl terminate "$SIMULATOR_UDID" dev.motive.app.verification`). Both flows passed once it was closed.
+- 28 app bugs were found on the way, by Jest tests on the real record and by reading the source, and fixed with tests. None came from a failing flow.
+- No flow covers an Apple Health that never answers; the 15-second limit rests on Jest.
+- A crashed Maestro driver can hang without an error, so run long passes with a time limit per flow.
+- Device-only checks are listed in `docs/TEST_PLAN.md`.
+
+## Selector rules found by reading the source — 23 December 2026
 
 - A control behind a pinned bar still counts as fully visible, so `scrollUntilVisible` can stop there and the tap lands on the bar. `centerElement: true` does **not** clear it: in Maestro 2.12, `direction: DOWN` accepts any element whose centre is below about 30% of the screen, even one only 10% visible, so it can stop earlier than a plain scroll. Before tapping near a pinned bar, follow the scroll with an explicit `swipe` that starts above the bar (see `verification/food-photo.yaml` and `subflows/reveal-food-draft.yaml`). Unless the target ends the page, keep it short and give it a `duration` (`verification/plan-change-lifecycle.yaml` uses 25% of the screen over 1500 ms): the default 400 ms can fling the target off the top.
 - React Native puts a `Text`'s `testID` on its container view and its words on a child element. Don't combine `id:` and `text:` for a plain `Text`; assert them separately. A `Pressable` or an `accessible` view carries both.
 - `hideKeyboard` drags from the middle of the screen, so it fails when that point isn't in a scroll view that closes the keyboard (the Coach composer sits there). Swipe the scroll view itself.
 - **Scenario loaded.** shows at the top of the scenario list, screens above the nutrition rows. After tapping one of those, wait for the row itself with `selected: true`, then scroll up to the notice. Those rows are far down Settings, so give the scroll more than its default 20 s.
 
-## Chat workout logger: flows updated, not yet run
+## Chat workout logger
 
-The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it without a simulator run. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. On a finished session the dock is `tile-add-set` and Done (`primary-tile`); the exercises to add to are `tile-<template exercise id>`, with `tile-more` leading to the rest when they don't all fit. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
+The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. On a finished session the dock is `tile-add-set` and Done (`primary-tile`); the exercises to add to are `tile-<template exercise id>`, with `tile-more` leading to the rest when they don't all fit. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
 
-## Slice 10 nutrition flows (written, not run)
+## Slice 10 nutrition flows
 
 `verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**.
 
-## Slice 8 safety flow (not run yet)
+## Slice 8 safety flow
 
 `verification/safety.yaml` needs the verification build (`dev.motive.app.verification`). It sits in a subfolder so `npm run test:e2e` against the owner app skips it; run it with `maestro test .maestro/verification/safety.yaml`. It covers the fixture runner, and the seeded weight card through dismiss, relaunch, clear and raise again. The Call buttons, VoiceOver and the 200% text size need a real iPhone.
 
-## Slice 9 food capture — 23 December 2026 (not run)
+## Slice 9 food capture — 23 December 2026
 
-Written on a machine that can't run a simulator. **Nothing here has been run:** no Maestro, Jest, typecheck, lint, architecture check or build.
 - New flows, on the **verification** variant only: `verification/food-describe` (4 taps and one sentence), `verification/food-photo` (6 taps), `verification/food-discard-undo`, `verification/food-consent-declined`, `verification/food-nothing-recognized`. `maestro test .maestro` doesn't enter subfolders, so run them with `maestro test .maestro/verification` against the verification app.
 - They need a verification build **without** `VERIFICATION_WORKER_URL`, so the fixture adapter answers. With a Worker URL that build uses the real Worker.
-- `verification/food-photo` adds `verification/media/meal.png` (synthetic, no metadata) to the simulator's library and picks the first "Photo, …" cell of the system picker. That label is iOS's and may need adjusting on the first run.
+- `verification/food-photo` adds `verification/media/meal.png` (synthetic, no metadata) to the simulator's library and picks the first "Photo, …" cell of the system picker. That label is iOS's.
 - Changed owner flows: the food card pushes the targets, the plan chip and the training card down Today, so `subflows/onboard`, `onboarding-plan`, `settings-delete`, `settings-kcal`, `settings-profile`, `smoke`, `train-session` and `train-resume-chip` now scroll to them. The UX-1 segment of `train-resume-chip` resumes from the docked **Set** control, still 2 taps. `smoke` expects the real Fuel screen.
 - Device-only: camera, EXIF taken time and stripping, airplane mode, AX3 with the keyboard open, VoiceOver.
 
@@ -136,7 +146,7 @@ npm run test:e2e
 npm run verify
 ```
 
-From slice 7 the build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`) instead of `CODE_SIGNING_ALLOWED=NO`: the proxy key lives in the Keychain, which an unsigned app is expected to be refused. Without it, **AI proxy** shows no key and delete-all stops at "Deletion not finished", because it can't verify the key is gone. **This changed command has not been run yet.**
+From slice 7 the build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`) instead of `CODE_SIGNING_ALLOWED=NO`: the proxy key lives in the Keychain, which an unsigned app is expected to be refused. Without it, **AI proxy** shows no key and delete-all stops at "Deletion not finished", because it can't verify the key is gone.
 
 Release embeds the bundle through Xcode's bundle phase. If Maestro reports a missing `testmanagerd` unix socket after a host sleep, shutdown/boot the simulator and wait for `bootstatus -b`; increasing driver timeout alone did not repair the stale socket.
 
@@ -172,4 +182,4 @@ maestro test .maestro/verification
 - `safety.yaml`: see "Slice 8 safety flow".
 - `food-*.yaml`: see "Slice 9 food capture".
 
-The scripted coach replaces the network only in this variant. It answers every question from the request's own figures; these phrases pick another outcome: `scripted timeout`, `scripted cap`, `scripted invalid`, `scripted escalation`, `scripted insufficient`. **None of these flows has been run yet.**
+The scripted coach replaces the network only in this variant. It answers every question from the request's own figures; these phrases pick another outcome: `scripted timeout`, `scripted cap`, `scripted invalid`, `scripted escalation`, `scripted insufficient`.
