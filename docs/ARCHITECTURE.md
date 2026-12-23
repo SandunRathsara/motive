@@ -29,12 +29,13 @@ Add folders when they first contain real code; do not scaffold empty speculative
     nutrition.utils.ts       Pure calculations
   /workouts
   /plan                      Plan state schema and append-only Plan Version store
-  /profile                   Profile repository and schema
-  /onboarding                Orchestration hooks and services only; no rules
+  /profile                   Profile repository, edit service, schema and current-age derivation
+  /onboarding                Orchestration of the ONB-1 inputs only (setup and the Settings > Profile editor); no rules
   /health
   /food                      Capture, drafts, recognition queue, entries, day intake
   /safety                    Warning Sign matcher, catalogue, episodes, escalation record
   /consent                   Append-only AI consents and current provider terms
+  /ai-proxy                  Proxy composition (transport + consent), enrollment, key erasure
   /reviews                   On-open review runner; registers Plan Change kinds from workouts and nutrition
   /verification              Verification-build scenario loader only
   /coach
@@ -44,6 +45,7 @@ Add folders when they first contain real code; do not scaffold empty speculative
   /persistence               Single owner of the record connection for every domain
   /query                     Query client and shared query defaults
   /native                    Cross-feature native infrastructure only
+  /ai-proxy                  Signing transport, recognition/coaching adapters and mocks, provider constant
   /contracts                 Shared DTO/domain contracts when genuinely shared
     /ai-proxy                One contract for app, Worker and harness; relative imports, Zod only
   /utils                     Generic, domain-free utilities
@@ -114,6 +116,8 @@ Additional rules:
 - Cross-feature imports must use an explicitly exported public contract. If sharing becomes bidirectional, extract the shared contract to `/lib/contracts` rather than create a cycle.
 - Nutrition, workouts and onboarding use the `plan` public contract. The `plan` feature imports none of them ([Slice 4](https://github.com/SandunRathsara/motive/issues/22)).
 - Plan Change kinds plug in through `lib/contracts/plan-change.ts`. `features/reviews` registers the kinds exported by workouts and nutrition with `plan`, and is the only feature that imports all three.
+- `features/ai-proxy` composes the one signing transport with the consent check. Food and coach get their services from its public `createRecognitionService()` and `createCoachingService()`, and never build a transport. `lib/ai-proxy` takes consent as an injected function because lib imports no feature.
+- Only `lib/native/proxy-key.ts` loads `modules/motive-proxy-key`, and no model-provider or FoodData Central host appears in the app (rules `proxy-key-boundary` and `provider-host`).
 - Each migration lives in its own `lib/persistence/migrations.d/vNN-*.ts` file from v5 on; `migrations.ts` keeps the ordered list.
 - Workout progression rules must not import `features/health` (TRN-11). Workout linking (SIG-9) may use health's public contract ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)).
 - `lib/contracts/training-program.ts` owns the shared persisted program/template schemas used by plan and workouts; workouts retains bundled-content ownership and re-exports these schemas. `lib/contracts/stored-json.ts` validates JSON storage syntax before feature schemas validate its shape.
@@ -122,6 +126,7 @@ Additional rules:
 - Services return domain objects or typed errors, not provider responses.
 - Zod validation happens at network, native, storage, and other untrusted boundaries before data enters domain logic.
 - Do not add barrel files everywhere. Use a barrel only as a deliberate public feature boundary.
+- The public proxy key is text, so `features/ai-proxy` shares it with React Native's `Share`; files go through the adapter below.
 - The native share sheet (`expo-sharing`) is reached only through `features/data/services/share.ts`; other features use its public `nativeShare` adapter.
 - Record-wide registries invert ownership: each feature exports its `ExportSection`s and `EraseParticipant`s (`/lib/contracts`) through its public `index.ts`, and `features/data/registry/` lists them. A new table is claimed by an export section (or excluded with a reason) or the table-completeness test fails.
 

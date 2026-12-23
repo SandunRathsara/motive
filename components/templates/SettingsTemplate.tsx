@@ -7,9 +7,10 @@ import { SettingsSection } from '@/components/organisms/SettingsSection';
 import { VerificationControls } from '@/components/organisms/VerificationControls';
 
 // Later slices fill their named section slots. Current slots accept view models so routes stay thin.
-export function SettingsTemplate({ plan, training, aiAndConsents, health, data, about, verification }: {
+export function SettingsTemplate({ plan, training, profile, aiAndConsents, health, data, about, verification }: {
   plan?: ReactNode;
   training?: ReactNode;
+  profile?: { onOpen: () => void };
   aiAndConsents?: ReactNode;
   health?: { onOpen: () => void };
   data?: DataControlsProps;
@@ -20,6 +21,7 @@ export function SettingsTemplate({ plan, training, aiAndConsents, health, data, 
     <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-8 p-6 pb-10">
       <SettingsSection title="Plan">{plan}</SettingsSection>
       <SettingsSection title="Training">{training}</SettingsSection>
+      <SettingsSection title="Profile">{profile && <SettingsRow label="Sex, age, height and activity" navigation onPress={profile.onOpen} />}</SettingsSection>
       <SettingsSection title="AI and consents">{aiAndConsents}</SettingsSection>
       <SettingsSection title="Health">{health && <SettingsRow label="Health Signals" navigation onPress={health.onOpen} />}</SettingsSection>
       <SettingsSection title="Data">{data && <DataControls {...data} />}</SettingsSection>

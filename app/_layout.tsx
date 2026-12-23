@@ -56,9 +56,11 @@ export default function RootLayout() {
     <Stack.Screen name="program" options={{ title: 'Training Program' }} />
     <Stack.Screen name="history/[exerciseId]" options={{ title: 'Exercise history' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+    <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />
     <Stack.Screen name="settings/report" options={{ title: 'Phase 1 report' }} />
     <Stack.Screen name="settings/about" options={{ title: 'About' }} />
+    <Stack.Screen name="settings/proxy" options={{ title: 'AI proxy' }} />
     <Stack.Screen name="settings/signals" options={{ title: 'Health Signals' }} />
     <Stack.Screen name="settings/signal/[type]" options={({ route }) => {
       const type = (route.params as { type?: string } | undefined)?.type;

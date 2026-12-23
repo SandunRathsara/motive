@@ -68,13 +68,13 @@ test('shares one validated snapshot with canonical metrics and local-date filena
   expect(await service().export()).toEqual({ ok: true, skippedCount: 0, skippedRowCounts: emptyCounts });
   expect(exportEnvelopeSchema.safeParse(captured).success).toBe(true);
   expect(captured).toEqual({
-    format: 'motive-personal-health-record', formatVersion: 1, schemaVersion: 4,
+    format: 'motive-personal-health-record', formatVersion: 1, schemaVersion: 11,
     exportedAt: '2026-11-08T01:30:00.000+05:30', build,
     canonicalUnits: { bodyMass: 'kg', length: 'cm', foodMass: 'g', volume: 'ml', energy: 'kcal', duration: 's', timestamp: 'ISO-8601 with offset' },
     sections: { gateMetrics: { version: 1, owner: 'metrics', records: [{
       id: '11111111-1111-4111-8111-111111111111', eventType: 'set_logging', durationS: 1.25, build: '1.0.0+1', recordedAt: '2026-11-08T00:00:00.000+05:30',
     }] }, healthSignals: { version: 1, owner: 'health', records: [] },
-    profile: { version: 1, owner: 'profile', records: [] }, plan: { version: 1, owner: 'plan', records: [] },
+    profile: { version: 2, owner: 'profile', records: [] }, plan: { version: 1, owner: 'plan', records: [] },
     exerciseLibrary: { version: 1, owner: 'workouts', records: exerciseLibrary.map((exercise) => ({ ...exercise, libraryVersion: exerciseLibraryVersion })).sort((a, b) => a.id.localeCompare(b.id)) },
     trainingLog: { version: 1, owner: 'workouts', records: [] } },
     skippedRowCounts: emptyCounts,
@@ -87,6 +87,7 @@ test('shares one validated snapshot with canonical metrics and local-date filena
 
 test('the export describes Profile provenance, the starting estimate and version programs without a library lookup', async () => {
   const now = Date.parse('2026-11-07T19:00:00Z');
+  jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-11-08T19:00:00Z'));
   const initial = await completeOnboarding(onboardingInput, { connection: db, now: () => now });
   const program = initial.version.snapshot.trainingProgram;
   await createPlanStore({ connection: db, now: () => now + 1000 }).appendVersion('Your edit', {
@@ -95,8 +96,8 @@ test('the export describes Profile provenance, the starting estimate and version
   expect(await service().export()).toEqual({ ok: true, skippedCount: 0, skippedRowCounts: emptyCounts });
   const envelope = exportEnvelopeSchema.parse(captured);
   expect(envelope.formatVersion).toBe(1);
-  expect(envelope.sections.profile).toEqual({ version: 1, owner: 'profile', records: [{
-    sex: 'male', age: 30, heightCm: 180, activityLevel: 1.5, weightKg: 80,
+  expect(envelope.sections.profile).toEqual({ version: 2, owner: 'profile', records: [{
+    sex: 'male', age: 31, recordedAge: 30, ageRecordedAt: '2026-11-08T00:30:00.000+05:30', heightCm: 180, activityLevel: 1.5, weightKg: 80,
     weightOrigin: { kind: 'health', sampleTime: '2026-11-08T00:00:00.000+05:30', sourceName: 'Scale' },
     createdAt: '2026-11-08T00:30:00.000+05:30',
   }] });
@@ -219,7 +220,7 @@ test('all sections and schema version share one snapshot while a queued relation
   ];
   expect((await service({ sections }).export()).ok).toBe(true);
   await queuedWrite;
-  expect(captured).toMatchObject({ schemaVersion: 4, sections: {
+  expect(captured).toMatchObject({ schemaVersion: 11, sections: {
     before: { records: [{ id: '11111111-1111-4111-8111-111111111111', build: '1.0.0+1' }] },
     after: { records: [{ id: '11111111-1111-4111-8111-111111111111', build: '1.0.0+1' }] },
   } });

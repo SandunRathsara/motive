@@ -106,8 +106,13 @@ _Decided in: [Phase 1 Completion Gate measurement](https://github.com/SandunRath
 - **ONB-2** The starting kcal target is the Mifflin-St Jeor BMR × the chosen activity factor, plus the Goal's daily offset (NUT-1). The calculation uses the ONB-1 weight, not a weigh-in. Round kcal to the nearest 50 and apply the NUT-8 floor clamp, with a notice if capped. It is shown as one number, labelled a starting estimate until the first adaptive review or a manual kcal edit. The starting protein floor follows NUT-2, rounded to the nearest gram. Onboarding creates Plan v1.
 - **ONB-3** Consents are not part of onboarding. Each one is asked before its first network use (COACH-3, FOOD-2).
 - **ONB-4** Delete all data returns the app to onboarding (DATA-3).
+- **ONB-5** **Profile editing** (Settings > Profile):
+  - Sex, age, height and activity level are editable, with the ONB-1 bounds. The onboarding weight is recorded evidence and isn't editable; later weights come from Apple Health.
+  - Age is a whole number of years stored with the date it was recorded. The current age is the recorded age plus the whole years since that date, and every rule uses the current age. The screen says so. Changing the age restarts its date; editing another field doesn't. The upper age bound applies to what is typed, not to the derived age.
+  - An edit affects only what is derived live from the Profile: the BMR and the NUT-8 floor. It never changes the kcal target, the protein floor or the starting estimate, and it creates no Plan Version.
+  - If the floor is above the current kcal target after an edit, the screen says so calmly and links to the kcal target editor.
 
-_Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22)._
+_Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Profile editing](https://github.com/SandunRathsara/motive/issues/32)._
 
 ### 5.2 Today (TODAY)
 
@@ -280,7 +285,7 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
     - Nothing is proposed if the change is under 100 kcal.
     - No single Plan Change moves the target more than 250 kcal.
   - Edits or deletions made after a review affect only the next review.
-- **NUT-8** **Floor** = the higher of the BMR at current Trend Weight and 1,200 kcal (female) / 1,500 kcal (male).
+- **NUT-8** **Floor** = the higher of the BMR at current Trend Weight and 1,200 kcal (female) / 1,500 kcal (male). The BMR uses the Profile's current age (ONB-5).
   - At onboarding, use the ONB-1 weight, not a weigh-in. Later, if Trend Weight is unknown, use the latest known Trend Weight, otherwise the Profile weight.
   - Starting targets, Goal or preset edits and rule proposals never go below the floor. If the chosen rate would need it, clamp to the floor and say the rate isn't reachable, suggesting a slower preset.
   - A manual kcal target below the floor is refused in Settings, with the floor and its reason shown.
@@ -435,7 +440,7 @@ _Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/is
   - Every timeout, refusal, failed validation or reached cap falls back to the deterministic explanation or "insufficient data", with a plain reason.
   - Unvalidated prose is never streamed.
 - **COACH-7** The coach never starts a conversation, and there are no Insight cards. Coaching on Today is only the pending Plan Change (TODAY-2); everything else is the user asking.
-- **COACH-8** The model provider is chosen by the AI proxy and provider selection slice (coaching bake-off together with the FR-1 meal benchmark), and recorded as an AI-1 amendment. Until then, only the service contract and a mock adapter exist.
+- **COACH-8** The model provider is **Anthropic**, by the owner's decision of 23 December 2026 (AI-1 amendment). The coaching bake-off and the FR-1 meal benchmark run later as a check on that choice; no accuracy or latency gate is proven yet. Without a configured proxy, both services fail with a plain reason and nothing is invented.
 
 _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12)._
 
@@ -499,15 +504,15 @@ _Decided in: [Safety escalation triggers and detection](https://github.com/Sandu
 - **DATA-9** **Settings** contains:
   - the Goal and rate preset, the kcal target (floor-checked) and the protein floor;
   - the weekly session target and the Training Program editor;
+  - **Profile**: sex, age, height and activity level (ONB-5);
   - both consents and What the coach can see;
+  - **AI proxy**: this iPhone's key fingerprint, Share public key, and Check connection (Enrolled, Not enrolled, Clock off, Disabled, Cap reached or Unreachable);
   - **Health Signals**, opening S10;
   - export, delete all data, and delete a signal's history;
   - the Phase 1 report;
   - About, which credits "USDA FoodData Central".
 
-Profile editing is deferred to a follow-up issue, outside Slice 4.
-
-_Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsara/motive/issues/7); [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Phase 1 Completion Gate measurement](https://github.com/SandunRathsara/motive/issues/13); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22)._
+_Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsara/motive/issues/7); [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9); [Phase 1 Completion Gate measurement](https://github.com/SandunRathsara/motive/issues/13); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Profile editing](https://github.com/SandunRathsara/motive/issues/32)._
 
 ## 6. Information architecture
 
@@ -528,7 +533,7 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 | S11 | Signal detail | Provenance; the Today trend line opens its signal | Samples with source, time, user-entered label; delete this signal's history |
 | S12 | Coach | Ask why | Thread, citation chips, AI label, What the coach can see, Escalation Cards, new thread |
 | S13 | Plan | See and change the plan | Proposed section, current Plan Version, history with diffs and Evidence Snapshots |
-| S14 | Settings | Control | Targets, Goal, program, consents, Health Signals (S10), export, delete, Phase 1 report, About |
+| S14 | Settings | Control | Targets, Goal, program, Profile, consents, Health Signals (S10), export, delete, Phase 1 report, About |
 | S15 | Onboarding | Set up | ONB-1 inputs, starting estimate |
 | S16 | Recovery | Protect the record | DATA-6 options |
 
@@ -536,7 +541,7 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 
 The entities below are indicative. Exact schemas are defined by each slice spec under PHR-1, and stable local IDs relate them.
 
-- **Profile:** sex, age, height, activity level, onboarding weight and its origin (typed / Health, with sample time).
+- **Profile:** sex, age and when it was recorded, height, activity level, onboarding weight and its origin (typed / Health, with sample time).
 - **Plan Version:** number, created at, source (*Starting plan* / *Plan Change #n* / *Your edit* / *Revert of #n*), changed fields from → to. The current nutrition targets (Goal, rate preset, kcal target, protein floor) and Training Program are the latest version's state.
 - **Plan Change:** number, kind (kcal / protein / Frequency Change / Deload), direction, state, before and after values, Evidence Snapshot, created at and resolved at.
 - **Nutrition review:** date, raw and smoothed Expenditure Estimate or insufficiency with its shortfall, and whether the Under-Floor Signal was raised.
@@ -658,7 +663,7 @@ Each item lists what is already fixed. Nothing here may be decided by guessing d
 3. ~~Native accessibility criteria~~ decided: the §4 checklist is inherited by every slice (Bootstrap slice, issue #19).
 4. ~~Coach initiative~~ decided: no coach-initiated conversation and no Insight cards (COACH-7, TODAY-2).
 5. **Emergency region:** the country for `[EMERGENCY]` and `[CRISIS]`, with numbers checked against an official source (Safety slice).
-6. **Model provider:** OpenAI or Anthropic, chosen by the FR-1 selection rule (AI proxy and provider selection slice).
+6. ~~Model provider~~ decided: Anthropic, by the owner, ahead of the FR-1 benchmark and coaching bake-off, which remain to be run (COACH-8; AI-1 amendment, AI proxy slice, issue #25).
 7. ~~HealthKit library~~ decided: a custom local Swift Expo module, `modules/motive-healthkit` (`MotiveHealthKit`), under HK-2 (`docs/TECH_STACK.md` §6; Health Signals slice, issue #21). Real-device verification remains required.
 8. **Constraint framing:** whether the protein floor or the kcal target reads as the harder constraint when both are missed (Food capture and recognition slice).
 

@@ -29,5 +29,8 @@ appId: dev.motive.app
 - assertVisible:
     text: "Export data"
     enabled: true
-- assertVisible: "Phase 1 report"
+- scrollUntilVisible:
+    element:
+      text: "Phase 1 report"
+    direction: DOWN
 - assertNotVisible: "MOTIVE · RECOVERY"

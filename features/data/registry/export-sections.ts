@@ -3,6 +3,7 @@ import { gateMetricsExportSection } from '@/features/metrics';
 import { healthSignalsExportSection } from '@/features/health';
 import { profileExportSection } from '@/features/profile';
 import { exerciseLibraryExportSection, trainingLogExportSection } from '@/features/workouts';
+import { consentExportSection } from '@/features/consent';
 import { resolvedPlanExportSection } from '../services/plan-export-section';
 
 /** Later slices register their feature-owned sections here. */
@@ -13,6 +14,7 @@ export const exportSections: readonly ExportSection[] = [
   resolvedPlanExportSection,
   exerciseLibraryExportSection,
   trainingLogExportSection,
+  consentExportSection,
 ];
 
 /** Only migration bookkeeping may be excluded, with an explicit reason. */

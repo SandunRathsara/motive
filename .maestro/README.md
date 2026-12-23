@@ -100,13 +100,15 @@ xcodebuild -workspace ios/Motive.xcworkspace -scheme Motive \
   -configuration Release -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
   -derivedDataPath /tmp/motive-sim-dd \
-  ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+  ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=-
 APP_PATH="/tmp/motive-sim-dd/Build/Products/Release-iphonesimulator/Motive.app"
 xcrun simctl install "$SIMULATOR_UDID" "$APP_PATH"
 xcrun simctl ui "$SIMULATOR_UDID" content_size large
 npm run test:e2e
 npm run verify
 ```
+
+From slice 7 the build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`) instead of `CODE_SIGNING_ALLOWED=NO`: the proxy key lives in the Keychain, which an unsigned app is expected to be refused. Without it, **AI proxy** shows no key and delete-all stops at "Deletion not finished", because it can't verify the key is gone. **This changed command has not been run yet.**
 
 Release embeds the bundle through Xcode's bundle phase. If Maestro reports a missing `testmanagerd` unix socket after a host sleep, shutdown/boot the simulator and wait for `bootstatus -b`; increasing driver timeout alone did not repair the stale socket.
 

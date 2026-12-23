@@ -21,6 +21,10 @@ const HEALTHKIT = /healthkit|^react-native-health(?:\/|$)/i;
 const PROGRESSION_MODULE = /^features\/workouts\/workouts\.progression(?:\.[\w-]+)*\.ts$/;
 // docs/ARCHITECTURE.md §4; slice 2 (DATA-4): one native share adapter, behind the data feature's services.
 const SHARE_ADAPTER = 'features/data/services/share.ts';
+// TECH_STACK §6 AI-1: only the Worker talks to a model provider or FoodData Central, so their hosts never appear in the app.
+const PROVIDER_HOST = /\b(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.nal\.usda\.gov)\b/i;
+// TECH_STACK §6 AI-1: one validated wrapper reaches the signing key.
+const PROXY_KEY_ADAPTER = 'lib/native/proxy-key.ts';
 
 function filesIn(directory) {
   if (!existsSync(directory)) return [];
@@ -73,6 +77,9 @@ export function checkArchitecture(root = process.cwd()) {
       // docs/ARCHITECTURE.md §4: the native share sheet is reached only through the data feature's share adapter.
       if (isPackage && /^expo-sharing(?:\/|$)/.test(specifier) && relative !== SHARE_ADAPTER && relative !== SHARE_ADAPTER.replace(/\.ts$/, '.test.ts')) {
         add(node, 'native-share', `Native share '${specifier}' belongs only in ${SHARE_ADAPTER}.`, 4);
+      }
+      if (/^modules\/motive-proxy-key(?:\/|$)/.test(target ?? specifier) && relative !== PROXY_KEY_ADAPTER) {
+        add(node, 'proxy-key-boundary', `Proxy key reference '${specifier}' belongs only in ${PROXY_KEY_ADAPTER}.`, 4);
       }
       if (isPackage && /^zustand(?:\/|$)/.test(specifier) && layer !== 'store') {
         add(node, 'store-placement', 'Zustand imports belong in store/.', 5);
@@ -150,6 +157,13 @@ export function checkArchitecture(root = process.cwd()) {
         const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text :
           ts.isElementAccessExpression(callee) && ts.isStringLiteralLike(callee.argumentExpression) ? callee.argumentExpression.text : '';
         if (nativeModuleLoaders.has(name)) add(node, 'healthkit-boundary', 'MotiveHealthKit belongs in features/health/services/.', 4);
+      }
+      // TECH_STACK §6 AI-1: naming the key module in any call bypasses the wrapper, whatever the loader is called.
+      if (relative !== PROXY_KEY_ADAPTER && ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text === 'MotiveProxyKey') {
+        add(node, 'proxy-key-boundary', `MotiveProxyKey belongs only in ${PROXY_KEY_ADAPTER}.`, 4);
+      }
+      if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) && PROVIDER_HOST.test(node.text)) {
+        add(node, 'provider-host', 'Only the AI-1 Worker may call a model provider or FoodData Central.', 4);
       }
       // docs/ARCHITECTURE.md §2, §4: catch JSX syntax as well as JSX file extensions.
       if (layer === 'features' && !/\.[jt]sx$/.test(file) && (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node))) add(node, 'feature-jsx', 'Features must not contain JSX.', 4);
