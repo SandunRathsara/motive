@@ -26,8 +26,9 @@ test('fresh install commits all tables, version, indexes and SQL constraints', a
   expect(snapshot).not.toHaveBeenCalled();
   expect(await schemaVersion(db)).toBe(migrations.length);
   expect((await schema(db)).map((row) => row.name)).toEqual([
-    'data_warning_episode_one_open', 'escalation_occurred_at', 'gate_metric_recorded_at', 'health_sample_type_start', 'plan_change_one_pending', 'set_entry_exercise', 'set_entry_session', 'set_entry_template_exercise', 'workout_session_one_active', 'workout_session_started_at',
-    'data_warning_episode', 'deload_completion', 'escalation', 'exercise_library', 'gate_metric', 'health_sample', 'health_sync_anchor', 'logged_day_mark', 'nutrition_estimate', 'nutrition_review', 'plan_change', 'plan_change_hold', 'plan_version', 'profile', 'progression_cache', 'set_entry', 'signal_availability', 'starting_estimate', 'training_review', 'workout_session',
+    'consent_kind', 'data_warning_episode_one_open', 'escalation_occurred_at', 'food_draft_day', 'food_entry_day', 'food_fragment_draft', 'food_item_draft', 'food_item_entry', 'gate_metric_recorded_at', 'health_sample_type_start', 'plan_change_one_pending', 'set_entry_exercise', 'set_entry_session', 'set_entry_template_exercise', 'workout_session_one_active', 'workout_session_started_at',
+    'consent', 'data_warning_episode', 'deload_completion', 'escalation', 'exercise_library', 'food_draft', 'food_entry', 'food_fragment', 'food_item', 'food_item_alternative', 'food_item_source', 'gate_metric', 'health_sample', 'health_sync_anchor', 'logged_day_mark', 'nutrition_estimate', 'nutrition_review', 'plan_change', 'plan_change_hold', 'plan_version', 'profile', 'progression_cache', 'set_entry', 'signal_availability', 'starting_estimate', 'training_review', 'workout_session',
+    'consent_no_delete', 'consent_no_update',
   ]);
   await db.run('INSERT INTO gate_metric VALUES (?, ?, ?, ?, ?)', ['id', 'unclean_exit', null, '1+1', 1]);
   await expect(db.run('INSERT INTO gate_metric VALUES (?, ?, ?, ?, ?)', ['bad', 'unclean_exit', 3, '1+1', 1])).rejects.toThrow();

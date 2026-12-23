@@ -37,6 +37,11 @@ appId: dev.motive.app
 - runFlow: subflows/finish-session.yaml
 # Done returns to where the session started: Today, with the next session offered.
 - tapOn: "Done"
+- scrollUntilVisible:
+    element:
+      id: "today-training-action"
+    direction: DOWN
+    centerElement: true
 - assertVisible:
     id: "today-training-action"
     text: "Start Full Body"

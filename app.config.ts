@@ -28,7 +28,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: false,
     },
     web: { bundler: 'metro' },
-    plugins: ['expo-router', 'expo-sqlite', 'expo-sharing', './modules/motive-healthkit/app.plugin.js'],
+    plugins: ['expo-router', 'expo-sqlite', 'expo-sharing',
+      ['expo-image-picker', {
+        cameraPermission: 'Motive uses the camera to photograph a meal so it can suggest what you ate.',
+        photosPermission: 'Motive reads the photo you choose so it can suggest what you ate.',
+        microphonePermission: false,
+      }],
+      './modules/motive-healthkit/app.plugin.js'],
     experiments: { typedRoutes: true, reactCompiler: true },
     extra: {
       ...config.extra,

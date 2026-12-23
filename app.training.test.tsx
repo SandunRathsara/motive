@@ -40,6 +40,9 @@ jest.mock('@/features/plan', () => ({
 }));
 // Reviews are covered in features/reviews; here they would run against no record.
 jest.mock('@/features/reviews', () => ({ useReviewsOnOpen: jest.fn() }));
+// Food screens are covered by their own tests; here Today only needs its food slot to exist.
+jest.mock('./features/food/hooks/useFoodQueue', () => ({ useFoodQueue: jest.fn() }));
+jest.mock('./features/food/hooks/useTodayIntake', () => ({ useTodayIntake: () => ({ status: 'loading' }) }));
 jest.mock('@/features/data', () => ({
   useEraseLifecycle: () => ({ phase: 'ready', paused: null, retry: jest.fn() }),
   useDataExport: () => ({ step: 'idle', begin: jest.fn() }),

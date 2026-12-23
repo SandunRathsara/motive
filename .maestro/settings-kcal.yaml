@@ -33,7 +33,9 @@ appId: dev.motive.app
 - assertVisible:
     text: "Today"
     selected: true
-- assertVisible: "Plan v2 · changed today"
 - assertVisible: "2,400 kcal"
+- scrollUntilVisible:
+    element: "Plan v2 · changed today"
+    direction: DOWN
 - assertNotVisible: ".*starting estimate.*"
 - assertNotVisible: "MOTIVE · RECOVERY"

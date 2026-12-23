@@ -1,4 +1,4 @@
-import { summarizeGateMetrics } from './report.utils';
+import { summarizeFoodCaptures, summarizeGateMetrics } from './report.utils';
 
 const eventTypes = ['food_active_input', 'recognition_wait', 'set_logging', 'unclean_exit'];
 const sample = (event_type: string, duration_ms: number | null, extra: { build?: string; recorded_at?: number } = {}) => ({
@@ -62,10 +62,11 @@ test('daily input totals combine food and training across the 04:00 local bounda
     sample('food_active_input', 1000, { recorded_at: Date.UTC(2026, 10, 7, 22, 29, 59) }),
     sample('recognition_wait', 99000), sample('future_event', 9000), sample('unclean_exit', null),
     sample('food_active_input', 3000),
+    sample('food_photo_1_correction', 400), sample('food_sentence_resumed', 600), sample('recognition_timeout', 45000),
   ];
   expect(summarizeGateMetrics(rows, { eventTypes, offsetAt: () => 330 }).dailyTotals).toEqual([
     { day: '2026-11-07', totalMs: 1000, count: 1 },
-    { day: '2026-11-08', totalMs: 5000, count: 2 },
+    { day: '2026-11-08', totalMs: 6000, count: 4 },
     { day: '2026-11-09', totalMs: 0, count: 1 },
   ]);
 });
@@ -97,4 +98,35 @@ test('build selection filters statistics, daily totals and crash evidence but ne
   expect(missing.groups.map((group) => group.count)).toEqual([0, 0, 0, 0]);
   expect(missing.uncleanExitCount).toBe(0);
   expect(missing.dailyTotals).toEqual([]);
+});
+
+describe('food captures', () => {
+  const unknown = { medianMs: null, p90Ms: null, medianCorrections: null };
+  test('photo and sentence apart; resumed captures are counted but stay out of the medians', () => {
+    const rows = [
+      sample('food_photo_2_plus_corrections', 900), sample('food_photo_0_corrections', 500), sample('food_photo_1_correction', 100),
+      sample('food_photo_0_corrections', 300), sample('food_photo_1_correction', 700),
+      sample('food_photo_resumed', 90_000), sample('food_photo_resumed', 80_000),
+      sample('food_sentence_0_corrections', 400), sample('food_active_input', 50), sample('recognition_wait', 5000),
+    ];
+    expect(summarizeFoodCaptures(rows)).toEqual([
+      { captureType: 'photo', count: 5, medianMs: 500, p90Ms: 900, medianCorrections: '1', resumedCount: 2 },
+      { captureType: 'sentence', count: 1, ...unknown, resumedCount: 0 },
+    ]);
+  });
+
+  test.each([
+    { types: ['0_corrections', '0_corrections', '0_corrections', '2_plus_corrections', '1_correction'], median: '0' },
+    { types: ['2_plus_corrections', '0_corrections', '2_plus_corrections', '2_plus_corrections', '1_correction'], median: '2+' },
+    { types: ['0_corrections', '0_corrections', '0_corrections', '0_corrections'], median: null },
+    { types: ['0_corrections', '0_corrections', '0_corrections', '0_corrections', 'resumed'], median: null },
+  ])('the median correction count of $types is $median', ({ types, median }) => {
+    expect(summarizeFoodCaptures(types.map((type) => sample(`food_sentence_${type}`, 100)))[1].medianCorrections).toBe(median);
+  });
+
+  test('the build filter applies', () => {
+    const rows = [sample('food_photo_0_corrections', 1), sample('food_photo_resumed', 1, { build: '1.0.0+2' })];
+    expect(summarizeFoodCaptures(rows, { build: '1.0.0+2' })[0]).toEqual({ captureType: 'photo', count: 0, ...unknown, resumedCount: 1 });
+    expect(summarizeFoodCaptures(rows, { build: undefined })[0]).toMatchObject({ count: 1, resumedCount: 1 });
+  });
 });

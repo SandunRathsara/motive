@@ -5,6 +5,7 @@ import { planEraseParticipant } from '@/features/plan';
 import { nutritionEraseParticipant } from '@/features/nutrition';
 import { workoutsEraseParticipant } from '@/features/workouts';
 import { consentEraseParticipant } from '@/features/consent';
+import { foodEraseParticipant } from '@/features/food';
 import { aiProxyEraseParticipant } from '@/features/ai-proxy';
 import { safetyEraseParticipant } from '@/features/safety';
 
@@ -15,6 +16,7 @@ export const eraseParticipants: readonly EraseParticipant[] = [
   planEraseParticipant,
   workoutsEraseParticipant,
   consentEraseParticipant,
+  foodEraseParticipant,
   aiProxyEraseParticipant,
   nutritionEraseParticipant,
   safetyEraseParticipant,

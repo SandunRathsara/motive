@@ -77,6 +77,10 @@ test('an empty successful read is ready with counted unknown statistics, not loa
       { eventType: 'unclean_exit', count: 0, medianMs: null, p90Ms: null },
     ],
     builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 4,
+    foodCaptures: [
+      { captureType: 'photo', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
+      { captureType: 'sentence', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
+    ],
   });
 });
 

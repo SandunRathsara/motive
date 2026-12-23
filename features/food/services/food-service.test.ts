@@ -1,0 +1,307 @@
+import type { TextCheckResult } from '@/features/safety';
+import type { MetricEvent } from '@/features/metrics';
+import type { RecognitionResponse } from '@/lib/contracts/ai-proxy';
+import type { SqlExecutor } from '@/lib/persistence';
+import { useRecordLifecycle } from '@/store/record-lifecycle';
+import { foodDraft, foodItem, noon, openFoodRecord, recognizedItem, recipeItem, utc } from '../food.test-kit';
+import { getDayIntakes } from './day-intake';
+import { createFoodRepository } from './food-repository';
+import { createFoodService, type FoodServiceDeps } from './food-service';
+
+const day = '2026-11-09';
+const recognized = (over: Partial<RecognitionResponse> = {}): RecognitionResponse => ({ outcome: 'recognized', items: [recognizedItem()], unresolvedFragments: [], ...over });
+let db: SqlExecutor;
+let now: number;
+let ids: number;
+let photoFiles: Set<string>;
+let metrics: MetricEvent[];
+let offers: Parameters<FoodServiceDeps['offerUndo']>[0][];
+let committed: jest.Mock;
+let checkText: jest.Mock<Promise<TextCheckResult>, [string, string]>;
+let markOverridden: jest.Mock;
+let dial: jest.Mock;
+
+function service(over: Partial<FoodServiceDeps> = {}) {
+  return createFoodService({
+    connection: db, now: () => now, newId: () => `id-${++ids}`, offsetAt: utc,
+    photos: {
+      takePhoto: jest.fn(), choosePhoto: jest.fn(),
+      store: async (_photo, draftId) => { photoFiles.add(`${draftId}.jpg`); return `${draftId}.jpg`; },
+      readBase64: async () => 'AAAA', uri: async (ref) => (photoFiles.has(ref) ? `file:///photos/${ref}` : null),
+      remove: async (ref) => { photoFiles.delete(ref); },
+      sweep: async (keep) => { for (const ref of [...photoFiles]) if (!keep.has(ref)) photoFiles.delete(ref); },
+    },
+    checkText, markOverridden, dial,
+    recordMetric: async (event) => { metrics.push(event); },
+    offerUndo: (offer) => { offers.push(offer); },
+    onCommitted: committed, ...over,
+  });
+}
+const repo = () => createFoodRepository(db);
+const photo = { uri: 'file:///cache/a.jpg', width: 10, height: 10, takenAt: null };
+
+beforeEach(async () => {
+  db = await openFoodRecord();
+  useRecordLifecycle.setState({ phase: 'ready' });
+  now = noon; ids = 0; photoFiles = new Set(); metrics = []; offers = [];
+  committed = jest.fn(); markOverridden = jest.fn(async () => {}); dial = jest.fn(async () => {});
+  checkText = jest.fn(async () => ({ status: 'clear' }));
+});
+afterEach(async () => { await db.close(); });
+
+/** A draft ready for review, as the queue leaves it. */
+async function reviewReady(over: Partial<ReturnType<typeof foodDraft>> = {}, items = [foodItem()]) {
+  const draft = foodDraft(over);
+  await repo().insertDraft(draft);
+  await repo().replaceItems({ kind: 'draft', id: draft.id }, items);
+  return draft;
+}
+
+describe('capture', () => {
+  test('a sentence is committed before it is checked, and checked before anything is sent', async () => {
+    checkText.mockImplementation(async () => {
+      expect((await repo().listDrafts()).rows).toMatchObject([{ state: 'queued', text: 'a bowl of rice', textChecked: false }]);
+      return { status: 'clear' };
+    });
+    const draft = await service().captureSentence({ text: ' a bowl of rice ', activeInputMs: 4_000, consent: true });
+    expect(checkText).toHaveBeenCalledWith('a bowl of rice', 'foodText');
+    expect(await repo().getDraft(draft.id)).toMatchObject({ state: 'queued', textChecked: true, activeInputMs: 4_000, mealTime: noon, day, mealSlot: 'lunch' });
+    expect(committed).toHaveBeenCalledWith({ ownerId: draft.id, effects: ['wakeQueue'] });
+  });
+
+  test('without consent the draft is saved and waits', async () => {
+    const food = service();
+    const first = await food.captureSentence({ text: 'rice', activeInputMs: 0, consent: false });
+    expect(first.state).toBe('awaitingConsent');
+    expect(await food.isFirstAwaitingConsent(first.id)).toBe(true);
+    const second = await food.captureSentence({ text: 'dal', activeInputMs: 0, consent: false });
+    expect(await food.isFirstAwaitingConsent(second.id)).toBe(false);
+  });
+
+  test('a photo is a saved draft before its caption; Send then queues it with the meal time of a recent photo', async () => {
+    const food = service();
+    const captured = await food.capturePhoto({ ...photo, takenAt: noon - 3 * 3_600_000 });
+    expect(captured).toMatchObject({ state: 'captured', photoRef: 'id-1.jpg', mealTime: noon - 3 * 3_600_000, mealSlot: 'breakfast', capturedAt: noon });
+    expect(await food.pending()).toEqual([]);
+    await food.submitPhoto(captured.id, { caption: '  ', activeInputMs: 900, consent: true });
+    expect(await repo().getDraft(captured.id)).toMatchObject({ state: 'queued', text: null, textChecked: true });
+    expect(checkText).not.toHaveBeenCalled();
+  });
+
+  test('a failed commit leaves no photo behind', async () => {
+    useRecordLifecycle.setState({ phase: 'erasing' });
+    await expect(service().capturePhoto(photo)).rejects.toMatchObject({ code: 'recordWritesBlocked' });
+    expect(photoFiles.size).toBe(0);
+  });
+});
+
+describe('safety (FOOD-12)', () => {
+  const card = { sign: 'chestPain', tier: 'urgent', text: 'Get help now.', actions: [] } as const;
+  test('a match is kept on the saved draft, which is still sent; the override only records and closes the card', async () => {
+    checkText.mockResolvedValue({ status: 'matched', sign: 'chestPain', escalationId: 'esc-1', card });
+    const food = service();
+    const { id } = await food.captureSentence({ text: 'soup, chest pain', activeInputMs: 0, consent: true });
+    expect(await repo().getDraft(id)).toMatchObject({ state: 'queued', warningSign: 'chestPain', escalationId: 'esc-1', textChecked: true });
+    await food.safetyAction({ kind: 'draft', id }, 'callEmergency');
+    expect(dial).toHaveBeenCalledWith('emergency');
+    expect((await repo().getDraft(id))?.warningSign).toBe('chestPain');
+    await food.safetyAction({ kind: 'draft', id }, 'notWhatIMeant');
+    expect(markOverridden).toHaveBeenCalledWith('esc-1');
+    expect(await repo().getDraft(id)).toMatchObject({ state: 'queued', warningSign: null, escalationId: null });
+  });
+
+  test('concurrent checks of one text run once; a failed check leaves it unchecked for the queue', async () => {
+    await repo().insertDraft(foodDraft({ state: 'queued', textChecked: false }));
+    const food = service();
+    await Promise.all([food.ensureChecked('d1'), food.ensureChecked('d1')]);
+    expect(checkText).toHaveBeenCalledTimes(1);
+    checkText.mockRejectedValueOnce(new Error('unavailable'));
+    await food.editText('d1', 'two bowls');
+    expect(await repo().getDraft('d1')).toMatchObject({ text: 'two bowls', textChecked: false, revision: 1 });
+    checkText.mockRejectedValueOnce(new Error('unavailable'));
+    await expect(food.ensureChecked('d1')).rejects.toThrow();
+  });
+});
+
+describe('queue contract', () => {
+  test('a result for the current revision is stored with its items and fragments; a stale one changes nothing', async () => {
+    await repo().insertDraft(foodDraft({ state: 'inFlight', revision: 2 }));
+    const food = service();
+    expect(await food.apply('d1', { type: 'recognized', revision: 1 }, recognized())).toBeNull();
+    expect((await repo().readDraft('d1'))?.items).toEqual([]);
+    expect(await food.apply('d1', { type: 'recognized', revision: 2 }, recognized({ unresolvedFragments: ['the usual'] }))).toMatchObject({ state: 'reviewReady' });
+    const stored = await repo().readDraft('d1');
+    expect(stored?.items).toMatchObject([{ name: 'Rice', multiplier: 1, userEdited: false }]);
+    expect(stored?.fragments).toMatchObject([{ text: 'the usual' }]);
+  });
+
+  test('a draft never counts, and a discarded one is no longer pending', async () => {
+    await reviewReady();
+    const food = service();
+    expect(await getDayIntakes({ from: day, to: day }, db)).toMatchObject([{ entryCount: 0, pendingDraftCount: 1, totals: { kcal: { known: 0, unknownCount: 0 } } }]);
+    await food.discard('d1');
+    expect(await getDayIntakes({ from: day, to: day }, db)).toMatchObject([{ pendingDraftCount: 0 }]);
+    await expect(food.readReview({ kind: 'draft', id: 'd1' })).rejects.toMatchObject({ code: 'notFound' });
+  });
+});
+
+describe('review edits', () => {
+  test('each item edit commits on its own and counts one correction', async () => {
+    await reviewReady();
+    const food = service();
+    await food.setMultiplier('i1', 1.5);
+    await food.setExactAmount('i1', 180);
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 2 }, items: [{ exactAmount: 180, revision: 2, userEdited: true }] });
+  });
+
+  test('a late clarification of an item edited since is refused', async () => {
+    await reviewReady();
+    const food = service();
+    const { revision, request } = await food.clarificationRequest('i1', 'it was dal');
+    expect(request).toMatchObject({ mode: 'clarification', text: 'it was dal', item: { name: 'Rice', portion: { amount: 200, grams: 200 } } });
+    await food.setMultiplier('i1', 2);
+    expect(await food.commitClarification('i1', revision, recognized({ items: [recognizedItem({ name: 'Dal' })] }))).toBe(false);
+    expect(await food.commitClarification('i1', revision + 1, recognized({ items: [recognizedItem({ name: 'Dal' })] }))).toBe(true);
+    expect((await repo().readDraft('d1'))?.items).toMatchObject([{ id: 'i1', name: 'Dal' }]);
+  });
+
+  test('clarifying a fragment replaces it with items; a second answer for it is refused', async () => {
+    await reviewReady();
+    await repo().replaceFragments('d1', [{ id: 'f1', text: 'the usual' }, { id: 'f2', text: 'that' }]);
+    const food = service();
+    const owner = { kind: 'draft', id: 'd1' } as const;
+    expect(await food.commitAddition(owner, recognized({ items: [recognizedItem({ name: 'Tea' })], unresolvedFragments: ['a bit'] }), 'f1')).toBe(true);
+    const stored = await repo().readDraft('d1');
+    expect(stored?.items.map((item) => item.name)).toEqual(['Rice', 'Tea']);
+    expect(stored?.fragments.map((fragment) => fragment.text)).toEqual(['that', 'a bit']);
+    expect(await food.commitAddition(owner, recognized(), 'f1')).toBe(false);
+    expect((await repo().readDraft('d1'))?.items).toHaveLength(2);
+  });
+
+  test('a new meal time moves the day at 04:00 and the slot, until the owner picks a slot', async () => {
+    await reviewReady();
+    const food = service();
+    const owner = { kind: 'draft', id: 'd1' } as const;
+    await food.setMealTime(owner, Date.UTC(2026, 10, 9, 1, 30));
+    expect(await repo().getDraft('d1')).toMatchObject({ day: '2026-11-08', mealSlot: 'snack' });
+    await food.setSlot(owner, 'dinner');
+    await food.setMealTime(owner, Date.UTC(2026, 10, 9, 8));
+    expect(await repo().getDraft('d1')).toMatchObject({ day, mealSlot: 'dinner', mealSlotEdited: true });
+    await expect(food.setMealTime(owner, noon + 1)).rejects.toMatchObject({ code: 'invalidTime' });
+  });
+});
+
+describe('confirm, discard and delete', () => {
+  test('Confirm is one transaction: the entry counts, the draft is gone and the photo goes with the undo window', async () => {
+    photoFiles.add('d1.jpg');
+    await reviewReady({ captureType: 'photo', photoRef: 'd1.jpg', corrections: 1 }, [foodItem(), recipeItem()]);
+    const entryId = await service().confirm('d1', 3_000);
+    expect(await repo().getDraft('d1')).toBeNull();
+    expect(await repo().readEntry(entryId)).toMatchObject({ entry: { day, confirmedAt: noon }, items: [{ id: 'i1' }, { id: 'r1' }] });
+    expect(await getDayIntakes({ from: day, to: day }, db)).toMatchObject([{ entryCount: 1, pendingDraftCount: 0, totals: { kcal: { known: 450, unknownCount: 0 } } }]);
+    expect(metrics).toEqual([{ event_type: 'food_photo_1_correction', duration_ms: 4_200 }]);
+    expect([...photoFiles]).toEqual(['d1.jpg']);
+    await offers[0].finalize?.();
+    expect(photoFiles.size).toBe(0);
+  });
+
+  test('undoing Confirm returns the same draft, and confirming it again counts as resumed', async () => {
+    await reviewReady();
+    await repo().replaceFragments('d1', [{ id: 'f1', text: 'the usual' }]);
+    const food = service();
+    const entryId = await food.confirm('d1', 0);
+    await offers[0].undo();
+    expect(await repo().readEntry(entryId)).toBeNull();
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { state: 'reviewReady', resumed: true }, items: [{ id: 'i1' }], fragments: [{ text: 'the usual' }] });
+    await food.confirm('d1', 0);
+    expect(metrics.map((event) => event.event_type)).toEqual(['food_sentence_0_corrections', 'food_sentence_resumed']);
+  });
+
+  test('a draft without items, or one still being recognized, cannot be confirmed; a failed metric changes nothing', async () => {
+    await reviewReady({}, []);
+    await reviewReady({ id: 'd2', state: 'queued' }, []);
+    await reviewReady({ id: 'd3' }, [foodItem({ id: 'i3' })]);
+    const food = service({ recordMetric: async () => { throw new Error('metrics'); } });
+    await expect(food.confirm('d1', 0)).rejects.toMatchObject({ code: 'noItems' });
+    await expect(food.confirm('d2', 0)).rejects.toMatchObject({ code: 'invalidState' });
+    expect(await repo().readEntry(await food.confirm('d3', 0))).not.toBeNull();
+  });
+
+  test('an undone Discard from review keeps its active time and is resumed', async () => {
+    await reviewReady({ activeInputMs: 1_000 });
+    await service().discard('d1', 20_000);
+    await offers[0].undo();
+    expect(await repo().getDraft('d1')).toMatchObject({ state: 'reviewReady', activeInputMs: 21_000, resumed: true });
+  });
+
+  test('Discard keeps the row for its undo window, then removes draft and photo', async () => {
+    photoFiles.add('d1.jpg');
+    await reviewReady({ captureType: 'photo', photoRef: 'd1.jpg', state: 'inFlight' });
+    const food = service();
+    await food.discard('d1');
+    expect(committed).toHaveBeenLastCalledWith({ ownerId: 'd1', effects: ['abortRun'] });
+    await offers[0].undo();
+    expect(await repo().getDraft('d1')).toMatchObject({ state: 'queued', discardPendingAt: null });
+    await food.discard('d1');
+    await offers[1].finalize?.();
+    expect(await repo().getDraft('d1')).toBeNull();
+    expect(photoFiles.size).toBe(0);
+  });
+
+  test('undoing an entry delete restores every stored row, unreadable ones included', async () => {
+    await reviewReady({}, [foodItem(), recipeItem()]);
+    const food = service();
+    const entryId = await food.confirm('d1', 0);
+    await db.run("UPDATE food_item SET assumptions_json = 'broken' WHERE id = 'r1'");
+    const before = await repo().readEntry(entryId);
+    expect(before).toMatchObject({ skippedCount: 1 });
+    await food.deleteEntry(entryId);
+    expect(await repo().readEntry(entryId)).toBeNull();
+    expect(await db.getAll('SELECT * FROM food_item_source')).toEqual([]);
+    await offers.at(-1)?.undo();
+    expect(await repo().readEntry(entryId)).toEqual(before);
+  });
+
+  test('the last item of an entry stays; delete the entry instead', async () => {
+    await reviewReady();
+    const food = service();
+    await food.confirm('d1', 0);
+    await expect(food.removeItem('i1')).rejects.toMatchObject({ code: 'lastItem' });
+  });
+
+  test('leaving the review keeps its time and marks it resumed; leaving during recognition does not', async () => {
+    await reviewReady();
+    await reviewReady({ id: 'd2', state: 'inFlight' }, []);
+    const food = service();
+    await food.leaveReview('d1', 800);
+    await food.leaveReview('d2', 800);
+    expect(await repo().getDraft('d1')).toMatchObject({ activeInputMs: 2_000, resumed: true });
+    expect(await repo().getDraft('d2')).toMatchObject({ activeInputMs: 1_200, resumed: false });
+  });
+});
+
+describe('launch recovery', () => {
+  test('finishes discards, sends unsent captures, checks text and removes orphan photos, once', async () => {
+    photoFiles = new Set(['gone.jpg', 'orphan.jpg', 'kept.jpg']);
+    await repo().insertDraft(foodDraft({ id: 'gone', captureType: 'photo', photoRef: 'gone.jpg', state: 'discardPending', discardPendingAt: noon, resumeState: 'queued' }));
+    await repo().insertDraft(foodDraft({ id: 'kept', captureType: 'photo', text: null, photoRef: 'kept.jpg', state: 'captured' }));
+    await repo().insertDraft(foodDraft({ id: 'text', state: 'queued', textChecked: false }));
+    const food = service();
+    await Promise.all([food.recover(async () => true), food.recover(async () => true)]);
+    expect((await repo().listDrafts()).rows.map(({ id, state, textChecked }) => [id, state, textChecked])).toEqual([['kept', 'queued', true], ['text', 'queued', true]]);
+    expect([...photoFiles]).toEqual(['kept.jpg']);
+    expect(checkText).toHaveBeenCalledTimes(1);
+    expect(food.isClear()).toBe(false);
+    await food.reset();
+    expect(food.isClear()).toBe(true);
+  });
+});
+
+test('Fuel lists every pending draft under today and only its own under an earlier day; Today counts them all', async () => {
+  await reviewReady({ id: 'old', day: '2026-11-08', mealTime: noon - 86_400_000 }, []);
+  await reviewReady({ id: 'new' }, []);
+  const food = service();
+  expect((await food.readDay(day, day)).drafts.map(({ id }) => id)).toEqual(['new', 'old']);
+  expect((await food.readDay('2026-11-08', day)).drafts.map(({ id }) => id)).toEqual(['old']);
+  expect(await food.readToday(day, '2026-11-08')).toMatchObject({ pendingCount: 2, today: { pendingDraftCount: 1 }, yesterday: { pendingDraftCount: 1 }, targets: null });
+});

@@ -1,0 +1,35 @@
+appId: dev.motive.app.verification
+---
+# Describe → Confirm, 4 taps and one sentence (UX-4, UX-11). The fixture answers "rice" with 1 bowl, 350 g, 455 kcal.
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- runFlow: ../subflows/enable-food-recognition.yaml
+# --- Asserted segment: exactly 4 taps. ---
+- tapOn:
+    id: "quick-add-food"
+- tapOn:
+    id: "food-describe"
+# The field is focused already, so typing needs no tap.
+- inputText: "a bowl of rice"
+- tapOn:
+    id: "food-send"
+- extendedWaitUntil:
+    visible:
+      id: "food-confirm"
+    timeout: 20000
+- assertVisible: "Check: portion guessed"
+- assertVisible:
+    id: "food-totals"
+    text: "455 kcal · protein 9 g"
+- tapOn:
+    id: "food-confirm"
+# --- End of the asserted segment. ---
+- assertVisible:
+    id: "undo-button"
+- assertVisible:
+    text: "Today"
+    selected: true
+- assertVisible: "455 kcal.*"
+- assertNotVisible:
+    id: "meals-to-review"

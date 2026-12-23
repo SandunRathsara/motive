@@ -5,12 +5,16 @@ appId: dev.motive.app
 - runFlow: subflows/onboard.yaml
 - assertVisible: "Your targets"
 - assertVisible: ".*starting estimate.*"
-- assertVisible: "Plan v1"
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
 # The committed setup survives relaunch; onboarding must not reappear.
 - launchApp
 - assertVisible:
     text: "Today"
     selected: true
 - assertVisible: ".*starting estimate.*"
-- assertVisible: "Plan v1"
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
 - assertNotVisible: "About you"

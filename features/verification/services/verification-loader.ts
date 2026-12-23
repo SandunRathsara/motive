@@ -12,7 +12,7 @@ export class VerificationLoadError extends Error {
 }
 
 /** Written by onboarding, migrations, app launches or a Health permission check: they hold no logged data. */
-const setupTables = ['profile', 'starting_estimate', 'plan_version', 'exercise_library', 'gate_metric', 'signal_availability', 'health_sync_anchor'];
+const setupTables = ['profile', 'starting_estimate', 'plan_version', 'exercise_library', 'gate_metric', 'consent', 'signal_availability', 'health_sync_anchor'];
 const tableRowSchema = z.object({ name: z.string().regex(/^\w+$/) }).strict();
 
 /** Fixtures never mix with real data (§10b): only Plan v1 may exist, and every other table must be empty. */

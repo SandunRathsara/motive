@@ -14,13 +14,16 @@ const PROVIDER_PACKAGES = [
 ];
 
 // docs/ARCHITECTURE.md §4–§5: native data access belongs behind infrastructure/services.
-const NATIVE_DATA = /^(?:expo-sqlite|expo-file-system|expo-sharing)(?:\/|$)/;
+const NATIVE_DATA = /^(?:expo-sqlite|expo-file-system|expo-sharing|expo-image-picker|expo-image-manipulator)(?:\/|$)/;
 // docs/ARCHITECTURE.md §4–§5; TECH_STACK §3: HealthKit belongs only to health services.
 const HEALTHKIT = /healthkit|^react-native-health(?:\/|$)/i;
 // docs/ARCHITECTURE.md §4, TRN-11: workout progression modules (`workouts.progression*.ts`, tests included).
 const PROGRESSION_MODULE = /^features\/workouts\/workouts\.progression(?:\.[\w-]+)*\.ts$/;
 // docs/ARCHITECTURE.md §4; slice 2 (DATA-4): one native share adapter, behind the data feature's services.
 const SHARE_ADAPTER = 'features/data/services/share.ts';
+// docs/ARCHITECTURE.md §4, BUILD-1: synthetic food answers, reached only through the variant test in recognition.ts.
+const RECOGNITION_FIXTURE = 'features/food/services/recognition-fixture.ts';
+const RECOGNITION_FIXTURE_USERS = ['features/food/services/recognition.ts', 'features/food/verification.ts', 'features/food/verification.test.ts'];
 // TECH_STACK §6 AI-1: only the Worker talks to a model provider or FoodData Central, so their hosts never appear in the app.
 const PROVIDER_HOST = /\b(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.nal\.usda\.gov)\b/i;
 // TECH_STACK §6 AI-1: one validated wrapper reaches the signing key.
@@ -102,6 +105,9 @@ export function checkArchitecture(root = process.cwd()) {
       }
       if (/^modules\/motive-proxy-key(?:\/|$)/.test(target ?? specifier) && relative !== PROXY_KEY_ADAPTER) {
         add(node, 'proxy-key-boundary', `Proxy key reference '${specifier}' belongs only in ${PROXY_KEY_ADAPTER}.`, 4);
+      }
+      if (target === RECOGNITION_FIXTURE.replace(/\.ts$/, '') || target === RECOGNITION_FIXTURE) {
+        if (!RECOGNITION_FIXTURE_USERS.includes(relative)) add(node, 'recognition-fixture', `The fixture adapter '${specifier}' is reachable only from ${RECOGNITION_FIXTURE_USERS[0]}.`, 4);
       }
       if (isPackage && /^zustand(?:\/|$)/.test(specifier) && layer !== 'store') {
         add(node, 'store-placement', 'Zustand imports belong in store/.', 5);

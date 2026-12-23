@@ -11,6 +11,10 @@ import { TodayDataCards } from '@/components/organisms/safety/TodayDataCards';
 import { TodayTrainingCard } from '@/components/organisms/TodayTrainingCard';
 import { RecommendationCard } from '@/components/organisms/RecommendationCard';
 import { QuickAddSet } from '@/components/molecules/QuickAddSet';
+import { QuickAddFood } from '@/components/molecules/QuickAddFood';
+import { QuickAddRow } from '@/components/molecules/QuickAddRow';
+import { TodayIntake } from '@/components/organisms/TodayIntake';
+import { useTodayIntake } from '@/features/food';
 export default function TodayRoute() {
   const router = useRouter();
   const trend = useTodayTrendLine();
@@ -20,6 +24,10 @@ export default function TodayRoute() {
   const recommendation = useRecommendation();
   const planActions = usePlanChangeActions();
   const dataCards = useDataCards();
+  const intake = useTodayIntake();
+  const addFood = () => router.push('/food/add');
+  // `today` rather than nothing, so Fuel leaves any earlier day it was showing.
+  const openFuel = () => router.navigate({ pathname: '/fuel', params: { date: 'today' } });
   // Resume, or start the next template, then land on the session where the Recommended Set is one tap away.
   const openSession = () => { void training.open().then((id) => { if (id) router.push({ pathname: '/session/[id]', params: { id } }); }); };
   return <TodayTemplate model={plan} estimateReviewed={nutrition.estimateReviewed}
@@ -31,8 +39,9 @@ export default function TodayRoute() {
       onWhy={(number) => router.push({ pathname: '/plan/[number]', params: { number: String(number) } })} />}
     onEditProtein={() => router.push({ pathname: '/settings/target', params: { field: 'protein' } })}
     dataCards={<TodayDataCards model={dataCards} />}
+    intake={<TodayIntake model={intake} onOpenKcal={() => router.push('/expenditure')} onOpenFuel={openFuel} onAddFood={addFood} />}
     training={<TodayTrainingCard model={training.model} busy={training.starting} errorText={training.errorText} onOpen={openSession} />}
-    quickAdd={<QuickAddSet model={training.model} busy={training.starting} onPress={openSession} />}
+    quickAdd={<QuickAddRow><QuickAddFood onPress={addFood} /><QuickAddSet model={training.model} busy={training.starting} onPress={openSession} /></QuickAddRow>}
     trendLine={<TodayTrendLine candidate={trend.data ?? null}
       onPress={(type) => router.push({ pathname: '/settings/signal/[type]', params: { type } })} />} />;
 }

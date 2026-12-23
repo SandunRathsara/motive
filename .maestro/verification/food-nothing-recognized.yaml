@@ -1,0 +1,34 @@
+appId: dev.motive.app.verification
+---
+# Nothing recognized → Describe it, on the same draft (FOOD-7). The fixture knows no food in the first sentence.
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- runFlow: ../subflows/enable-food-recognition.yaml
+- tapOn:
+    id: "quick-add-food"
+- tapOn:
+    id: "food-describe"
+- inputText: "something from the canteen"
+- tapOn:
+    id: "food-send"
+- extendedWaitUntil:
+    visible: "Couldn’t recognize this"
+    timeout: 20000
+- assertNotVisible:
+    id: "food-confirm"
+- tapOn:
+    id: "food-describe-it"
+- inputText: "a boiled egg"
+- tapOn:
+    id: "food-describe-it-send"
+- extendedWaitUntil:
+    visible:
+      id: "food-confirm"
+    timeout: 20000
+- assertVisible:
+    id: "food-totals"
+    text: "78 kcal · protein 6 g"
+- tapOn:
+    id: "food-confirm"
+- assertVisible: "78 kcal.*"

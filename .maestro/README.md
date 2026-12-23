@@ -6,13 +6,24 @@ The session screen is now a chat, and the `train-*` flows and their subflows wer
 
 ## Slice 10 nutrition flows (written, not run)
 
-`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**, which slice 9 must provide under that label.
+`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**.
+
 ## Verification-variant flows
 
 `verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't enter subfolders, so run them separately on a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`: `maestro test .maestro/verification`. `plan-change-lifecycle` covers a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now. It has not been run yet.
+
 ## Slice 8 safety flow (not run yet)
 
 `verification/safety.yaml` needs the verification build (`dev.motive.app.verification`). It sits in a subfolder so `npm run test:e2e` against the owner app skips it; run it with `maestro test .maestro/verification/safety.yaml`. It covers the fixture runner, and the seeded weight card through dismiss, relaunch, clear and raise again. The Call buttons, VoiceOver and the 200% text size need a real iPhone.
+
+## Slice 9 food capture — 23 December 2026 (not run)
+
+Written on a machine that can't run a simulator. **Nothing here has been run:** no Maestro, Jest, typecheck, lint, architecture check or build.
+- New flows, on the **verification** variant only: `verification/food-describe` (4 taps and one sentence), `verification/food-photo` (6 taps), `verification/food-discard-undo`, `verification/food-consent-declined`, `verification/food-nothing-recognized`. `maestro test .maestro` doesn't enter subfolders, so run them with `maestro test .maestro/verification` against the verification app.
+- They need a verification build **without** `VERIFICATION_WORKER_URL`, so the fixture adapter answers. With a Worker URL that build uses the real Worker.
+- `verification/food-photo` adds `verification/media/meal.png` (synthetic, no metadata) to the simulator's library and picks the first "Photo, …" cell of the system picker. That label is iOS's and may need adjusting on the first run.
+- Changed owner flows: the food card pushes the targets, the plan chip and the training card down Today, so `subflows/onboard`, `onboarding-plan`, `settings-delete`, `settings-kcal`, `settings-profile`, `smoke`, `train-session` and `train-resume-chip` now scroll to them. The UX-1 segment of `train-resume-chip` resumes from the docked **Set** control, still 2 taps. `smoke` expects the real Fuel screen.
+- Device-only: camera, EXIF taken time and stripping, airplane mode, AX3 with the keyboard open, VoiceOver.
 
 ## Session UX fix — 14 November 2026
 

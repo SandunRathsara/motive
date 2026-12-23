@@ -120,6 +120,10 @@
     { "path": "features/safety/services/load-verification-tools.ts", "source": "export const tools = require('./verification-tools');", "rule": "verification-only" },
     { "path": "features/safety/services/load-verification-tools.ts", "source": "import { isVerification } from '@/lib/build'; export const tools = isVerification ? require('./verification-tools') : null;", "rule": "verification-only" },
     { "path": "features/safety/services/record.ts", "source": "logEvent('record_failure', { ids: [id] });", "rule": "safety-logging" },
-    { "path": "features/safety/services/record.ts", "source": "logEvent('record_failure', fields);", "rule": "safety-logging" }
+    { "path": "features/safety/services/record.ts", "source": "logEvent('record_failure', fields);", "rule": "safety-logging" },
+    { "path": "components/Capture.ts", "source": "import * as ImagePicker from 'expo-image-picker';", "rule": "import-boundary" },
+    { "path": "app/capture.ts", "source": "import { ImageManipulator } from 'expo-image-manipulator';", "rule": "import-boundary" },
+    { "path": "features/food/services/food.ts", "source": "import { fixtureRecognition } from './recognition-fixture';", "rule": "recognition-fixture" },
+    { "path": "features/food/index.ts", "source": "export { fixtureRecognition } from './services/recognition-fixture';", "rule": "recognition-fixture" }
   ]
 }

@@ -14,6 +14,7 @@ import { useReviewsOnOpen } from '@/features/reviews';
 import { useWeightChangeWatch } from '@/features/safety';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { useOnboardingGate } from '@/features/onboarding';
+import { useFoodQueue } from '@/features/food';
 
 export default function RootLayout() {
   const router = useRouter();
@@ -28,6 +29,7 @@ export default function RootLayout() {
   useHealthSyncOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
   useReviewsOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
   useWeightChangeWatch(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
+  useFoodQueue(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
 
   useEffect(() => {
     // Also cover launch-resumed erases, which deliberately don't bump the generation.
@@ -62,6 +64,8 @@ export default function RootLayout() {
     <Stack.Screen name="expenditure" options={{ title: 'Expenditure' }} />
     <Stack.Screen name="plan/index" options={{ title: 'Plan' }} />
     <Stack.Screen name="plan/[number]" options={{ title: 'Plan Change' }} />
+    <Stack.Screen name="food/add" options={{ title: 'Add food' }} />
+    <Stack.Screen name="food/[kind]/[id]" options={{ title: 'Meal' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
     <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />

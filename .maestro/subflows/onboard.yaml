@@ -56,5 +56,11 @@ appId: dev.motive.app
 - assertVisible:
     text: "Today"
     selected: true
-- assertVisible: "Plan v1"
+# The food card sits above the targets, so the chip can start below the fold. End at the top, where flows expect Today.
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Settings"
+    direction: UP
 - assertNotVisible: "MOTIVE · RECOVERY"

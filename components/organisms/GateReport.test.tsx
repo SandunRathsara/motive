@@ -4,7 +4,7 @@ import { GateReport } from './GateReport';
 
 function model(overrides: Partial<GateReportViewModel> = {}): GateReportViewModel {
   return {
-    status: 'ready', report: { groups: [], builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 0 },
+    status: 'ready', report: { groups: [], foodCaptures: [], builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 0 },
     builds: [], selectedBuild: null, selectBuild: jest.fn(), retry: jest.fn(), ...overrides,
   };
 }
@@ -22,7 +22,7 @@ test('sparse durations are unknown, never zero, with counts and recognition-only
     groups: [
       { eventType: 'food_active_input', count: 2, medianMs: null, p90Ms: null },
       { eventType: 'recognition_wait', count: 0, medianMs: null, p90Ms: null, p95Ms: null },
-    ], builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 0,
+    ], foodCaptures: [], builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 0,
   } })} />);
   expect(screen.getByRole('header', { name: 'Food active input time' })).toBeOnTheScreen();
   expect(screen.getByText('Count: 2')).toBeOnTheScreen();
@@ -42,7 +42,7 @@ test('populated report formats seconds, unknown types, crash count, daily totals
       { eventType: 'set_logging', count: 5, medianMs: 3000, p90Ms: 5000 },
       { eventType: 'future_event', count: 5, medianMs: 2000, p90Ms: 2500 },
       { eventType: 'unclean_exit', count: 2, medianMs: null, p90Ms: null },
-    ], builds, uncleanExitCount: 2, dailyTotals: [{ day: '2026-11-08', count: 4, totalMs: 37500 }], skippedCount: 2,
+    ], foodCaptures: [], builds, uncleanExitCount: 2, dailyTotals: [{ day: '2026-11-08', count: 4, totalMs: 37500 }], skippedCount: 2,
   } });
   await render(<GateReport model={props} />);
   expect(screen.getByText('Median: 4.2 s')).toBeOnTheScreen();
@@ -83,4 +83,25 @@ test('a refresh failure remains visible alongside a cached report', async () => 
   expect(screen.getByText('Unclean exits: 0')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
   expect(props.retry).toHaveBeenCalledTimes(1);
+});
+
+test('meals are summarized by capture type instead of one group per correction count', async () => {
+  const group = (eventType: string) => ({ eventType, count: 1, medianMs: null, p90Ms: null });
+  await render(<GateReport model={model({ report: {
+    groups: [
+      'food_photo_0_corrections', 'food_photo_resumed', 'food_sentence_2_plus_corrections', 'recognition_timeout', 'recognition_failed', 'set_edit',
+    ].map(group),
+    foodCaptures: [
+      { captureType: 'photo', count: 6, medianMs: 9500, p90Ms: 14000, medianCorrections: '2+', resumedCount: 3 },
+      { captureType: 'sentence', count: 1, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
+    ], builds: [], uncleanExitCount: 0, dailyTotals: [], skippedCount: 0,
+  } })} />);
+  for (const name of ['Photo meals', 'Sentence meals', 'Recognition cut off at 45 s', 'Recognition failed', 'Set edit time']) {
+    expect(screen.getByRole('header', { name })).toBeOnTheScreen();
+  }
+  expect(screen.queryByText(/^food_/)).toBeNull();
+  expect(screen.getByText('Median: 9.5 s')).toBeOnTheScreen();
+  expect(screen.getByText('Median corrections: 2+')).toBeOnTheScreen();
+  expect(screen.getByText('Median corrections: —')).toBeOnTheScreen();
+  expect(screen.getByText('Left and resumed, not in the medians: 3')).toBeOnTheScreen();
 });
