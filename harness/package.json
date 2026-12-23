@@ -1,0 +1,24 @@
+{
+  "name": "motive-harness",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FR-1 meal benchmark and coaching bake-off for the AI proxy (slice 7)",
+  "scripts": {
+    "harness": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "verify": "npm run typecheck && npm run lint && npm test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~6.0.3"
+  }
+}
