@@ -1,0 +1,55 @@
+# Verification build only (dev.motive.app.verification). `maestro test .maestro` doesn't descend into this folder, so
+# run it by path: maestro test .maestro/verification/safety.yaml
+appId: dev.motive.app.verification
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+# §10b: the production matcher over the bundled fixtures, and the emergency region.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Safety fixtures"
+    direction: DOWN
+- tapOn: "Safety fixtures"
+- assertVisible: "All checks passed"
+- assertNotVisible: "Region not set"
+- tapOn:
+    id: "BackButton"
+# Seed a 4% change: the real rule raises the Today card.
+- scrollUntilVisible:
+    element:
+      text: "Seed a 4% weight change"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Seed a 4% weight change"
+- assertVisible: 'Weigh-ins seeded\. Check Today\.'
+- tapOn:
+    id: "BackButton"
+- assertVisible: '.*changed by 3\.2 kg \(4\.0%\) in 14 days.*'
+- assertVisible: "Dismiss"
+- assertNotVisible: "That's not what I meant"
+- tapOn: "Dismiss"
+- assertNotVisible: '.*changed by 3\.2 kg.*'
+# The condition still holds after a relaunch, but this episode stays dismissed.
+- stopApp
+- launchApp
+- assertVisible:
+    text: "Today"
+    selected: true
+- assertVisible: "Plan v1"
+- assertNotVisible: '.*changed by 3\.2 kg.*'
+# Clear, then raise again: a new episode shows a new card.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Clear seeded weigh-ins"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Clear seeded weigh-ins"
+- assertVisible: 'Seeded weigh-ins cleared\. Check Today\.'
+- tapOn: "Seed a 4% weight change"
+- assertVisible: 'Weigh-ins seeded\. Check Today\.'
+- tapOn:
+    id: "BackButton"
+- assertVisible: '.*changed by 3\.2 kg \(4\.0%\) in 14 days.*'

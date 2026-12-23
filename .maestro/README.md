@@ -1,5 +1,9 @@
 # iOS simulator smoke verification
 
+## Slice 8 safety flow (not run yet)
+
+`verification/safety.yaml` needs the verification build (`dev.motive.app.verification`). It sits in a subfolder so `npm run test:e2e` against the owner app skips it; run it with `maestro test .maestro/verification/safety.yaml`. It covers the fixture runner, and the seeded weight card through dismiss, relaunch, clear and raise again. The Call buttons, VoiceOver and the 200% text size need a real iPhone.
+
 ## Session UX fix — 14 November 2026
 
 Release arm64 owner build (clean owner prebuild, `/tmp/motive-sim-dd`, untagged) on iPhone 17e / iOS 27.2, content size `large`. `package.json` unchanged. Typecheck, lint, Jest (**131 suites / 1,138 tests**), architecture and Maestro (**9/9**) passed. Changes: the docked exercise header sits outside the scrolling sets; the next set is a primary **Log set** button (first session: **Enter weight**, opening numeric entry); per-set **Details** replaces Edit; the final prescribed set expands the next unfinished exercise, and undoing that log returns to it; the back label reads **Back** instead of **(tabs)**; the set sheet avoids the keyboard.
