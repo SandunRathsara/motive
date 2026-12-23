@@ -1,8 +1,8 @@
-import { getDailyWeights, getTrendWeight, type HealthSync } from '@/features/health';
+import { getDailyWeights, getTrendWeight, getUnreadableWeighIns, type HealthSync } from '@/features/health';
 import { logEvent } from '@/lib/logger';
 import { dayKey } from '@/lib/utils/time';
 import { recordWritesAllowed } from '@/store/record-lifecycle';
-import { weightChange, weightChangeWindow } from '../safety.weight';
+import { placeUnreadable, weightChange, weightChangeWindow } from '../safety.weight';
 import { safetyService } from './safety-service';
 
 /** SAFE-5 against the cached Health Signals. Throws when the record can't be read, which changes no episode. */
@@ -12,7 +12,9 @@ async function checkWeightChange(now: number): Promise<void> {
   const weights = await getDailyWeights({ startDay, endDay }, context);
   const current = await getTrendWeight(endDay, context);
   const earlier = await getTrendWeight(earlierDay, context);
-  await safetyService.evaluateDataSign('suddenWeightChange', weightChange({ current, earlier, weighInDays: weights.coverage.known }));
+  const knownDays = new Set(weights.days.flatMap(({ day, known }) => known ? [day] : []));
+  const unreadable = placeUnreadable(await getUnreadableWeighIns(context), endDay, knownDays);
+  await safetyService.evaluateDataSign('suddenWeightChange', weightChange({ current, earlier, weighInDays: knownDays.size, unreadable }));
 }
 
 let tail: Promise<void> = Promise.resolve();

@@ -25,6 +25,26 @@ export async function getLatestKnownTrendWeight(context: SignalRulesContext = { 
   return latestKnownTrendWeight(await readHealthSamples('bodyMass'), context);
 }
 
+/**
+ * Cached weigh-ins that can't be read but could change a day's weight (SIG-5, DATA-6): the days they fall on, and how
+ * many have no date that can be trusted. One taken after a readable weigh-in of the same day changes nothing.
+ */
+export async function getUnreadableWeighIns(context: SignalRulesContext = { now: Date.now() }): Promise<{ days: ReadonlySet<string>; undated: number }> {
+  const samples = await readHealthSamples('bodyMass');
+  let times;
+  try { times = await createHealthRepository().listUnreadableSampleTimes('bodyMass'); }
+  catch { throw healthReadFailure(); }
+  const days = new Set<string>();
+  let undated = 0;
+  const trusted = (time: unknown): time is number => Number.isInteger(time) && (time as number) >= 0 && (time as number) <= context.now;
+  for (const { startMs, endMs } of times) {
+    if (!trusted(startMs) || !trusted(endMs) || healthDayKey(startMs, context) !== healthDayKey(endMs, context)) { undated++; continue; }
+    const day = healthDayKey(startMs, context);
+    if (!samples.some((sample) => sample.startMs <= startMs && healthDayKey(sample.startMs, context) === day)) days.add(day);
+  }
+  return { days, undated };
+}
+
 export type HealthWorkout = HealthSample & { type: 'workout' };
 export type HealthWorkoutRange = { from: number; to: number };
 

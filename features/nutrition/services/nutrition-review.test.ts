@@ -155,6 +155,29 @@ test('two Under-Floor reviews in a row raise the Warning Sign, and it stays rais
   expect(evaluateDataSign).toHaveBeenLastCalledWith('sustainedUnderFloor', { raised: false });
 });
 
+test('an unreadable review never lets the reviews around it count as two in a row, or clear the sign (SAFE-5)', async () => {
+  await seed('nutrition-under-floor');
+  const review = createNutritionReview(db);
+  const lowWeek = (from: string) => { for (let day = from; day < shiftDay(from, 7); day = shiftDay(day, 1)) meals.push({ day, kcal: 1600 }); };
+  await review.runIfDue(now);
+  lowWeek('2026-11-22');
+  await review.runIfDue(new Date(2026, 10, 29, 12).getTime());
+  expect(evaluateDataSign).toHaveBeenLastCalledWith('sustainedUnderFloor', { raised: true, parameters: { floorKcal: 1755 } });
+  jest.mocked(evaluateDataSign).mockClear();
+  // The newest review is unreadable: the sign may still hold or not.
+  await db.run("UPDATE nutrition_review SET detail_json = '{}' WHERE due_day = '2026-11-29'");
+  await review.runIfDue(new Date(2026, 10, 30, 12).getTime());
+  // It is now between two raised reviews, which were not consecutive.
+  lowWeek('2026-11-29');
+  await review.runIfDue(new Date(2026, 11, 6, 12).getTime());
+  expect((await reviews()).map(({ dueDay, underFloorRaised }) => [dueDay, underFloorRaised])).toEqual([['2026-12-06', true], ['2026-11-22', true]]);
+  expect(evaluateDataSign).not.toHaveBeenCalled();
+  // Once two readable reviews follow each other, the damage no longer matters.
+  lowWeek('2026-12-06');
+  await review.runIfDue(new Date(2026, 11, 13, 12).getTime());
+  expect(evaluateDataSign).toHaveBeenLastCalledWith('sustainedUnderFloor', { raised: true, parameters: { floorKcal: 1755 } });
+});
+
 test('a held candidate is re-evaluated from the stored review without a new review, and a target edit withdraws it', async () => {
   await seed('nutrition-kcal-decrease');
   await createNutritionReview(db).runIfDue(now);

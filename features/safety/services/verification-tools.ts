@@ -1,6 +1,6 @@
 import { getHealthSync } from '@/features/health';
 import { createHealthRepository } from '@/features/health/verification';
-import { textWarningSignIds } from '@/lib/contracts/warning-signs';
+import { dataWarningSignIds, textWarningSignIds } from '@/lib/contracts/warning-signs';
 import { requireRecord } from '@/lib/persistence';
 import { queryClient } from '@/lib/query/client';
 import { dataCard, regionProblems, textCard } from '../safety.catalogue';
@@ -37,6 +37,7 @@ export function safetyGalleryItems(): SafetyGalleryItem[] {
     { key: 'weight-loss', title: 'suddenWeightChange · loss', card: dataCard('suddenWeightChange', { deltaKg: -3.2, deltaPct: -4 }) },
     { key: 'weight-gain', title: 'suddenWeightChange · gain', card: dataCard('suddenWeightChange', { deltaKg: 3.2, deltaPct: 4 }) },
     { key: 'under-floor', title: 'sustainedUnderFloor', card: dataCard('sustainedUnderFloor', { floorKcal: 1750 }) },
+    ...dataWarningSignIds.map((sign) => ({ key: `${sign}-no-figures`, title: `${sign} · figures unreadable`, card: dataCard(sign, null) })),
     ...(['chestPain', 'selfHarm'] as const).map((sign) => ({ key: `${sign}-no-region`, title: `${sign} · no region set`, card: textCard(sign, 'chatMatcher', null) })),
   ];
 }

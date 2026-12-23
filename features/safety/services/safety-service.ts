@@ -20,10 +20,14 @@ const dataSource: Readonly<Record<DataWarningSignId, EscalationSource>> = { sudd
 /** The SAFE-6 state machine, inside the caller's transaction. A new episode always gets its escalation record. */
 export async function applyDataCondition(tx: SqlConnection, sign: DataWarningSignId, condition: DataSignCondition, at: number): Promise<void> {
   const repository = createSafetyRepository(tx);
-  const open = await repository.openEpisodeId(sign);
-  if (!condition.raised) {
-    if (open) await repository.clearEpisode(open, at);
-  } else if (open) await repository.refreshEpisode(open, condition.parameters);
+  const open = await repository.findOpenEpisode(sign);
+  if (condition.raised === null) {
+    // Unsure: a card on Today stays. A dismissed episode ends, or damage that never ages out would hide every later card.
+    if (open?.dismissed) await repository.clearEpisode(open.id, at);
+    else if (open) await repository.refreshEpisode(open.id, null);
+  } else if (!condition.raised) {
+    if (open) await repository.clearEpisode(open.id, at);
+  } else if (open) await repository.refreshEpisode(open.id, condition.parameters);
   else {
     await repository.openEpisode(sign, condition.parameters, at);
     await repository.insertEscalation(sign, dataSource[sign], at);

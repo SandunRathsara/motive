@@ -1,4 +1,4 @@
-import { weightChange, weightChangeWindow } from './safety.weight';
+import { placeUnreadable, weightChange, weightChangeWindow } from './safety.weight';
 
 const known = (value: number) => ({ known: true as const, value, provenance: [] });
 const unknown = { known: false as const, reason: 'noSamples' as const };
@@ -20,6 +20,32 @@ test.each([
 test('an unknown endpoint never raises', () => {
   expect(weightChange({ current: unknown, earlier: known(80), weighInDays: 14 })).toEqual({ raised: false });
   expect(weightChange({ current: known(80), earlier: unknown, weighInDays: 14 })).toEqual({ raised: false });
+});
+
+describe('unreadable weigh-ins', () => {
+  const none = { current: false, earlier: false, weighInDays: 0 };
+  test.each([
+    ['one behind today\'s average: raised, no figures', known(76), known(80), 6, { ...none, current: true, weighInDays: 1 }, { raised: true, parameters: null }],
+    ['one between both averages: figures stand', known(76), known(80), 6, { ...none, weighInDays: 1 }, { raised: true, parameters: { deltaKg: -4, deltaPct: -5 } }],
+    ['one between both averages, no change: clear', known(80), known(80), 5, { ...none, weighInDays: 1 }, { raised: false }],
+    ['one behind an average, no change shown: unsure', known(80), known(80), 6, { ...none, earlier: true }, { raised: null }],
+    ['the only weigh-ins behind an average: unsure', known(76), unknown, 6, { ...none, earlier: true }, { raised: null }],
+    ['the other average has none at all: clear', known(76), unknown, 6, { ...none, current: true, weighInDays: 1 }, { raised: false }],
+    ['still too few with them counted: clear', known(76), known(80), 4, { ...none, current: true, weighInDays: 1 }, { raised: false }],
+    ['possibly the sixth: unsure', known(76), known(80), 5, { ...none, weighInDays: 1 }, { raised: null }],
+  ] as const)('%s', (_name, current, earlier, weighInDays, unreadable, expected) => {
+    expect(weightChange({ current: { ...current, provenance: [] }, earlier: earlier.known ? { ...earlier, provenance: [] } : earlier, weighInDays, unreadable })).toEqual(expected);
+  });
+
+  test('only days behind the rule count, and one without a date may be anywhere', () => {
+    const place = (days: string[], undated = 0) => placeUnreadable({ days: new Set(days), undated }, '2026-12-23', new Set(['2026-12-20']));
+    expect(place(['2026-12-02'])).toEqual(none);
+    expect(place(['2026-12-03'])).toEqual({ ...none, earlier: true });
+    expect(place(['2026-12-09'])).toEqual({ ...none, earlier: true });
+    expect(place(['2026-12-10', '2026-12-16'])).toEqual({ ...none, weighInDays: 2 });
+    expect(place(['2026-12-17', '2026-12-20'])).toEqual({ ...none, current: true, weighInDays: 1 });
+    expect(place([], 1)).toEqual({ current: true, earlier: true, weighInDays: 1 });
+  });
 });
 
 test('the change is signed and relative to the earlier value', () => {

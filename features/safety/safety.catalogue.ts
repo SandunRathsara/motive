@@ -59,8 +59,14 @@ export function textCard(sign: TextWarningSignId, source: TextCheckSource | 'cha
   return { sign, tier: warningSignTier[sign], ...textCards[sign](source === 'foodText' ? 'food' : 'chat', region) };
 }
 
-export function dataCard(sign: DataWarningSignId, parameters: DataSignParameters): EscalationCardViewModel {
-  const text = 'floorKcal' in parameters
+/** Used when a card's figures can't be known: the condition was met, so the meaning stays and the numbers go. */
+const withoutFigures: Readonly<Record<DataWarningSignId, string>> = {
+  suddenWeightChange: "Your Trend Weight changed quickly within 14 days, faster than your Goal explains. Some of the data behind this card can't be read, so it can't say by how much. A change this fast can be worth discussing with a clinician.",
+  sustainedUnderFloor: "Your intake has been below your floor at two weekly reviews in a row. Some of the data behind this card can't be read, so it can't show the figure. This pattern can be worth discussing with a doctor or a dietitian. If some days weren't fully logged, mark them and they'll be left out.",
+};
+
+export function dataCard(sign: DataWarningSignId, parameters: DataSignParameters | null): EscalationCardViewModel {
+  const text = parameters === null ? withoutFigures[sign] : 'floorKcal' in parameters
     ? `Your intake has been below your floor of ${Math.round(parameters.floorKcal).toLocaleString()} kcal at two weekly reviews in a row. This pattern can be worth discussing with a doctor or a dietitian. If some days weren't fully logged, mark them and they'll be left out.`
     : `Your Trend Weight has changed by ${Math.abs(parameters.deltaKg).toFixed(1)} kg (${Math.abs(parameters.deltaPct).toFixed(1)}%) in 14 days, faster than your Goal explains. A change this fast can be worth discussing with a clinician.`;
   return { sign, tier: warningSignTier[sign], text, actions: [dismiss] };

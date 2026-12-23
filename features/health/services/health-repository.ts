@@ -67,6 +67,11 @@ export function createHealthRepository(connection?: SqlConnection) {
       if (range) { where.push('end_ms >= ? AND start_ms <= ?'); params.push(range.from, range.to); }
       return parseRows(healthSampleRowSchema, await db().getAll(`SELECT * FROM health_sample${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY start_ms, id`, params));
     },
+    /** The stored times of rows `listSamples` leaves out. They are untrusted: a damaged row may hold anything. */
+    async listUnreadableSampleTimes(type: HealthSignalType): Promise<{ startMs: unknown; endMs: unknown }[]> {
+      const rows = await db().getAll<Record<string, unknown>>('SELECT * FROM health_sample WHERE type = ?', [type]);
+      return rows.filter((row) => !healthSampleRowSchema.safeParse(row).success).map((row) => ({ startMs: row.start_ms, endMs: row.end_ms }));
+    },
     async listAnchors(type?: HealthSignalType) {
       return parseRows(healthSyncAnchorRowSchema, await db().getAll(`SELECT * FROM health_sync_anchor${type ? ' WHERE type = ?' : ''} ORDER BY type`, type ? [type] : []));
     },

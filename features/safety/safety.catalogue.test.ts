@@ -59,6 +59,15 @@ test('data cards state the measured change without a sign and offer Dismiss only
   for (const sign of dataWarningSignIds) expect(warningSignTier[sign]).toBe('clinician');
 });
 
+test('data cards without known figures keep their meaning and Dismiss, and state no number of their own', () => {
+  for (const sign of dataWarningSignIds) {
+    const card = dataCard(sign, null);
+    expect(card).toMatchObject({ sign, tier: 'clinician', actions: [{ id: 'dismiss' }] });
+    expect(card.text).toMatch(/can't be read.*can be worth discussing with a /);
+    expect(card.text.replace('within 14 days', '')).not.toMatch(/\d/);
+  }
+});
+
 test('the region check names every problem; the shipped region has none', () => {
   expect(regionProblems(null)).toEqual(['Region not set']);
   expect(regionProblems({ ...region, crisis: null })).toEqual(['Crisis number not set']);

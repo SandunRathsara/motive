@@ -134,6 +134,80 @@ test('an unreadable record leaves the episode as it was', async () => {
   expect(await safetyService.openDataCards()).toHaveLength(1);
 });
 
+// Damaged stored weigh-ins (SAFE-5, DATA-6): the seed is 80 kg on days 14 to 20 ago, then `currentKg`.
+const damage = (from: number, to = from) => db.run(`UPDATE health_sample SET source_bundle_id = '' WHERE hk_uuid IN (${
+  weightSeedUuids.slice(from, to + 1).map((uuid) => `'${uuid}'`).join(', ')})`);
+const cardTexts = async () => (await safetyService.openDataCards()).map(({ card }) => card.text);
+const withoutFigures = [expect.stringMatching(/^Your Trend Weight changed quickly within 14 days[^\d]*$/)];
+
+test('weigh-ins that become unreadable never clear an open card, and the figures go; Dismiss still works', async () => {
+  await seed(76.8);
+  await evaluateWeightChange(sync);
+  await damage(14, 20);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual(withoutFigures);
+  const { result } = await renderHook(() => useDataCards(), { wrapper });
+  await waitFor(() => expect(result.current.cards).toHaveLength(1));
+  await act(async () => { result.current.dismiss(result.current.cards[0].episodeId); });
+  await waitFor(() => expect(result.current.cards).toEqual([]));
+  expect(result.current.errorText).toBeNull();
+});
+
+test('a change the readable weigh-ins show still raises the card, without figures while one behind them is unreadable', async () => {
+  await seed(76.8);
+  await damage(2);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual(withoutFigures);
+});
+
+test('an unreadable weigh-in that could have been the sixth keeps an open card, but raises none', async () => {
+  await seed(76.8, 6);
+  await damage(5);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual([]);
+  await db.run("UPDATE health_sample SET source_bundle_id = 'scale'");
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toHaveLength(1);
+  await damage(5);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toHaveLength(1);
+});
+
+test('unreadable weigh-ins that cannot change the result change nothing: between both averages, later the same day, or too old', async () => {
+  const [latest] = weightSeed(now, { currentKg: 76.8 });
+  await seed(76.8);
+  await createHealthRepository(db).upsertSamples([
+    { ...latest, uuid: '00000000-0000-4000-8000-00005afe0098', startMs: now + 1 - 3_600_000, endMs: now + 1 - 3_600_000 },
+    { ...latest, uuid: '00000000-0000-4000-8000-00005afe0099', startMs: now - 21 * 86_400_000, endMs: now - 21 * 86_400_000 },
+  ]);
+  await damage(0);
+  await db.run("UPDATE health_sample SET source_bundle_id = '' WHERE hk_uuid = '00000000-0000-4000-8000-00005afe0099'");
+  await damage(10);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual([expect.stringContaining('3.2 kg (4.0%)')]);
+  // The weight is back to 80 kg on readable weigh-ins, so the card clears despite the damaged rows.
+  await db.run("UPDATE health_sample SET value = 80 WHERE source_bundle_id <> ''");
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual([]);
+});
+
+test('a weigh-in with an unreadable date never blocks later cards once the open one is dismissed', async () => {
+  await seed(76.8);
+  await db.run("UPDATE health_sample SET start_ms = 'x', end_ms = 'x' WHERE hk_uuid = ?", [weightSeedUuids[20]]);
+  await evaluateWeightChange(sync);
+  await db.run('UPDATE health_sample SET value = 80');
+  await evaluateWeightChange(sync);
+  const [open] = await safetyService.openDataCards();
+  expect(open.card.text).toEqual(withoutFigures[0]);
+  await safetyService.dismissDataCard(open.episodeId);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual([]);
+  // Not a new seed: that would repair the damaged row.
+  await db.run('UPDATE health_sample SET value = 76.8 WHERE start_ms > ?', [now - 14 * 86_400_000]);
+  await evaluateWeightChange(sync);
+  expect(await cardTexts()).toEqual(withoutFigures);
+});
+
 test('delete-all waits for a running evaluation, which then writes nothing', async () => {
   await seed(76.8);
   const pending = evaluateWeightChange(sync);

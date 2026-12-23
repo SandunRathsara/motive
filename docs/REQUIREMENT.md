@@ -514,8 +514,13 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
     - **Comparison:** Trend Weight today against Trend Weight 14 days earlier, as a percentage of the earlier value. Weigh-ins count as days with a weigh-in, from 13 days ago through today.
     - An unknown Trend Weight at either end never raises it. Health deletions, a history purge (SIG-12) and a new day are checked too.
   - **Sustained Under-Floor:** the Under-Floor Signal is still raised at 2 consecutive weekly reviews. It adds the clinician-tier disordered-eating card to the NUT-10 notice; both show while it is raised, and the card follows SAFE-6. A review with the signal not raised clears it.
+  - **Unreadable data** (DATA-6) never clears an open card, and never makes two reviews count as consecutive:
+    - **Weight:** unreadable weigh-ins count only on the days the rule uses, and only where they could change the result; one without a usable date may be on any of them. If the readable weigh-ins show the change, the card is raised, without figures when an unreadable one belongs in either Trend Weight. Otherwise, if the unreadable ones could have shown it, an open card stays without its figures and none is raised.
+    - **Under-Floor:** an unreadable review that is, or could be, one of the last two or between them leaves the card as it is, unless a readable one of those two wasn't raised.
 - **SAFE-6** **Card frequency:**
   - A data card shows once per episode: from the condition becoming true until it clears. It is dismissible (Dismiss only) and returns only after the condition clears and is raised again.
+  - A dismissed weight episode also ends when unreadable weigh-ins leave the result unsure, so lasting damage can't hide a later card.
+  - An open card whose stored details can't be read still shows, with the SAFE-7 wording without figures, and can be dismissed.
   - Text cards show every time they match.
 - **SAFE-7** **Fixed card copy** (meaning fixed; wording may be polished in the slice). `[EMERGENCY]` and `[CRISIS]` come from one fixed region constant, with the numbers checked against an official source.
   - **Region: Sri Lanka** (named by the owner; numbers checked on 23 December 2026, `features/safety/safety.region.ts`).
@@ -533,6 +538,9 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - **Disordered eating, from text:** "What you've described can be worth talking through with a doctor or a dietitian. Motive is a wellness coach and can't help with this safely, so this conversation ends here."
   - **Disordered eating, from sustained Under-Floor:** "Your intake has been below your floor of [N] kcal at two weekly reviews in a row. This pattern can be worth discussing with a doctor or a dietitian. If some days weren't fully logged, mark them and they'll be left out."
   - **Weight change:** "Your Trend Weight has changed by [X] kg ([Y]%) in 14 days, faster than your Goal explains. A change this fast can be worth discussing with a clinician."
+  - **Data cards without figures** (SAFE-5, SAFE-6):
+    - Weight change: "Your Trend Weight changed quickly within 14 days, faster than your Goal explains. Some of the data behind this card can't be read, so it can't say by how much. A change this fast can be worth discussing with a clinician."
+    - Sustained Under-Floor: "Your intake has been below your floor at two weekly reviews in a row. Some of the data behind this card can't be read, so it can't show the figure. This pattern can be worth discussing with a doctor or a dietitian. If some days weren't fully logged, mark them and they'll be left out."
   - **Medical question:** "That's a medical question, and Motive can't answer it. A doctor or pharmacist can. You can keep asking about training, food and your trends in a new conversation."
 - **SAFE-8** **Record:** each escalation is stored with its Warning Sign id, tier, source, time and whether it was overridden. It is included in export and delete-all and never enters the Coaching Context.
 

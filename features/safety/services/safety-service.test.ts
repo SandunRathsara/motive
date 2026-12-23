@@ -124,12 +124,46 @@ test('parameters must fit the sign, and a failed evaluation leaves nothing half-
   expect(await service.openDataCards()).toEqual([]);
 });
 
-test('an episode with unreadable parameters is skipped until the next evaluation repairs it', async () => {
+test.each([
+  ['suddenWeightChange', loss, 'Your Trend Weight changed quickly within 14 days', '3.2 kg (4.0%)'],
+  ['sustainedUnderFloor', { raised: true, parameters: { floorKcal: 1755 } }, 'Your intake has been below your floor at two weekly reviews in a row.', '1,755 kcal'],
+] as const)('an open %s card whose details are unreadable still shows, without figures, and can be dismissed', async (sign, condition, text, figures) => {
+  for (const damage of ["parameters_json = '{'", "parameters_json = '{}'", "raised_at = 'x'", "id = 'x'"]) {
+    await service.evaluateDataSign(sign, condition);
+    await db.run(`UPDATE data_warning_episode SET ${damage} WHERE cleared_at IS NULL`);
+    const [open, ...rest] = await service.openDataCards();
+    expect(rest).toEqual([]);
+    expect(open.card).toMatchObject({ sign, tier: 'clinician', actions: [{ id: 'dismiss' }] });
+    if (damage.startsWith('parameters')) {
+      expect(open.card.text).toContain(text);
+      expect(open.card.text).toContain("can't be read");
+      expect(open.card.text).not.toMatch(/\d (kg|kcal)|%/);
+      // The next evaluation repairs the details.
+      await service.evaluateDataSign(sign, condition);
+    }
+    expect((await service.openDataCards())[0].card.text).toContain(figures);
+    await service.dismissDataCard(open.episodeId);
+    expect(await service.openDataCards()).toEqual([]);
+    await service.evaluateDataSign(sign, clear);
+  }
+});
+
+test('an unsure condition opens nothing, keeps an open card without its figures, and ends a dismissed episode', async () => {
+  const unsure: DataSignCondition = { raised: null };
+  await service.evaluateDataSign('suddenWeightChange', unsure);
+  expect(await service.openDataCards()).toEqual([]);
   await service.evaluateDataSign('suddenWeightChange', loss);
-  await db.run("UPDATE data_warning_episode SET parameters_json = '{'");
+  await service.evaluateDataSign('suddenWeightChange', unsure);
+  const [open] = await service.openDataCards();
+  expect(open.card.text).not.toMatch(/kg|%/);
+  await service.dismissDataCard(open.episodeId);
+  await service.evaluateDataSign('suddenWeightChange', unsure);
   expect(await service.openDataCards()).toEqual([]);
   await service.evaluateDataSign('suddenWeightChange', loss);
   expect(await service.openDataCards()).toHaveLength(1);
+  const { records, skippedCount } = await db.transaction((tx) => safetyExportSection.read(tx));
+  expect(skippedCount).toBe(0);
+  expect(records).toContainEqual(expect.objectContaining({ id: open.episodeId, parameters: null }));
 });
 
 test('export holds both record kinds with ISO times and no text or back-reference', async () => {

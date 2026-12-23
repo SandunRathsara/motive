@@ -7,7 +7,7 @@ import { queryClient } from '@/lib/query/client';
 import { recordWritesAllowed } from '@/store/record-lifecycle';
 import { nutritionKeys } from '../hooks/query-keys';
 import { NutritionReviewError } from '../nutrition.errors';
-import { dampEstimate } from '../nutrition.rules';
+import { dampEstimate, sustainedUnderFloor } from '../nutrition.rules';
 import type { NutritionReview } from '../nutrition.schemas';
 import { readNutritionContext, type NutritionContext } from './nutrition-context';
 import { createNutritionRepository } from './nutrition-repository';
@@ -64,10 +64,10 @@ export function createNutritionReview(connection?: SqlExecutor) {
       const context = await readNutritionContext(tx, now);
       if (!context) return null;
       const review = context.nextReviewDay <= context.today ? await reviewIn(tx, context, now) : null;
-      const [latest, previous] = review ? [review, context.reviews[0]] : context.reviews;
+      const unreadableDueDays = await createNutritionRepository(tx).listUnreadableDueDays(context.today);
       return {
         reviewed: review !== null, floorKcal: Math.ceil(context.floor.kcal),
-        sustained: latest ? latest.underFloorRaised && previous?.underFloorRaised === true : null,
+        sustained: sustainedUnderFloor(review ? [review, ...context.reviews] : context.reviews, unreadableDueDays, context.today),
       };
     });
     if (result?.reviewed) notifyPlanChangesCommitted();

@@ -2,7 +2,7 @@ import { requireRecord, type SqlExecutor } from '@/lib/persistence';
 import { migrateRecord } from '@/lib/persistence/runner';
 import { nodeExecutor } from '@/lib/persistence/testing/node-executor';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
-import { getDailyWeights, getTrendWeight, getLatestKnownTrendWeight, getHealthWorkouts, getHealthCoachingContext, getHealthEvidenceContext } from '../index';
+import { getDailyWeights, getTrendWeight, getLatestKnownTrendWeight, getUnreadableWeighIns, getHealthWorkouts, getHealthCoachingContext, getHealthEvidenceContext } from '../index';
 import { FakeHealthKitAdapter } from './fake-healthkit';
 import { createHealthSync } from './health-sync';
 
@@ -73,6 +73,21 @@ test('public daily weights keep selected stable sample IDs and gaps', async () =
   expect(daily.coverage).toEqual({ known: 2, of: 7, unit: 'days' });
   expect(await getTrendWeight('2026-11-08', context)).toMatchObject({ known: true, value: 82, coverage: { known: 2, of: 7, unit: 'days' } });
   expect(await getTrendWeight('2026-11-03', context)).toMatchObject({ known: true, value: 80, coverage: { known: 1, of: 7, unit: 'days' } });
+});
+
+test('unreadable weigh-ins are reported by day only where they could change that day, or as undated', async () => {
+  const at = ['2026-11-02T06:00:00Z', '2026-11-02T08:00:00Z', '2026-11-03T06:00:00Z', '2026-11-03T08:00:00Z', '2026-11-04T06:00:00Z', '2026-11-05T06:00:00Z', '2026-11-06T06:00:00Z'];
+  const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+  at.forEach((time, index) => adapter.addSample({ uuid: uuid(index), type: 'bodyMass', startMs: Date.parse(time), endMs: Date.parse(time), value: 80, unit: 'kg',
+    source: { bundleId: 'scale', name: 'Scale' }, sourceRevision: {}, device: null, userEntered: false }));
+  await createHealthSync({ adapter, connection: db, now: () => now }).sync('open');
+  expect(await getUnreadableWeighIns(context)).toEqual({ days: new Set(), undated: 0 });
+  // The second of 2 November, the first of 3 November, then no usable date: text, in the future, and two different days.
+  for (const index of [1, 2]) await db.run("UPDATE health_sample SET source_name = '' WHERE hk_uuid = ?", [uuid(index)]);
+  await db.run("UPDATE health_sample SET start_ms = 'x', end_ms = 'x' WHERE hk_uuid = ?", [uuid(4)]);
+  await db.run("UPDATE health_sample SET source_name = '', start_ms = ?1, end_ms = ?1 WHERE hk_uuid = ?2", [now + 1, uuid(5)]);
+  await db.run("UPDATE health_sample SET source_name = '', start_ms = 5 WHERE hk_uuid = ?", [uuid(6)]);
+  expect(await getUnreadableWeighIns(context)).toEqual({ days: new Set(['2026-11-03']), undated: 3 });
 });
 
 test('public Trend Weight stays unknown without weigh-ins and supports a requested historical day', async () => {

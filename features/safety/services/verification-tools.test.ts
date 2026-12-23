@@ -15,7 +15,8 @@ test('the gallery shows every text sign in both variants, every data sign and th
   const items = safetyGalleryItems();
   expect(new Set(items.map(({ key }) => key)).size).toBe(items.length);
   for (const sign of textWarningSignIds) expect(items.filter(({ card, key }) => card.sign === sign && !key.endsWith('no-region'))).toHaveLength(2);
-  expect(items.filter(({ card }) => card.sign === 'suddenWeightChange')).toHaveLength(2);
+  expect(items.filter(({ card }) => card.sign === 'suddenWeightChange')).toHaveLength(3);
+  expect(items.filter(({ card }) => card.sign === 'sustainedUnderFloor')).toHaveLength(2);
   expect(items.filter(({ key }) => key.endsWith('no-region')).every(({ card }) => card.actions.every(({ id }) => !id.startsWith('call')))).toBe(true);
 });
 

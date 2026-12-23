@@ -4,7 +4,7 @@ import { recordWritesAllowed } from '@/store/record-lifecycle';
 import { NutritionReviewError } from '../nutrition.errors';
 import type { LoggedDayMarkValue } from '../nutrition.rules';
 import {
-  latestDueDayRowSchema, loggedDayMarkRowSchema, loggedDayMarkSchema, nutritionEstimateRowSchema, nutritionEstimateSchema, nutritionReviewRowSchema, nutritionReviewSchema,
+  dayKeySchema, latestDueDayRowSchema, loggedDayMarkRowSchema, loggedDayMarkSchema, nutritionEstimateRowSchema, nutritionEstimateSchema, nutritionReviewRowSchema, nutritionReviewSchema,
   type NutritionEstimate, type NutritionReview,
 } from '../nutrition.schemas';
 
@@ -36,6 +36,15 @@ export function createNutritionRepository(connection?: SqlConnection) {
     async readLatestDueDay(): Promise<string | null> {
       const { rows } = await list(latestDueDayRowSchema, 'SELECT MAX(due_day) AS due_day FROM nutrition_review');
       return rows[0] ?? null;
+    },
+    /** One entry per unreadable review: its due day, or null when that can't be trusted either. */
+    async listUnreadableDueDays(today: string): Promise<(string | null)[]> {
+      let rows;
+      try { rows = await db().getAll<{ due_day: unknown }>('SELECT * FROM nutrition_review'); } catch { throw new NutritionReviewError('readFailed'); }
+      return rows.filter((row) => !nutritionReviewRowSchema.safeParse(row).success).map((row) => {
+        const day = dayKeySchema.safeParse(row.due_day);
+        return day.success && day.data <= today ? day.data : null;
+      });
     },
     async insertReview(review: NutritionReview) {
       await write(nutritionReviewSchema, review, ({ dueDay, ranAt, rawKcal, smoothedKcal, underFloorRaised, ...detail }) =>

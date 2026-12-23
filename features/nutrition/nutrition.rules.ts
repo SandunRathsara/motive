@@ -148,6 +148,25 @@ export function underFloor(days: readonly ClassifiedDay[], floor: CalorieFloor):
   return { raised: meanIntakeKcal < floor.kcal - epsilon, meanIntakeKcal };
 }
 
+/**
+ * SAFE-5: raised at the last two reviews in a row. Null when that isn't known, which neither raises nor clears.
+ * `reviews` are the readable ones, newest first; `unreadableDueDays` holds a null for each without a usable date.
+ * Due days are at least one cadence apart, so an undated review fits only where a whole one is missing.
+ */
+export function sustainedUnderFloor(
+  [latest, previous]: readonly { dueDay: string; underFloorRaised: boolean }[], unreadableDueDays: readonly (string | null)[], today: string,
+): boolean | null {
+  if (!latest) return null;
+  const { cadenceDays } = reviewRules;
+  const newer = unreadableDueDays.filter((day) => day === null ? daysBetween(latest.dueDay, today) >= cadenceDays : day > latest.dueDay).length;
+  // With one newer review, the latest readable one is still half of the pair.
+  if (newer > 1 || (newer === 1 && latest.underFloorRaised)) return null;
+  if (!latest.underFloorRaised) return false;
+  const between = unreadableDueDays.some((day) => !previous
+    || (day === null ? daysBetween(previous.dueDay, latest.dueDay) >= 2 * cadenceDays : day > previous.dueDay));
+  return between ? null : previous?.underFloorRaised === true;
+}
+
 // ── kcal target (NUT-7, NUT-8, NUT-9) ─────────────────────────────────────────
 export const kcalNoChangeReasons = ['insufficientEvidence', 'maintenanceBand', 'underFloor', 'floorReached', 'deadband'] as const;
 export type KcalNoChangeReason = typeof kcalNoChangeReasons[number];

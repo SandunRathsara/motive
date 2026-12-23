@@ -1,7 +1,7 @@
 import type { DayIntake } from '@/lib/contracts/day-intake';
 import {
   classifyDay, dampEstimate, evaluateKcalReview, evaluateProteinFloor, evidenceShortfall, expenditureEstimate, nextReviewDay, rateOfGainStatus,
-  reviewWindow, underFloor, type ClassifiedDay, type KcalDecision,
+  reviewWindow, sustainedUnderFloor, underFloor, type ClassifiedDay, type KcalDecision,
 } from './nutrition.rules';
 import type { CalorieFloor, GoalSelection } from './nutrition.types';
 
@@ -181,4 +181,24 @@ test.each<[GoalSelection, number | null, string | null]>([
   [{ goal: 'muscleGain', ratePreset: 0.4 }, 0.5, 'onPace'], [{ goal: 'muscleGain', ratePreset: 0.4 }, 0.51, 'faster'],
 ])('NUT-3 rate of gain for %j at %s%%', (selection, observed, expected) => {
   expect(rateOfGainStatus(selection, observed)).toBe(expected);
+});
+
+test.each([
+  ['no review', [], [], null],
+  ['two in a row', [[22, true], [15, true]], [], true],
+  ['only one', [[22, true]], [], false],
+  ['cleared', [[22, false], [15, true]], [], false],
+  ['damage before the pair', [[22, true], [15, true]], [8], true],
+  ['damage between the pair', [[22, true], [8, true]], [15], null],
+  ['damage between, latest not raised', [[22, false], [8, true]], [15], false],
+  ['damage before the only readable one', [[22, true]], [15], null],
+  ['damage after a raised one', [[15, true], [8, true]], [22], null],
+  ['damage after one that was not raised', [[15, false], [8, true]], [22], false],
+  ['two damaged after one that was not raised', [[8, false]], [15, 22], null],
+  ['undated, no room for it', [[22, true], [15, true]], [null], true],
+  ['undated, room between the pair', [[22, true], [8, true]], [null], null],
+  ['undated, room after the latest', [[15, true], [8, true]], [null], null],
+] as const)('sustained Under-Floor on 24 November: %s', (_name, reviews, unreadable, expected) => {
+  expect(sustainedUnderFloor(reviews.map(([date, underFloorRaised]) => ({ dueDay: november(date), underFloorRaised })),
+    unreadable.map((date) => date === null ? null : november(date)), november(24))).toBe(expected);
 });

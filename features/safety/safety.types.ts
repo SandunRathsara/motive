@@ -16,7 +16,11 @@ export type TextCheckResult =
   | { status: 'matched'; sign: TextWarningSignId; escalationId: string | null; card: EscalationCardViewModel };
 
 export type DataSignParameters = { floorKcal: number } | { deltaKg: number; deltaPct: number };
-export type DataSignCondition = { raised: false } | { raised: true; parameters: DataSignParameters };
+/**
+ * `raised: null` means unreadable data could change the answer: an open card stays, and none is opened (DATA-6).
+ * `parameters: null` means the condition holds, but its figures aren't known.
+ */
+export type DataSignCondition = { raised: false } | { raised: null } | { raised: true; parameters: DataSignParameters | null };
 
 /** An open, undismissed Data Warning Episode, ready to render (SAFE-6). */
 export interface OpenDataCard { episodeId: string; card: EscalationCardViewModel }
