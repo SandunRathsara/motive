@@ -1,5 +1,5 @@
 import { nutrientKeys, recipeNutrients, type Nutrients, type Provider, type RecognizedItem } from '../contract';
-import { isWeighed, protocol, referenceNutrients, type Adjudications, type FdcRecord, type Meal, type MealSet, type ReferenceItem } from '../meals/meal-set';
+import { protocol, referenceNutrients, type Adjudications, type FdcRecord, type Meal, type MealSet, type ReferenceItem } from '../meals/meal-set';
 import { correctionKey, inputKinds, recognitionKey, type CorrectionEntry, type InputKind, type RecognitionEntry, type RunEntry } from '../run/log';
 import { acceptedFdcIds, align, correctionTarget, unplacedNames, type UnplacedName } from './align';
 import { gate, show, type Gate } from './gate';

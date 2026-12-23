@@ -1,4 +1,3 @@
-import { View } from 'react-native';
 import type { ChatAnswer, DockPrompt } from '@/features/workouts';
 import { TileDock } from '@/components/molecules/TileDock';
 import { SetEntry } from './SetEntry';
