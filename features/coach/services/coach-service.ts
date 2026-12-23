@@ -167,6 +167,8 @@ export function createCoachService(deps: CoachServiceDependencies) {
           sendState = 'notSentFailed';
           outcome = { kind: 'fallback', reason: prepared.reason };
         } else {
+          // A revocation can land between that await and this line; it has already cleared the holder.
+          if (current.stopped) throw new ProxyError('cancelled');
           const previous = deps.lastContext.get(), sent = { body: prepared.body, at: now };
           deps.lastContext.hold(sent);
           handedOver = true;
