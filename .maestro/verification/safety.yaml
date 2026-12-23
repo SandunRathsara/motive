@@ -11,6 +11,8 @@ appId: dev.motive.app.verification
     element:
       text: "Safety fixtures"
     direction: DOWN
+    centerElement: true
+    timeout: 60000
 - tapOn: "Safety fixtures"
 - assertVisible: "All checks passed"
 - assertNotVisible: "Region not set"
@@ -22,6 +24,7 @@ appId: dev.motive.app.verification
       text: "Seed a 4% weight change"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "Seed a 4% weight change"
 - assertVisible: 'Weigh-ins seeded\. Check Today\.'
 - tapOn:
@@ -46,6 +49,7 @@ appId: dev.motive.app.verification
       text: "Clear seeded weigh-ins"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "Clear seeded weigh-ins"
 - assertVisible: 'Seeded weigh-ins cleared\. Check Today\.'
 - tapOn: "Seed a 4% weight change"

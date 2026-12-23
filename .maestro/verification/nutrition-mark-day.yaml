@@ -9,11 +9,25 @@ appId: dev.motive.app.verification
     element:
       text: "Insufficient: 11 Logged Days, 5 weigh-ins"
     direction: DOWN
+    centerElement: true
+    timeout: 90000
 - tapOn: "Insufficient: 11 Logged Days, 5 weigh-ins"
+# The notice is at the top of the list, screens above this row: wait on the row's own mark, then go up to the notice.
 - extendedWaitUntil:
-    visible: 'Scenario loaded\.'
+    visible:
+      text: 'Insufficient: 11 Logged Days, 5 weigh-ins'
+      selected: true
     timeout: 20000
+- scrollUntilVisible:
+    element: 'Scenario loaded\.'
+    direction: UP
+    timeout: 60000
 - launchApp
+# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
+- scrollUntilVisible:
+    element: "kcal target"
+    direction: DOWN
+    centerElement: true
 - tapOn: "kcal target"
 - assertVisible: "11 of 14 Logged Days, 5 of 8 weigh-ins"
 - tapOn:
@@ -21,13 +35,21 @@ appId: dev.motive.app.verification
 # Today is never in the window, so mark yesterday.
 - tapOn: "Fuel"
 - tapOn: "Previous day"
+# Today offers the same mark, so be sure yesterday is the day on screen.
+- assertVisible: "Yesterday"
+- assertVisible: "Logged Day"
 - scrollUntilVisible:
     element:
       text: "Mark not fully logged"
     direction: DOWN
+    centerElement: true
 - tapOn: "Mark not fully logged"
 - assertVisible: "Undo not fully logged"
 - tapOn: "Today"
+- scrollUntilVisible:
+    element: "kcal target"
+    direction: DOWN
+    centerElement: true
 - tapOn: "kcal target"
 - assertVisible: "10 of 14 Logged Days, 5 of 8 weigh-ins"
 - assertVisible: "1 day marked not fully logged"

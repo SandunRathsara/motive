@@ -10,6 +10,7 @@ appId: dev.motive.app.verification
     element: 'Frequency Change down: 2 of 4 sessions for 3 weeks'
     direction: DOWN
     centerElement: true
+    timeout: 90000
 - tapOn: 'Frequency Change down: 2 of 4 sessions for 3 weeks'
 - extendedWaitUntil:
     visible: 'Scenario loaded\.'
@@ -19,6 +20,12 @@ appId: dev.motive.app.verification
 - assertVisible:
     id: "recommendation-card"
 - assertVisible: 'Weekly target 4 → 3 sessions'
+# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
+- scrollUntilVisible:
+    element:
+      id: "plan-change-why"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "plan-change-why"
 - scrollUntilVisible:
@@ -38,12 +45,14 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: 'Plan v2 · changed today'
     direction: DOWN
+    centerElement: true
 - tapOn: 'Plan v2 · changed today'
 - assertVisible: "Current plan"
 - scrollUntilVisible:
     element:
       id: "revert-1"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "revert-1"
 - scrollUntilVisible:
@@ -60,6 +69,7 @@ appId: dev.motive.app.verification
     element: 'Frequency Change up: 5 of 4 sessions for 3 weeks'
     direction: DOWN
     centerElement: true
+    timeout: 90000
 - tapOn: 'Frequency Change up: 5 of 4 sessions for 3 weeks'
 - extendedWaitUntil:
     visible: 'Scenario loaded\.'
@@ -67,6 +77,11 @@ appId: dev.motive.app.verification
 - tapOn:
     id: "BackButton"
 - assertVisible: 'Weekly target 4 → 5 sessions'
+- scrollUntilVisible:
+    element:
+      id: "plan-change-not-now"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "plan-change-not-now"
 - assertNotVisible:

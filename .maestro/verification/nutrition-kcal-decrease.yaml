@@ -9,15 +9,30 @@ appId: dev.motive.app.verification
     element:
       text: "kcal decrease 2,250 → 2,050"
     direction: DOWN
+    centerElement: true
+    timeout: 90000
 - tapOn: "kcal decrease 2,250 → 2,050"
+# The notice is at the top of the list, screens above this row: wait on the row's own mark, then go up to the notice.
 - extendedWaitUntil:
-    visible: 'Scenario loaded\.'
+    visible:
+      text: 'kcal decrease 2,250 → 2,050'
+      selected: true
     timeout: 20000
+- scrollUntilVisible:
+    element: 'Scenario loaded\.'
+    direction: UP
+    timeout: 60000
 # The seeded review is due: it runs on the next open, after the Health refresh attempt.
 - launchApp
 - extendedWaitUntil:
     visible: "kcal target 2,250 → 2,050"
     timeout: 15000
+# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
+- scrollUntilVisible:
+    element:
+      id: "plan-change-why"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "plan-change-why"
 - assertVisible: ".*21 of 21.*"
@@ -40,6 +55,7 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "Plan v2 · changed today"
     direction: DOWN
+    centerElement: true
 - assertVisible: ".*2,050 kcal.*"
 - assertNotVisible: ".*starting estimate.*"
 - tapOn: "Plan v2 · changed today"
@@ -47,8 +63,13 @@ appId: dev.motive.app.verification
     element:
       id: "revert-1"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "revert-1"
+# The new version shows only after the commit, so the relaunch can't cut the Revert short.
+- scrollUntilVisible:
+    element: 'Revert of #1'
+    direction: UP
 - launchApp
 - extendedWaitUntil:
     visible: "Your targets"
