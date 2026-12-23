@@ -40,7 +40,11 @@ appId: dev.motive.app
     element:
       text: "Edit kcal target"
     direction: DOWN
-    centerElement: true
+# It is the last thing on the page: go to the end, clear of the pinned bar.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn: "Edit kcal target"
 - assertVisible: "kcal per day · positive whole number"
 - tapOn:
