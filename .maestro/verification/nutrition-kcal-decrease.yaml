@@ -27,12 +27,15 @@ appId: dev.motive.app.verification
 - extendedWaitUntil:
     visible: "kcal target 2,250 → 2,050"
     timeout: 15000
-# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
 - scrollUntilVisible:
     element:
       id: "plan-change-why"
     direction: DOWN
-    centerElement: true
+# A control behind Today's pinned quick-adds still counts as visible: lift it clear before the tap, slowly so the page doesn't fling.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn:
     id: "plan-change-why"
 - assertVisible: ".*21 of 21.*"
@@ -55,7 +58,11 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "Plan v2 · changed today"
     direction: DOWN
-    centerElement: true
+# Clear of the pinned bar, as above.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - assertVisible: ".*2,050 kcal.*"
 - assertNotVisible: ".*starting estimate.*"
 - tapOn: "Plan v2 · changed today"
