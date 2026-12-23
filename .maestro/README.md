@@ -1,5 +1,10 @@
 # iOS simulator smoke verification
 
+## Selector rules found by reading the source — 23 December 2026 (not yet confirmed on a simulator)
+
+- A control behind a pinned bar still counts as fully visible, so `scrollUntilVisible` can stop there and the tap lands on the bar. Add `centerElement: true` before tapping anything in a form with a pinned action.
+- React Native puts a `Text`'s `testID` on its container view and its words on a child element. Don't combine `id:` and `text:` for a plain `Text`; assert them separately. A `Pressable` or an `accessible` view carries both.
+
 ## Chat workout logger: flows updated, not yet run
 
 The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it without a simulator run. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. On a finished session the dock is `tile-add-set` and Done (`primary-tile`); the exercises to add to are `tile-<template exercise id>`, with `tile-more` leading to the rest when they don't all fit. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
