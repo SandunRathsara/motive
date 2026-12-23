@@ -11,8 +11,9 @@ export function ExerciseHistory({ content, onOpenSession }: { content: ExerciseH
         <Text accessibilityRole="header" className="text-3xl font-semibold text-text">{content.name}</Text>
         <Text className="text-lg text-muted">{content.muscleGroupLabel} · {content.sessionCountText}</Text>
       </View>
+      {content.skippedText && <Text className="text-base text-muted">{content.skippedText}</Text>}
       {content.sessions.length === 0
-        ? <Text className="text-lg text-muted">No sessions with this exercise yet.</Text>
+        ? !content.skippedText && <Text className="text-lg text-muted">No sessions with this exercise yet.</Text>
         : <ShowMoreList limit={10} noun="sessions">
           {content.sessions.map((session) => (
             <Pressable key={session.sessionId} accessibilityRole="button" accessibilityHint="Opens the session"

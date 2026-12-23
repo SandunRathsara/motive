@@ -270,3 +270,63 @@ test('deleting a session on its summary leaves no trace of it in history; a refu
   expect(sessions()).toEqual([]);
   expect(screens.current.summary.errorText).toBeUndefined();
 });
+
+describe('training that can’t be read is said, not silently left out (DATA-6)', () => {
+  const breakWorkout = (id: string) => db.run("UPDATE workout_session SET prescription_json = '{}' WHERE id = ?", [id]);
+  /** The damage is in the exercise id itself, which history would otherwise match by. */
+  const breakSets = (id: string) => db.run("UPDATE set_entry SET exercise_id = '' WHERE session_id = ?", [id]);
+
+  test('Train names this week’s workout beside the count, and everything beside the list', async () => {
+    const lastWeek = await train(sunday - 8 * 24 * 60 * minute);
+    const kept = await train(sunday - 120 * minute);
+    const broken = await train(sunday - 60 * minute);
+    const week = await render(useTrainingWeek);
+    await ready(week);
+    expect(week.current.model).toMatchObject({ completed: 2, weekSkippedText: null, skippedText: null });
+    await workoutService.logSet({ sessionId: kept, templateExerciseId: squat.id, loadKg: 60, reps: 8, durationMs: 0 });
+    await breakWorkout(broken); await breakWorkout(lastWeek);
+    await db.run("UPDATE set_entry SET exercise_id = '' WHERE session_id = ? AND set_index = 1", [kept]);
+    await act(async () => { await queryClient.invalidateQueries(); });
+    await waitFor(() => expect(week.current.model).toMatchObject({
+      completed: 1, recentSessions: [{ sessionId: kept }],
+      weekSkippedText: '1 workout this week couldn’t be read, so it isn’t counted.',
+      skippedText: '2 workouts (1 from this week) and 1 set couldn’t be read and were left out. They’re kept in your record.',
+    }));
+  });
+
+  test('a workout whose only sets are unreadable is still listed, and the week says it isn’t counted', async () => {
+    const id = await train(sunday - 60 * minute);
+    await breakSets(id);
+    const week = await render(useTrainingWeek);
+    await ready(week);
+    expect(week.current.model).toMatchObject({
+      completed: 0, recentSessions: [{ sessionId: id }],
+      weekSkippedText: '1 workout this week couldn’t be fully read, so it isn’t counted.',
+      skippedText: '1 set couldn’t be read and was left out. It’s kept in your record.',
+    });
+  });
+
+  test('an unreadable unfinished workout is never mentioned', async () => {
+    await breakWorkout((await workoutService.startSession(templateId)).id);
+    const week = await render(useTrainingWeek);
+    await ready(week);
+    expect(week.current.model).toMatchObject({ weekSkippedText: null, skippedText: null });
+  });
+
+  test('a summary and an exercise’s history count only their own unreadable sets', async () => {
+    const id = await train(sunday - 120 * minute);
+    const other = await train(sunday - 60 * minute);
+    await breakSets(id);
+    const bench = starterSessionTemplate.exercises[1];
+    const screens = await render(() => ({
+      broken: useSessionSummary(id).model, whole: useSessionSummary(other).model,
+      squat: useExerciseHistory(squat.exerciseId), bench: useExerciseHistory(bench.exerciseId),
+    }));
+    await waitFor(() => expect(Object.values(screens.current).map((model) => model.status)).toEqual(['ready', 'ready', 'ready', 'ready']));
+    expect(screens.current).toMatchObject({
+      broken: { skippedText: '1 set couldn’t be read, so it isn’t included here. It’s kept in your record.' }, whole: { skippedText: null },
+      squat: { sessions: [{ sessionId: other }], skippedText: '1 set of this exercise couldn’t be read and was left out. It’s kept in your record.' },
+      bench: { sessions: [], skippedText: null },
+    });
+  });
+});

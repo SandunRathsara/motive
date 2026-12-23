@@ -6,7 +6,7 @@ describe('Summary (S5)', () => {
   const base = {
     session: session({ endedAt: t0 + 45 * 60_000, completed: true }),
     summary: { volumeKg: 4320, workingSets: 14, bodyweightReps: 0, setsByMuscleGroup: [{ muscleGroup: 'quadriceps', sets: 9 }, { muscleGroup: 'chest', sets: 5 }] },
-    nextTimeLine: 'Bench Press moves to 82.5 × 6', linkedWorkout: null, previous: { startedAt: Date.UTC(2026, 10, 2, 10), prescription: { templateName: 'Full Body' } },
+    nextTimeLine: 'Bench Press moves to 82.5 × 6', unreadableSets: 0, linkedWorkout: null, previous: { startedAt: Date.UTC(2026, 10, 2, 10), prescription: { templateName: 'Full Body' } },
   };
   test('volume, muscle groups, comparison, next-time line and counting', () => {
     const content = buildSessionSummary({ ...base, comparison: { previousVolumeKg: 4200, volumeDeltaKg: 120, workingSetsDelta: 0, bodyweightRepsDelta: 0 } }, utc);
@@ -41,5 +41,17 @@ describe('Summary (S5)', () => {
     const linked = { id: 'w', startMs: t0, endMs: t0 + 50 * 60_000, activityType: 20 } as unknown as HealthWorkout;
     expect(buildSessionSummary({ ...base, comparison: null, previous: null, linkedWorkout: linked }, utc).linkedWorkoutText)
       .toBe('Linked: Functional strength training · 50 min');
+  });
+
+  test('says when sets of the session couldn’t be read, because the figures leave them out', () => {
+    const text = (unreadableSets: number) => buildSessionSummary({ ...base, comparison: null, unreadableSets }, utc).skippedText;
+    expect(text(0)).toBeNull();
+    expect(text(1)).toBe('1 set couldn’t be read, so it isn’t included here. It’s kept in your record.');
+    expect(text(2)).toBe('2 sets couldn’t be read, so they aren’t included here. They’re kept in your record.');
+  });
+
+  test('a session left without a readable working set doesn’t claim to count', () => {
+    const content = buildSessionSummary({ ...base, comparison: null, unreadableSets: 1, summary: { volumeKg: 0, workingSets: 0, bodyweightReps: 0, setsByMuscleGroup: [] } }, utc);
+    expect(content).toMatchObject({ counts: false, countsText: 'Its working sets couldn’t be read, so this session isn’t counted' });
   });
 });

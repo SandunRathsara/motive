@@ -3,7 +3,7 @@ import type { TrainingWeekContent } from '@/features/workouts';
 import { TrainingWeek } from './TrainingWeek';
 
 const base: TrainingWeekContent = {
-  weekLabel: 'This week', completed: 2, target: 3, progressText: '2 of 3 sessions', progressFraction: 2 / 3, targetMet: false,
+  weekLabel: 'This week', completed: 2, target: 3, progressText: '2 of 3 sessions', progressFraction: 2 / 3, targetMet: false, weekSkippedText: null, skippedText: null,
   active: null, next: { templateId: 'upper', templateName: 'Upper' },
   templates: [
     { id: 'lower', name: 'Lower', summaryText: '4 exercises · 12 sets', lastDoneText: 'Last done Mon 2 Nov', isNext: false },
@@ -97,4 +97,15 @@ test('older sessions load ten at a time and open like the latest ones (TRN-9)', 
   await fireEvent.press(screen.getByRole('button', { name: 'Show older sessions' }));
   await fireEvent.press(screen.getByRole('button', { name: /Day 11/ }));
   expect(h.onOpenSession).toHaveBeenCalledWith('s11');
+});
+
+test('says what couldn’t be read, beside the week and beside the list, and never claims there were no sessions', async () => {
+  const weekSkippedText = '1 workout this week couldn’t be read, so it isn’t counted.';
+  const skippedText = '1 workout from this week couldn’t be read and was left out. It’s kept in your record.';
+  await render(<TrainingWeek content={{ ...base, recentSessions: [], weekSkippedText, skippedText }} {...handlers()} />);
+  expect(screen.getByText(weekSkippedText)).toBeOnTheScreen();
+  expect(screen.getByText(skippedText)).toBeOnTheScreen();
+  expect(screen.queryByText('No sessions yet. Your first one will appear here.')).toBeNull();
+  await screen.rerender(<TrainingWeek content={base} {...handlers()} />);
+  expect(screen.queryByText(/couldn’t be read/)).toBeNull();
 });

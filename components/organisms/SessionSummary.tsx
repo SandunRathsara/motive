@@ -27,6 +27,7 @@ export function SessionSummary({ content }: { content: SessionSummaryContent }) 
         <Text className="text-lg text-text">{content.setsText}</Text>
         {content.bodyweightRepsText && <Text className="text-lg text-text">{content.bodyweightRepsText}</Text>}
         {content.comparison && <Text className="text-lg text-muted">{content.comparison.text}</Text>}
+        {content.skippedText && <Text className="text-base text-muted">{content.skippedText}</Text>}
       </View>
 
       {content.muscleGroups.length > 0 && (

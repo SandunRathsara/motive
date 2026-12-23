@@ -1,6 +1,6 @@
 import { workoutActivityName, type HealthWorkout } from '@/features/health';
 import { deviceOffset, type OffsetAt } from '@/lib/utils/time';
-import { formatDate, formatKg, formatMinutes, formatTime, plural } from './workouts.format';
+import { formatDate, formatKg, formatMinutes, formatTime, keptInRecord, plural } from './workouts.format';
 import type { SessionTemplate, SetEntry, WorkoutSession } from './workouts.schemas';
 import { linkedWorkoutText, type Loadable } from './workouts.view-models';
 
@@ -48,11 +48,15 @@ export interface TrainingWeekContent {
   /** 0–1, for a progress bar. */
   progressFraction: number;
   targetMet: boolean;
+  /** Completed workouts of this week that couldn’t be read, or whose working sets couldn’t, so `completed` leaves them out; null when none. */
+  weekSkippedText: string | null;
   active: { sessionId: string; templateName: string; detail: string } | null;
   next: { templateId: string; templateName: string } | null;
   templates: TemplateCardViewModel[];
   /** Every session, newest first; the screen shows the latest ones and loads older ones on request (TRN-9). */
   recentSessions: RecentSessionViewModel[];
+  /** Everything the list and its figures leave out because it couldn’t be read (DATA-6); null when nothing. */
+  skippedText: string | null;
   otherActivity: OtherActivityViewModel[];
 }
 
@@ -68,10 +72,21 @@ export interface OverviewInput {
   sessions: readonly OverviewSession[];
   active: OverviewSession | null;
   next: SessionTemplate | null;
+  /** Counts of what couldn't be read: completed workouts, sets of the sessions above, and sessions left without a working set by those. */
+  unreadable: { workouts: number; workoutsThisWeek: number; emptiedThisWeek: number; sets: number };
   linking: { links: readonly { sessionId: string; workoutId: string }[]; otherActivity: readonly HealthWorkout[]; workouts: readonly HealthWorkout[] };
 }
 
 const volumeOf = (sets: readonly SetEntry[]) => sets.reduce((sum, set) => (set.type === 'working' && set.loadKg !== null ? sum + set.loadKg * set.reps : sum), 0);
+
+/** Says which of the workouts the weekly line already mentioned, so one workout never reads as two. */
+function skippedText({ workouts, workoutsThisWeek, sets }: OverviewInput['unreadable']): string | null {
+  const total = workouts + sets;
+  if (total === 0) return null;
+  const week = workoutsThisWeek === 0 ? '' : workoutsThisWeek === workouts ? ' from this week' : ` (${workoutsThisWeek} from this week)`;
+  const parts = [...(workouts ? [`${plural(workouts, 'workout')}${week}`] : []), ...(sets ? [plural(sets, 'set')] : [])];
+  return `${parts.join(' and ')} couldn’t be read and ${total === 1 ? 'was' : 'were'} left out. ${keptInRecord(total)}`;
+}
 
 export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = deviceOffset): TrainingWeekContent {
   const { target, completedThisWeek } = { target: input.weeklySessionTarget, completedThisWeek: input.completedThisWeek };
@@ -112,11 +127,14 @@ export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = dev
     ? { sessionId: input.active.id, templateName: input.active.prescription.templateName,
       detail: `${plural(input.active.sets.filter((set) => set.type === 'working').length, 'set')} logged` }
     : null;
+  const { workoutsThisWeek, emptiedThisWeek } = input.unreadable;
+  const missed = workoutsThisWeek + emptiedThisWeek;
   return {
     weekLabel: 'This week', completed: completedThisWeek, target,
     progressText: `${completedThisWeek} of ${target} ${target === 1 ? 'session' : 'sessions'}`,
     progressFraction: Math.min(1, completedThisWeek / Math.max(1, target)), targetMet: completedThisWeek >= target,
+    weekSkippedText: missed ? `${plural(missed, 'workout')} this week couldn’t be ${emptiedThisWeek ? 'fully ' : ''}read, so ${missed === 1 ? 'it isn’t' : 'they aren’t'} counted.` : null,
     active, next: input.next ? { templateId: input.next.id, templateName: input.next.name } : null,
-    templates, recentSessions, otherActivity,
+    templates, recentSessions, skippedText: skippedText(input.unreadable), otherActivity,
   };
 }

@@ -1,6 +1,6 @@
 import type { HealthWorkout } from '@/features/health';
 import { deviceOffset, type OffsetAt } from '@/lib/utils/time';
-import { capitalize, formatDate, formatKg, formatMinutes, formatNumber, formatReps, plural } from './workouts.format';
+import { capitalize, formatDate, formatKg, formatMinutes, formatNumber, formatReps, keptInRecord, plural } from './workouts.format';
 import type { WorkoutSession } from './workouts.schemas';
 import { linkedWorkoutText, type Loadable } from './workouts.view-models';
 
@@ -17,6 +17,8 @@ export interface SessionSummaryContent {
   /** "36 bodyweight reps"; null when none. */
   bodyweightRepsText: string | null;
   setsText: string;
+  /** Sets of this session that couldn’t be read, so every figure leaves them out (DATA-6); null when none. */
+  skippedText: string | null;
   muscleGroups: { muscleGroup: string; label: string; sets: number; text: string }[];
   comparison: { text: string; direction: 'up' | 'down' | 'same' } | null;
   /** The one deterministic "next time" line (TRN-8). */
@@ -37,9 +39,12 @@ export function buildSessionSummary(input: {
   comparison: { previousVolumeKg: number; volumeDeltaKg: number; workingSetsDelta: number; bodyweightRepsDelta: number } | null;
   previous: { startedAt: number; prescription: { templateName: string } } | null;
   nextTimeLine: string | null;
+  unreadableSets: number;
   linkedWorkout: HealthWorkout | null;
 }, offsetAt: OffsetAt = deviceOffset): SessionSummaryContent {
-  const { session, summary, comparison, previous } = input;
+  const { session, summary, comparison, previous, unreadableSets } = input;
+  // Finished with working sets, none of which can be read any more: the weekly count leaves it out too.
+  const emptied = session.completed && unreadableSets > 0 && summary.workingSets === 0;
   let comparisonView: SessionSummaryContent['comparison'] = null;
   if (comparison && previous) {
     const reference = `${previous.prescription.templateName} on ${formatDate(previous.startedAt, offsetAt)}`;
@@ -57,12 +62,15 @@ export function buildSessionSummary(input: {
     volumeText: summary.volumeKg > 0 ? formatKg(summary.volumeKg) : '—',
     bodyweightRepsText: summary.bodyweightReps > 0 ? `${formatNumber(summary.bodyweightReps)} bodyweight reps` : null,
     setsText: plural(summary.workingSets, 'working set'),
+    skippedText: unreadableSets
+      ? `${plural(unreadableSets, 'set')} couldn’t be read, so ${unreadableSets === 1 ? 'it isn’t' : 'they aren’t'} included here. ${keptInRecord(unreadableSets)}` : null,
     muscleGroups: summary.setsByMuscleGroup.map(({ muscleGroup, sets }) => ({
       muscleGroup, label: capitalize(muscleGroup), sets, text: `${capitalize(muscleGroup)} · ${plural(sets, 'set')}`,
     })),
     comparison: comparisonView, nextTimeLine: input.nextTimeLine,
     linkedWorkoutText: input.linkedWorkout ? linkedWorkoutText(input.linkedWorkout) : null,
-    deload: session.deload, counts: session.completed,
-    countsText: session.completed ? 'Counts toward your weekly target' : 'No working sets, so this session does not count',
+    deload: session.deload, counts: session.completed && !emptied,
+    countsText: emptied ? 'Its working sets couldn’t be read, so this session isn’t counted'
+      : session.completed ? 'Counts toward your weekly target' : 'No working sets, so this session does not count',
   };
 }

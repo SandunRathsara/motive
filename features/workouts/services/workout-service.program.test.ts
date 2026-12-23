@@ -97,7 +97,7 @@ test('removing a template keeps its sessions and history (G10)', async () => {
   expect((await repository.listSessions()).rows).toHaveLength(1);
   expect((await repository.listSets()).rows).toHaveLength(3);
   expect(await repository.getProgression(squat)).toBeNull();
-  expect((await svc.readExerciseHistory('back-squat'))).toHaveLength(1);
+  expect((await svc.readExerciseHistory('back-squat')).sessions).toHaveLength(1);
   expect((await svc.readOverview()).next?.id).toBe('upper');
 });
 

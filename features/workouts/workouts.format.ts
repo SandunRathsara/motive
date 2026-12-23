@@ -24,6 +24,9 @@ export function spokenSet(loadKg: number | null, reps: number): string {
 
 export const plural = (count: number, word: string) => `${formatNumber(count)} ${word}${count === 1 ? '' : 's'}`;
 
+/** Closes every line about rows that were left out: nothing is deleted (DATA-6). */
+export const keptInRecord = (count: number) => `${count === 1 ? 'It’s' : 'They’re'} kept in your record.`;
+
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

@@ -3,7 +3,7 @@ import type { ExerciseHistoryContent } from '@/features/workouts';
 import { ExerciseHistory } from './ExerciseHistory';
 
 const content: ExerciseHistoryContent = {
-  exerciseId: 'bench-press', name: 'Bench Press', muscleGroupLabel: 'Chest', sessionCountText: '2 sessions',
+  exerciseId: 'bench-press', name: 'Bench Press', muscleGroupLabel: 'Chest', sessionCountText: '2 sessions', skippedText: null,
   sessions: [
     { sessionId: 's2', templateName: 'Upper', dateText: 'Mon 9 Nov', setsText: '80 × 9, 80 × 9, 80 × 8', warmupText: 'Warmup 40 × 8', deload: false },
     { sessionId: 's1', templateName: 'Full Body', dateText: 'Fri 6 Nov', setsText: '77.5 × 10, 77.5 × 8', warmupText: null, deload: true },
@@ -35,4 +35,13 @@ test('marks a Deload session in words, on screen and in the row label', async ()
 test('shows a calm empty state', async () => {
   await render(<ExerciseHistory content={{ ...content, sessions: [], sessionCountText: '0 sessions' }} onOpenSession={jest.fn()} />);
   expect(screen.getByText('No sessions with this exercise yet.')).toBeOnTheScreen();
+});
+
+test('says when sets were left out, and doesn’t call a history with only unreadable sets empty', async () => {
+  const skippedText = '1 set of this exercise couldn’t be read and was left out. It’s kept in your record.';
+  await render(<ExerciseHistory content={{ ...content, skippedText }} onOpenSession={jest.fn()} />);
+  expect(screen.getByText(skippedText)).toBeOnTheScreen();
+  await screen.rerender(<ExerciseHistory content={{ ...content, sessions: [], skippedText }} onOpenSession={jest.fn()} />);
+  expect(screen.getByText(skippedText)).toBeOnTheScreen();
+  expect(screen.queryByText('No sessions with this exercise yet.')).toBeNull();
 });

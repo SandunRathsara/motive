@@ -50,3 +50,11 @@ test('a comparison that went down or stayed the same is stated in words and sign
   await view.rerender(<SessionSummary content={summaryContent({ comparison: { text: 'Same as Full Body on Fri 6 Nov', direction: 'same' } })} />);
   expect(screen.getByText('Same as Full Body on Fri 6 Nov')).toBeOnTheScreen();
 });
+
+test('says when sets were left out of the figures', async () => {
+  const skippedText = '2 sets couldn’t be read, so they aren’t included here. They’re kept in your record.';
+  await render(<SessionSummary content={summaryContent({ skippedText })} />);
+  expect(screen.getByText(skippedText)).toBeOnTheScreen();
+  await screen.rerender(<SessionSummary content={summaryContent()} />);
+  expect(screen.queryByText(/couldn’t be read/)).toBeNull();
+});

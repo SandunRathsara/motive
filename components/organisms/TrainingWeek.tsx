@@ -39,6 +39,7 @@ export function TrainingWeek({ content, busy = false, onStartTemplate, onOpenSes
         <Text accessibilityRole="header" className={sectionTitle}>{content.weekLabel}</Text>
         <SegmentedProgress label="Weekly sessions" completed={content.completed} total={content.target} valueText={content.progressText} />
         <Text accessibilityLiveRegion="polite" className="text-lg text-text">{content.progressText}</Text>
+        {content.weekSkippedText && <Text className="text-base text-muted">{content.weekSkippedText}</Text>}
         {content.targetMet && <Text className="text-base text-muted">Weekly target met</Text>}
       </View>
 
@@ -55,8 +56,9 @@ export function TrainingWeek({ content, busy = false, onStartTemplate, onOpenSes
 
       <View className="gap-3">
         <Text accessibilityRole="header" className={sectionTitle}>Recent sessions</Text>
+        {content.skippedText && <Text className="text-base text-muted">{content.skippedText}</Text>}
         {content.recentSessions.length === 0
-          ? <Text className="text-base text-muted">No sessions yet. Your first one will appear here.</Text>
+          ? !content.skippedText && <Text className="text-base text-muted">No sessions yet. Your first one will appear here.</Text>
           : <ShowMoreList limit={5} step={10} noun="sessions">
             {content.recentSessions.map((session) => (
               <Pressable key={session.sessionId} accessibilityRole="button"

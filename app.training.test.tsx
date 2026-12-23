@@ -83,11 +83,11 @@ function detail(sets: SetEntry[] = [], extra: Partial<WorkoutSession> = {}) {
 const summary = (id = 's1') => ({
   session: session({ id, endedAt: started + 3_000_000, completed: true }),
   summary: { volumeKg: 720, workingSets: 1, bodyweightReps: 0, setsByMuscleGroup: [{ muscleGroup: 'quadriceps', sets: 1 }] },
-  comparison: null, previous: null, nextTime: [], nextTimeLine: null, linkedWorkout: null,
+  comparison: null, previous: null, nextTime: [], nextTimeLine: null, unreadableSets: 0, linkedWorkout: null,
 });
 const overview = (active: ReturnType<typeof session> | null = null) => ({
   program: { rotation: [fullBody] }, weeklySessionTarget: 3, sessions: active ? [{ ...active, sets: [] }] : [],
-  active: active ? { ...active, sets: [] } : null, week: { start: started, end: started + 7 * 86_400_000 }, completedThisWeek: 0,
+  active: active ? { ...active, sets: [] } : null, week: { start: started, end: started + 7 * 86_400_000 }, completedThisWeek: 0, unreadable: { workouts: 0, workoutsThisWeek: 0, emptiedThisWeek: 0, sets: 0 },
   next: fullBody, linking: { links: [], otherActivity: [], workouts: [] },
 });
 
@@ -245,7 +245,7 @@ test('the Training Program row on Train opens the program editor', async () => {
 });
 
 test('exercise history is reachable from an exercise in the session and its rows open the summary', async () => {
-  service.readExerciseHistory.mockResolvedValue([{ session: session({ endedAt: started + 1, completed: true }), sets: [logged(0, 80, 8)] }] as never);
+  service.readExerciseHistory.mockResolvedValue({ sessions: [{ session: session({ endedAt: started + 1, completed: true }), sets: [logged(0, 80, 8)] }], unreadableSets: 0 } as never);
   service.readSummary.mockResolvedValue(summary() as never);
   await renderRouter(routes, { initialUrl: '/session/s1' });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Back Squat history' })).toBeOnTheScreen());

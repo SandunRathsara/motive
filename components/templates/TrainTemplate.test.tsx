@@ -3,10 +3,10 @@ import type { TrainingWeekContent, TrainingWeekViewModel } from '@/features/work
 import { TrainTemplate } from './TrainTemplate';
 
 const content: TrainingWeekContent = {
-  weekLabel: 'This week', completed: 1, target: 3, progressText: '1 of 3 sessions', progressFraction: 1 / 3, targetMet: false,
+  weekLabel: 'This week', completed: 1, target: 3, progressText: '1 of 3 sessions', progressFraction: 1 / 3, targetMet: false, weekSkippedText: null,
   active: null, next: { templateId: 'upper', templateName: 'Upper' },
   templates: [{ id: 'upper', name: 'Upper', summaryText: '5 exercises · 15 sets', lastDoneText: 'Not done yet', isNext: true }],
-  recentSessions: [], otherActivity: [],
+  recentSessions: [], skippedText: null, otherActivity: [],
 };
 const ready: TrainingWeekViewModel = { status: 'ready', ...content };
 const actions = () => ({ onStartTemplate: jest.fn(), onResume: jest.fn(), onOpenSession: jest.fn(), onEditProgram: jest.fn() });

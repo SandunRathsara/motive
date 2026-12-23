@@ -115,8 +115,8 @@ describe('session and summary reads', () => {
     const { exercises } = await svc.readSession(active.id);
     expect(exercises.find((entry) => entry.templateExercise.id === 'pull-squat')?.progression.recommendedSets)
       .toEqual([{ loadKg: 60, reps: 9 }, { loadKg: 60, reps: 9 }]);
-    const history = await svc.readExerciseHistory('back-squat');
-    expect(history.map((entry) => entry.session.templateId)).toEqual(['pull', 'push']);
+    const { sessions } = await svc.readExerciseHistory('back-squat');
+    expect(sessions.map((entry) => entry.session.templateId)).toEqual(['pull', 'push']);
   });
 
   test('an unknown session is notFound', async () => {

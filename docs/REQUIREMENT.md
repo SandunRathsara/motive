@@ -182,6 +182,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
 - **TRN-8** **Session summary:** volume (kg) from working sets, summing load × reps of loaded sets only; bodyweight working sets count toward sets per muscle group and a separate reps total. Also sets per muscle group, a comparison with the last session of that template, and one deterministic "next time" line built from progression outcomes ("Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set"). It is computed offline. The AI Coach does not generate it.
 - **TRN-9** **Edits:**
   - Sets can be edited mid-session without leaving the screen. Sessions are editable and deletable. Train lists the latest sessions, and **Show older sessions** loads ten more at a time, back to the first.
+  - What can't be read is left out, and the screen says so in one line (DATA-6): Train beside the weekly count (completed workouts) and the recent sessions (workouts and sets), the session summary and exercise history for their own sets. The active session screen says nothing.
   - Recommended Sets and Stall state are computed when a session finishes, and recomputed immediately when past sets are added, edited or deleted.
   - Evidence Snapshots already proposed stay frozen.
   - Editable on a session: its sets (add, edit, retype, delete) and the session itself (delete). Its template and start/end times are not editable in Phase 1.

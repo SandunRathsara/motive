@@ -12,7 +12,7 @@ import {
 import { linkWorkouts, type WorkoutLinking } from '../workouts.linking';
 import { deloadPrescription } from '../workouts.deload';
 import { computeProgression, type ProgressionResult } from '../workouts.progression';
-import { closedTrainingWeeks, completedCountsByWeek, completedInWeek, nextTemplate, trainingWeekBounds } from '../workouts.schedule';
+import { closedTrainingWeeks, completedCountsByWeek, completedInWeek, isSessionCompleted, nextTemplate, trainingWeekBounds } from '../workouts.schedule';
 import type { SetEntry, SetType, SessionTemplate, TemplateExercise, TrainingProgram, WorkoutSession } from '../workouts.schemas';
 import { compareWithPrevious, nextTimeLine, previousCompletedSession, summarizeSession, type NextTimeOutcome, type SessionComparison, type SessionSummary } from '../workouts.summary';
 import { activeDeload, completeDeloadIfDone } from './deload-state';
@@ -359,12 +359,21 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
     const plan = await readPlan(options.connection);
     const sessions = (await loadSessions(repository())).reverse(); // newest first
     const week = trainingWeekBounds(at, offsetAt);
+    const unreadable = await repository().listUnreadable();
+    const inWeek = ({ startedAt }: { startedAt: number }) => startedAt >= week.startMs && startedAt < week.endMs;
+    const damaged = new Set(unreadable.sets.map((set) => set.sessionId));
     const windowFrom = at - 14 * DAY;
     const inWindow = sessions.filter((session) => (session.endedAt ?? at) >= windowFrom - DAY);
     return {
       program: plan.state.trainingProgram, weeklySessionTarget: plan.state.weeklySessionTarget,
       sessions, active: sessions.find((session) => session.endedAt === null) ?? null,
       week, completedThisWeek: completedInWeek(sessions, at, offsetAt),
+      unreadable: {
+        workouts: unreadable.sessions.length, sets: unreadable.sets.length,
+        workoutsThisWeek: unreadable.sessions.filter(inWeek).length,
+        // Finished with working sets, none of which can be read any more: listed, but not in the count above.
+        emptiedThisWeek: sessions.filter((session) => inWeek(session) && session.completed && !isSessionCompleted(session) && damaged.has(session.id)).length,
+      },
       next: nextTemplate<SessionTemplate>(plan.state.trainingProgram.rotation, sessions),
       linking: await linking(inWindow, windowFrom, at, at),
     };
@@ -408,23 +417,34 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       if (progress.outcome?.sessionId !== session.id) continue;
       outcomes.push(toNextTimeOutcome(progress.outcome, getExerciseById(templateExercise.exerciseId)?.name ?? templateExercise.exerciseId, progress.sessionCount === 1));
     }
+    const unreadable = await repository().listUnreadable({ startedFromMs: session.startedAt, startedBeforeMs: session.startedAt + 1 });
     const neighbours = all.filter((other) => Math.abs(other.startedAt - session.startedAt) <= DAY);
     const end = session.endedAt ?? now();
     const linked = await linking(neighbours, session.startedAt - DAY, end + DAY, now());
     const link = linked.links.find((candidate) => candidate.sessionId === session.id);
     return {
       session, summary, comparison, previous, nextTime: outcomes, nextTimeLine: nextTimeLine(outcomes),
+      unreadableSets: unreadable.sets.filter((set) => set.sessionId === session.id).length,
       linkedWorkout: linked.workouts.find((workout) => workout.id === link?.workoutId) ?? null,
     };
   }
 
-  /** Every session containing the exercise, across all templates (TRN-5), newest first. */
+  /**
+   * Every session containing the exercise, across all templates (TRN-5), newest first, and how many of its sets
+   * couldn't be read. Those are matched by the session's frozen prescription: the damage may be in the exercise id.
+   */
   async function readExerciseHistory(exerciseId: string) {
     const all = (await loadSessions(repository())).reverse();
-    return all.flatMap((session) => {
-      const sets = session.sets.filter((set) => set.exerciseId === exerciseId);
-      return sets.length ? [{ session, sets }] : [];
-    });
+    const byId = new Map(all.map((session) => [session.id, session]));
+    const unreadable = await repository().listUnreadable();
+    return {
+      sessions: all.flatMap((session) => {
+        const sets = session.sets.filter((set) => set.exerciseId === exerciseId);
+        return sets.length ? [{ session, sets }] : [];
+      }),
+      unreadableSets: unreadable.sets.filter((set) => byId.get(set.sessionId)?.prescription.exercises
+        .some((exercise) => exercise.id === set.templateExerciseId && exercise.exerciseId === exerciseId)).length,
+    };
   }
 
   // ---- Exposed to later slices ----
