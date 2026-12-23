@@ -67,7 +67,8 @@ export function transition(progress: DraftProgress, event: DraftEvent): DraftTra
     case 'interrupted':
       return state === 'inFlight' ? to('queued', ['wakeQueue'], { attempts }) : ignored;
     case 'contentEdited':
-      if (state === 'reviewReady' || state === 'discardPending') return ignored;
+      // From reviewReady too: an edit begun during recognition may be saved after it finished (FOOD-2).
+      if (state === 'discardPending') return ignored;
       if (state === 'captured' || state === 'awaitingConsent') return to(state, [], { revision: revision + 1 });
       return to('queued', state === 'inFlight' ? ['abortRun', 'wakeQueue'] : ['wakeQueue'], { revision: revision + 1 });
     case 'retry':

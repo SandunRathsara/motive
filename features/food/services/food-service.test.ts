@@ -3,6 +3,7 @@ import type { MetricEvent } from '@/features/metrics';
 import type { RecognitionResponse } from '@/lib/contracts/ai-proxy';
 import type { SqlExecutor } from '@/lib/persistence';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
+import type { FoodOwner } from '../food.schemas';
 import { foodDraft, foodItem, noon, openFoodRecord, recognizedItem, recipeItem, utc } from '../food.test-kit';
 import { getDayIntakes } from './day-intake';
 import { createFoodRepository } from './food-repository';
@@ -110,6 +111,63 @@ describe('safety (FOOD-12)', () => {
     expect(await repo().getDraft(id)).toMatchObject({ state: 'queued', warningSign: null, escalationId: null });
   });
 
+  describe('a sign found while the meal moves on ends up where the meal is', () => {
+    const matched = { warningSign: 'chestPain', escalationId: 'esc-1' };
+    const draft = { kind: 'draft', id: 'd1' } as const;
+    /** Starts a check; the returned function lets it match and waits for the result to be stored. */
+    const startCheck = (food: ReturnType<typeof service>, owner: FoodOwner) => {
+      let match = () => {};
+      checkText.mockReturnValueOnce(new Promise((resolve) => { match = () => resolve({ status: 'matched', sign: 'chestPain', escalationId: 'esc-1', card }); }));
+      const done = food.checkSentence(owner, 'tea, chest pain');
+      return async () => { match(); await done; };
+    };
+    beforeEach(async () => { await reviewReady(); });
+
+    test('confirmed: on the entry, and back on the draft after Undo', async () => {
+      const food = service();
+      const finish = startCheck(food, draft);
+      const entryId = await food.confirm('d1', 0);
+      await finish();
+      expect(await repo().getEntry(entryId)).toMatchObject(matched);
+      await offers[0].undo();
+      expect(await repo().getDraft('d1')).toMatchObject(matched);
+    });
+
+    test('an entry whose Confirm is undone: on the draft; confirmed again: on the new entry', async () => {
+      const food = service();
+      const first = await food.confirm('d1', 0);
+      const finishFirst = startCheck(food, { kind: 'entry', id: first });
+      await offers[0].undo();
+      await finishFirst();
+      expect(await repo().getDraft('d1')).toMatchObject(matched);
+      await food.safetyAction(draft, 'close');
+      const finishSecond = startCheck(food, { kind: 'entry', id: first });
+      const second = await food.confirm('d1', 0);
+      await finishSecond();
+      expect(await repo().getEntry(second)).toMatchObject(matched);
+    });
+
+    test('a deleted entry: on the entry once Undo brings it back', async () => {
+      const food = service();
+      const entryId = await food.confirm('d1', 0);
+      const finish = startCheck(food, { kind: 'entry', id: entryId });
+      await food.deleteEntry(entryId);
+      await finish();
+      await offers.at(-1)?.undo();
+      expect(await repo().readEntry(entryId)).toMatchObject({ entry: matched, items: [{ id: 'i1' }] });
+    });
+  });
+
+  test('an override that cannot be recorded leaves the card open, so it can be tapped again', async () => {
+    await reviewReady({ warningSign: 'chestPain', escalationId: 'esc-1' });
+    const food = service();
+    markOverridden.mockRejectedValueOnce(new Error('writeFailed'));
+    await expect(food.safetyAction({ kind: 'draft', id: 'd1' }, 'notWhatIMeant')).rejects.toThrow();
+    expect(await repo().getDraft('d1')).toMatchObject({ warningSign: 'chestPain', escalationId: 'esc-1' });
+    await food.safetyAction({ kind: 'draft', id: 'd1' }, 'notWhatIMeant');
+    expect(await repo().getDraft('d1')).toMatchObject({ warningSign: null, escalationId: null });
+  });
+
   test('concurrent checks of one text run once; a failed check leaves it unchecked for the queue', async () => {
     await repo().insertDraft(foodDraft({ state: 'queued', textChecked: false }));
     const food = service();
@@ -164,6 +222,25 @@ describe('review edits', () => {
     await food.setMultiplier('i1', 1.5);
     await food.setExactAmount('i1', 180);
     expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 2 }, items: [{ exactAmount: 180, revision: 2, userEdited: true }] });
+  });
+
+  test('a double tap on Drop is one correction', async () => {
+    await reviewReady();
+    await repo().replaceFragments('d1', [{ id: 'f1', text: 'the usual' }, { id: 'f2', text: 'that' }]);
+    const food = service();
+    await Promise.all([food.dropFragment('d1', 'f1'), food.dropFragment('d1', 'f1')]);
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 1 }, fragments: [{ id: 'f2' }] });
+  });
+
+  test('a text edit saved after recognition finished sends the meal again and replaces its items', async () => {
+    await reviewReady();
+    const food = service();
+    await food.editText('d1', 'two bowls of dal');
+    expect(await repo().getDraft('d1')).toMatchObject({ state: 'queued', revision: 1, text: 'two bowls of dal', textChecked: true });
+    expect(committed).toHaveBeenCalledWith({ ownerId: 'd1', effects: ['wakeQueue'] });
+    await food.apply('d1', { type: 'started' });
+    await food.apply('d1', { type: 'recognized', revision: 1 }, recognized({ items: [recognizedItem({ name: 'Dal' })] }));
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { state: 'reviewReady' }, items: [{ name: 'Dal' }] });
   });
 
   test('a late clarification of an item edited since is refused', async () => {

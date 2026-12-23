@@ -217,7 +217,7 @@ _Decided in: [Training adaptation and readiness rules](https://github.com/Sandun
   - **Save first.** Capture writes the Food Draft locally before any network call. The meal time is fixed at capture and never changes because recognition happened later.
   - **Online, with Food recognition consent:** recognition starts immediately. The user waits on the review screen but can leave at any time, and the draft keeps processing while the app is in the foreground.
   - **Offline:** drafts queue and submit automatically when the app is in the foreground and online, with retry backoff and their capture time unchanged. There is no background processing.
-  - **Edits during recognition** cancel the run and re-queue it. Results for a stale draft revision are discarded.
+  - **Edits during recognition** cancel the run and re-queue it. Results for a stale draft revision are discarded. An edit still open when recognition finishes keeps its text; saving it sends the meal again and replaces the items found.
   - **Without recognition consent:** drafts are saved but never sent. They stay pending with a prompt to enable recognition instead of Retry. Phase 1 has no consent-free path to a Food Entry.
   - **Counting:** a Food Draft never counts toward intake. A day with a pending draft is flagged as pending review, never shown as complete.
   - Drafts never expire.

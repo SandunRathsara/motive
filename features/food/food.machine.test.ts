@@ -31,7 +31,7 @@ const table: readonly [name: string, event: DraftEvent, applies: Partial<Record<
   ['content edited', { type: 'contentEdited' }, {
     captured: ['captured', []], awaitingConsent: ['awaitingConsent', []],
     queued: ['queued', ['wakeQueue']], inFlight: ['queued', ['abortRun', 'wakeQueue']],
-    couldntProcess: ['queued', ['wakeQueue']], nothingRecognized: ['queued', ['wakeQueue']],
+    couldntProcess: ['queued', ['wakeQueue']], nothingRecognized: ['queued', ['wakeQueue']], reviewReady: ['queued', ['wakeQueue']],
   }],
   ['retry', { type: 'retry' }, { captured: ['awaitingConsent', ['wakeQueue']], couldntProcess: ['queued', ['wakeQueue']] }],
   ['backoff reset', { type: 'backoffReset' }, { couldntProcess: ['couldntProcess', ['wakeQueue']] }],
