@@ -19,5 +19,5 @@
     "expo-env.d.ts",
     "nativewind-env.d.ts"
   ],
-  "exclude": ["node_modules", "dist", "ios", "android", "worker", "harness"]
+  "exclude": ["node_modules", "babel.config.js", "metro.config.js", "jest.config.js", "dist", "ios", "android", "worker", "harness"]
 }

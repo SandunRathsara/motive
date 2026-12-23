@@ -55,8 +55,9 @@
     "lint": "eslint .",
     "test": "jest",
     "architecture": "node scripts/check-architecture.mjs",
+    "harness": "npm --prefix harness run harness --",
     "test:e2e": "maestro test .maestro",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run architecture && npm --prefix worker run verify && npm run test:e2e"
+    "verify": "npm run typecheck && npm run lint && npm test && npm run architecture && npm --prefix worker run verify && npm --prefix harness run verify && npm run test:e2e"
   },
   "private": true
 }

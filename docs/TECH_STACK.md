@@ -268,7 +268,7 @@ Open gates requiring a record before implementation:
 
 ## 7. Quality gates
 
-`package.json` owns the executable commands. `verify` runs the following five gates in order and stops at the first failure; absence or non-execution of a gate is not a pass.
+`package.json` owns the executable commands. `verify` runs the following gates in order and stops at the first failure; absence or non-execution of a gate is not a pass.
 
 | Gate | Required scope |
 |---|---|
@@ -276,6 +276,7 @@ Open gates requiring a record before implementation:
 | `lint` | Expo ESLint configuration plus `no-console` (only `lib/logger.ts` is exempt) and a JSX `style` attribute ban. |
 | `test` | Jest and React Native Testing Library for changed logic and important component behavior. |
 | `architecture` | Repeatable checks for forbidden imports, store placement, provider SDK leakage, and inline styles. |
+| `worker` / `harness` | `npm --prefix worker run verify` and `npm --prefix harness run verify`: each project's own typecheck, lint and tests. They have their own lockfiles and resolve Zod and ESLint from the root install. |
 | `test:e2e` | `maestro test .maestro`, iOS simulator only; native HealthKit paths also require real-device verification. |
 
 - Tests are colocated as `*.test.ts(x)` (ARCHITECTURE §2); `jest.config.js` discovers both extensions. Migration tests use Node's built-in `node:sqlite` through `lib/persistence/testing/node-executor.ts`, with no added SQL-engine dependency; this adapter is test-only.
