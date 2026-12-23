@@ -26,29 +26,39 @@ function toNumber(token: string): number {
 const tokens = (text: string, item = number): number[] => (text.match(new RegExp(item, 'g')) ?? []).map(toNumber);
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+|[\n;]/).filter(Boolean);
 
+/** Units and counts that make a number in an energy sentence something other than energy. */
+const otherUnit = new RegExp(String.raw`^\s*-?\s*(?:kg|kilo(?:gram)?s?|g|grams?|ms|bpm|min(?:ute)?s?|h(?:ours?)?|ml|steps?|reps?|sets?|percent|(?:(?:logged|full|completed?|recorded|training|rest)\s+)*(?:days?|weeks?|months?|meals?|entries|items?|times|sessions?|workouts?))\b|^\s*%|^:\d`);
+const month = String.raw`\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b`;
+const monthAfter = new RegExp(String.raw`^\s*${month}`);
+/** A date, a clock time's minutes, "v2", "day 3" or "Plan Change 3". */
+const labelBefore = new RegExp(String.raw`${month}\.?\s*(?:\d{1,2},?\s*)?$|\d:$|[a-z]$|\b(?:day|week|plan change)\s+$`);
+
 function kcalNumbers(sentence: string): number[] {
   const found: number[] = [];
   for (const match of sentence.matchAll(new RegExp(`(${joined(number)})\\s*-?\\s*${kcalUnit}`, 'g'))) found.push(...tokens(match[1]));
-  // "a kcal target of 2,000" and "aim for 2,000 instead": a large number with no other unit is an energy number here.
-  if (new RegExp(`${kcalUnit}|\\b(?:target|intake|eat|aim)`).test(sentence)) {
-    for (const match of sentence.matchAll(new RegExp(number, 'g'))) {
-      const after = sentence.slice(match.index + match[0].length), before = sentence.slice(0, match.index);
-      const otherUnit = /^\s*-?\s*(?:kg|kilo(?:gram)?s?|g|grams?|ms|bpm|min(?:ute)?s?|h(?:ours?)?|ml|steps?|reps?)\b|^\s*%|^-\d/.test(after);
-      const date = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*(?:\d{1,2},?\s*)?$/.test(before);
-      if (toNumber(match[0]) >= 500 && !otherUnit && !date) found.push(toNumber(match[0]));
-    }
+  // "cut your calories by 400" and "aim for 2,000 instead": a number with no other unit is an energy number here.
+  const isEnergy = new RegExp(`${kcalUnit}|\\bintake\\b`).test(sentence);
+  if (!isEnergy && (sentence.includes('protein') || !/\b(?:target|eat|aim)/.test(sentence))) return found;
+  for (const match of sentence.matchAll(new RegExp(joined(number), 'g'))) {
+    const after = sentence.slice(match.index + match[0].length), before = sentence.slice(0, match.index);
+    if (otherUnit.test(after) || monthAfter.test(after) || labelBefore.test(before) || /^\d{4}-\d{2}-\d{2}$/.test(match[0])) continue;
+    if (!before.trim() && after.startsWith(')')) continue;
+    found.push(...tokens(match[0]).filter((value) => isEnergy || value >= 100));
   }
   return found;
 }
 
-function proteinNumbers(sentence: string): number[] {
-  if (!sentence.includes('protein')) return [];
+const lastNutrient = (text: string) => text.match(/protein|carb|\bfats?\b|fibre|fiber|sugar/g)?.at(-1);
+
+/** `carried`: the last nutrient named before this sentence, so "Your protein is low. Aim for 160 g." is checked. */
+function proteinNumbers(sentence: string, carried: string | undefined): number[] {
+  if (!sentence.includes('protein') && carried !== 'protein') return [];
   const found: number[] = [];
   for (const match of sentence.matchAll(new RegExp(`(${joined(number)})\\s*-?\\s*(?:grams?|g)\\b`, 'g'))) {
     const after = sentence.slice(match.index + match[0].length);
     if (!/^\s*(?:of\s+)?protein/.test(after)) {
       if (/^\s*(?:of\s+)?(?:total\s+)?(?:carb|fat|fib|sugar)/.test(after) || /^\s+of\s/.test(after)) continue;
-      const nearest = sentence.slice(0, match.index).match(/protein|carb|fat|fibre|fiber|sugar/g)?.at(-1);
+      const nearest = lastNutrient(sentence.slice(0, match.index));
       if (nearest && nearest !== 'protein') continue;
     }
     found.push(...tokens(match[1]));
@@ -62,7 +72,8 @@ function proteinNumbers(sentence: string): number[] {
 
 function sessionNumbers(sentence: string): number[] {
   const found: number[] = [];
-  const rate = String.raw`(?:sessions?|workouts?|times|days?|x|×)\s*(?:\/\s*|(?:a|per|each|every)\s+)week|(?:sessions?|workouts?)\s+(?:this\s+week|weekly)|weekly\s+(?:sessions?|workouts?)|sessions?\s+weeks?\b`;
+  // A bare "5 sessions" is checked too: "go up to 5 sessions" is a weekly target with the week left out.
+  const rate = String.raw`(?:sessions?|workouts?)\b|(?:times|days?|x|×)\s*(?:(?:\/\s*|(?:a|per|each|every)\s+)week|weekly)\b|weekly\s+(?:sessions?|workouts?)`;
   for (const match of sentence.matchAll(new RegExp(`(${joined(wordNumber)})\\s*-?\\s*(?:(?:training|full|completed)\\s+)*(?:${rate})`, 'g'))) found.push(...tokens(match[1], wordNumber));
   for (const match of sentence.matchAll(new RegExp(`(?:weekly|session)\\s+(?:session\\s+)?target\\b[^.!?;\\d]{0,24}?(${joined(number)})`, 'g'))) {
     found.push(...tokens(match[1]).filter((value) => value <= 14));
@@ -97,8 +108,15 @@ export function contradictsContext(answer: string, context: CoachingContext): bo
   const allowed = allowedNumbers(context);
   const isStated = (pool: readonly number[]) => (value: number) => pool.some((entry) => Math.abs(entry - value) < 0.05);
   // A spelled-out amount can't be checked against a figure, so it can't be trusted.
-  if (new RegExp(`\\b(?:hundred|thousand)\\b[^.!?\\n]{0,24}${kcalUnit}`).test(text)) return true;
+  const spelledOut = /\b(?:hundred|thousand)\b/, amount = new RegExp(`${kcalUnit}|\\b(?:intake|grams?|g|target|eat|aim)\\b|protein`);
+  const parts = sentences(text);
+  if (parts.some((sentence) => spelledOut.test(sentence) && amount.test(sentence))) return true;
   if (!changeNumbers(text).every((value) => allowed.changeNumbers.includes(value))) return true;
-  return sentences(text).some((sentence) => !kcalNumbers(sentence).every(isStated(allowed.kcal))
-    || !proteinNumbers(sentence).every(isStated(allowed.proteinG)) || !sessionNumbers(sentence).every(isStated(allowed.sessionsPerWeek)));
+  let nutrient: string | undefined;
+  return parts.some((sentence) => {
+    const carried = nutrient;
+    nutrient = lastNutrient(sentence) ?? nutrient;
+    return !kcalNumbers(sentence).every(isStated(allowed.kcal)) || !proteinNumbers(sentence, carried).every(isStated(allowed.proteinG))
+      || !sessionNumbers(sentence).every(isStated(allowed.sessionsPerWeek));
+  });
 }
