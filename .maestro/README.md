@@ -8,10 +8,6 @@ The session screen is now a chat, and the `train-*` flows and their subflows wer
 
 `verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**.
 
-## Verification-variant flows
-
-`verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't enter subfolders, so run them separately on a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`: `maestro test .maestro/verification`. `plan-change-lifecycle` covers a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now. It has not been run yet.
-
 ## Slice 8 safety flow (not run yet)
 
 `verification/safety.yaml` needs the verification build (`dev.motive.app.verification`). It sits in a subfolder so `npm run test:e2e` against the owner app skips it; run it with `maestro test .maestro/verification/safety.yaml`. It covers the fixture runner, and the seeded weight card through dismiss, relaunch, clear and raise again. The Call buttons, VoiceOver and the 200% text size need a real iPhone.
@@ -137,7 +133,7 @@ From slice 7 the build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`) instead of `COD
 
 Release embeds the bundle through Xcode's bundle phase. If Maestro reports a missing `testmanagerd` unix socket after a host sleep, shutdown/boot the simulator and wait for `bootstatus -b`; increasing driver timeout alone did not repair the stale socket.
 
-`smoke.yaml` launches with `clearState`, completes typed onboarding, taps Today → Train → Fuel → Coach → Today by accessible label, verifies Today targets, Train, Coach's explanations section and Fuel's placeholder, checks selected tab state, and rejects Recovery. The initial Today selector uses selected state because the native hierarchy contains duplicate header nodes; an index selector can tap the header instead of the tab.
+`smoke.yaml` launches with `clearState`, completes typed onboarding, taps Today → Train → Fuel → Coach → Today by accessible label, verifies Today targets, Train's templates, Fuel's empty day and Coach's explanations section, checks selected tab state, and rejects Recovery. The initial Today selector uses selected state because the native hierarchy contains duplicate header nodes; an index selector can tap the header instead of the tab.
 
 ## Simulator recovery evidence
 
@@ -155,7 +151,7 @@ Artifacts are local to `/tmp/motive-sim-evidence/`; destructive ad-hoc flows sta
 
 ## Verification-variant flows
 
-`.maestro/verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't descend into it, so run it on its own against a verification build:
+`.maestro/verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't descend into it, so run it on its own against a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`:
 
 ```sh
 maestro test .maestro/verification
@@ -164,5 +160,9 @@ maestro test .maestro/verification
 - `coach-chat.yaml`: consent, a cited answer ("chest day"), What the coach can see, an invalid answer, and revoking.
 - `coach-warning-sign.yaml`: "chest pain" without consent shows the Escalation Card, then a new thread.
 - `coach-why.yaml`: Why? → Ask the coach on slice 6's "Frequency Change down" scenario.
+- `plan-change-lifecycle.yaml`: a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now.
+- `nutrition-kcal-decrease.yaml`, `nutrition-mark-day.yaml`: see "Slice 10 nutrition flows".
+- `safety.yaml`: see "Slice 8 safety flow".
+- `food-*.yaml`: see "Slice 9 food capture".
 
 The scripted coach replaces the network only in this variant. It answers every question from the request's own figures; these phrases pick another outcome: `scripted timeout`, `scripted cap`, `scripted invalid`, `scripted escalation`, `scripted insufficient`. **None of these flows has been run yet.**
