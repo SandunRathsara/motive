@@ -11,7 +11,7 @@ export default function FoodReviewRoute() {
   const { kind, id, ask } = useLocalSearchParams<{ kind: string; id: string; ask?: string }>();
   const review = useFoodReview(kind === 'entry' ? 'entry' : 'draft', id);
   const consent = useConsent('foodRecognition');
-  const [asking, setAsking] = useState(ask === '1');
+  const [sheet, setSheet] = useState<'ask' | 'about' | null>(ask === '1' ? 'ask' : null);
   const leave = () => { if (router.canGoBack()) router.back(); else router.replace('/fuel'); };
   // Leaves only after the commit; the undo toast waits on the tabs (UX-12).
   const finish = async (commit: () => Promise<boolean>) => { if (await commit()) leave(); };
@@ -19,7 +19,7 @@ export default function FoodReviewRoute() {
     <FoodReviewTemplate model={review.model} actions={review.actions} confirming={review.closing} errorText={review.errorText}
       onConfirm={() => { void finish(review.confirm); }} onDone={leave}
       onDiscard={() => { void finish(review.discard); }} onDelete={() => { void finish(review.deleteEntry); }}
-      onEnableRecognition={() => setAsking(true)} />
-    {asking && <ConsentSheet model={consent} mode="ask" onClose={() => setAsking(false)} />}
+      onEnableRecognition={() => setSheet('ask')} onAboutAi={() => setSheet('about')} />
+    {sheet && <ConsentSheet model={consent} mode={sheet} onClose={() => setSheet(null)} />}
   </>;
 }

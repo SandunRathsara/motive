@@ -39,6 +39,16 @@ test('a choice that was not saved keeps the sheet open with its reason', async (
   expect(screen.getByText('Your choice wasn’t saved. Try again.')).toBeOnTheScreen();
 });
 
+test('the food AI label opens what is sent, with nothing to agree to or turn off (COACH-4)', async () => {
+  const onClose = jest.fn();
+  await render(<ConsentSheet model={model({ kind: 'foodRecognition', status: 'granted' })} mode="about" onClose={onClose} />);
+  expect(screen.getByRole('header', { name: 'Food recognition uses your data' })).toBeOnTheScreen();
+  for (const text of ['Anthropic', 'Data sent copy', 'Retention copy']) expect(screen.getByText(text)).toBeOnTheScreen();
+  expect(screen.queryByRole('button', { name: /turn o/i })).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 test('without a provider nothing can be agreed to, and changed terms are explained', async () => {
   await render(<ConsentSheet model={model({ status: 'termsChanged', terms: { ...terms, provider: null } })} mode="ask" onClose={jest.fn()} />);
   expect(screen.getByRole('button', { name: 'Agree and turn on' })).toBeDisabled();

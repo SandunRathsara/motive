@@ -19,6 +19,8 @@ appId: dev.motive.app.verification
       id: "food-confirm"
     timeout: 20000
 - assertVisible: "Check: portion guessed"
+# Recognized items carry the AI label (COACH-4).
+- assertVisible: "AI, uses your data"
 - assertVisible:
     id: "food-totals"
     text: "455 kcal · protein 9 g"
