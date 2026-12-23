@@ -1,0 +1,47 @@
+appId: dev.motive.app.verification
+---
+# Library photo → portion chip → Confirm, 6 taps and no typing (UX-3). Without a caption the fixture always answers
+# chicken curry (426 kcal) and rice (455 kcal), so doubling the rice gives 1,336 kcal.
+- launchApp:
+    clearState: true
+- addMedia:
+    - media/meal.png
+- runFlow: ../subflows/onboard.yaml
+- runFlow: ../subflows/enable-food-recognition.yaml
+# --- Asserted segment: exactly 6 taps. ---
+- tapOn:
+    id: "quick-add-food"
+- tapOn:
+    id: "food-library"
+# The system picker runs out of process and labels each photo "Photo, <date>"; the newest is the one just added.
+- extendedWaitUntil:
+    visible: "Photo, .*"
+    timeout: 20000
+- tapOn:
+    text: "Photo, .*"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "food-send"
+    timeout: 20000
+- tapOn:
+    id: "food-send"
+- extendedWaitUntil:
+    visible:
+      id: "food-confirm"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "2 portion of Rice"
+    direction: DOWN
+    centerElement: true
+- tapOn: "2 portion of Rice"
+- assertVisible:
+    id: "food-totals"
+    text: "1,336 kcal · protein .*"
+- tapOn:
+    id: "food-confirm"
+# --- End of the asserted segment. ---
+- assertVisible:
+    text: "Today"
+    selected: true
+- assertVisible: "1,336 kcal.*"

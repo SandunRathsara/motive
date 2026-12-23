@@ -31,5 +31,7 @@ appId: dev.motive.app
 # Reseeded app content must allow a new Profile and restart the version sequence.
 - runFlow: subflows/onboard.yaml
 - assertVisible: ".*starting estimate.*"
-- assertVisible: "Plan v1"
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
 - assertNotVisible: "Plan v2 · changed today"

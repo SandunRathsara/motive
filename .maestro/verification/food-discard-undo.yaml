@@ -1,0 +1,44 @@
+appId: dev.motive.app.verification
+---
+# Discard is one tap with a 5 s undo, and an undone discard brings the same draft back (FOOD-9, UX-12).
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- runFlow: ../subflows/enable-food-recognition.yaml
+- tapOn:
+    id: "quick-add-food"
+- tapOn:
+    id: "food-describe"
+- inputText: "a bowl of rice"
+- tapOn:
+    id: "food-send"
+- extendedWaitUntil:
+    visible:
+      id: "food-confirm"
+    timeout: 20000
+# Leave without confirming: the draft waits, and nothing counts yet.
+- tapOn:
+    id: "BackButton"
+- assertVisible: "1 meal to review"
+- assertNotVisible: "455 kcal.*"
+- tapOn:
+    id: "meals-to-review"
+- assertVisible:
+    id: "food-draft-row"
+# No assertion between the two taps: the toast lasts only 5 s.
+- tapOn:
+    id: "food-draft-discard"
+- tapOn:
+    id: "undo-button"
+- assertVisible:
+    id: "food-draft-row"
+# Left alone, the discard stands.
+- tapOn:
+    id: "food-draft-discard"
+- extendedWaitUntil:
+    notVisible:
+      id: "undo-button"
+    timeout: 10000
+- assertVisible: "Nothing logged yet today."
+- assertNotVisible:
+    id: "food-draft-row"

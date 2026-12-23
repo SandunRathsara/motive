@@ -1,0 +1,18 @@
+appId: dev.motive.app.verification
+---
+# Grants Food recognition from Settings, so a flow that counts taps doesn't also count the one-time consent.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Food recognition"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Food recognition"
+- scrollUntilVisible:
+    element: "Agree and turn on"
+    direction: DOWN
+- tapOn: "Agree and turn on"
+- assertNotVisible: "Agree and turn on"
+- tapOn:
+    id: "BackButton"
+- assertVisible:
+    id: "quick-add-food"

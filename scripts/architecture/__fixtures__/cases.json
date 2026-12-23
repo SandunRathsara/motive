@@ -88,6 +88,10 @@
     { "path": "features/workouts/workouts.progression.ts", "source": "import type { Health } from '@/features/health/health.types';", "rule": "progression-health" },
     { "path": "features/workouts/workouts.progression.ts", "source": "export { useSignals } from '@/features/health';", "rule": "progression-health" },
     { "path": "features/workouts/workouts.progression.test.ts", "source": "import { getTrendWeight } from '../health';", "rule": "progression-health" },
-    { "path": "features/workouts/workouts.progression.recommend.ts", "source": "const load = import('@/features/health');", "rule": "progression-health" }
+    { "path": "features/workouts/workouts.progression.recommend.ts", "source": "const load = import('@/features/health');", "rule": "progression-health" },
+    { "path": "components/Capture.ts", "source": "import * as ImagePicker from 'expo-image-picker';", "rule": "import-boundary" },
+    { "path": "app/capture.ts", "source": "import { ImageManipulator } from 'expo-image-manipulator';", "rule": "import-boundary" },
+    { "path": "features/food/services/food.ts", "source": "import { fixtureRecognition } from './recognition-fixture';", "rule": "recognition-fixture" },
+    { "path": "features/food/index.ts", "source": "export { fixtureRecognition } from './services/recognition-fixture';", "rule": "recognition-fixture" }
   ]
 }

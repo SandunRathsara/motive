@@ -11,8 +11,12 @@ appId: dev.motive.app
     selected: true
 - assertVisible: "Your targets"
 - assertVisible: ".*starting estimate.*"
-- assertVisible: "Plan v1"
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
 - assertVisible: "Add set"
+- assertVisible:
+    id: "quick-add-food"
 - assertNotVisible: "MOTIVE · RECOVERY"
 - assertVisible: "Train"
 - tapOn: "Train"
@@ -29,8 +33,11 @@ appId: dev.motive.app
 - assertVisible:
     text: "Fuel"
     selected: true
-- assertVisible: "Your food journal is coming next. Nothing to log here just yet."
-- assertVisible: "Not built yet"
+# Fuel is the real S7 screen; the capture flows run on the verification variant (.maestro/verification/food-*.yaml).
+- assertVisible: "Nothing logged yet today."
+- assertVisible:
+    id: "fuel-add-food"
+- assertNotVisible: "Not built yet"
 - assertNotVisible: "MOTIVE · RECOVERY"
 - assertVisible: "Coach"
 - tapOn: "Coach"

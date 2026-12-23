@@ -1,0 +1,40 @@
+appId: dev.motive.app.verification
+---
+# Declining the consent keeps the draft, sends nothing, and offers Enable recognition instead of Retry (FOOD-2).
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn:
+    id: "quick-add-food"
+- tapOn:
+    id: "food-describe"
+- inputText: "a bowl of rice"
+- tapOn:
+    id: "food-send"
+- scrollUntilVisible:
+    element: "Not now"
+    direction: DOWN
+- tapOn: "Not now"
+- assertVisible: "Waiting for food recognition"
+- assertVisible:
+    id: "food-enable"
+- assertNotVisible:
+    id: "food-retry"
+- assertNotVisible:
+    id: "food-confirm"
+- tapOn:
+    id: "food-done"
+- assertVisible: "1 meal to review"
+- assertNotVisible: "455 kcal.*"
+# Agreeing later sends the waiting draft by itself.
+- tapOn:
+    id: "meals-to-review"
+- tapOn:
+    id: "food-draft-enable"
+- scrollUntilVisible:
+    element: "Agree and turn on"
+    direction: DOWN
+- tapOn: "Agree and turn on"
+- extendedWaitUntil:
+    visible: ".*Ready to review.*"
+    timeout: 20000

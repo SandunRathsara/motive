@@ -13,6 +13,11 @@ appId: dev.motive.app
 - runFlow: subflows/log-three-squat-sets.yaml
 - runFlow: subflows/finish-session.yaml
 - tapOn: "Done"
+- scrollUntilVisible:
+    element:
+      id: "today-training-action"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "today-training-action"
 - assertVisible:
@@ -22,14 +27,20 @@ appId: dev.motive.app
     id: "next-set-chip"
 - assertVisible: "1 of 14 sets"
 - launchApp
-# --- Asserted segment: at most 3 taps (this uses 2), no keyboard at any point. ---
+- scrollUntilVisible:
+    element:
+      id: "today-training-action"
+    direction: DOWN
+    centerElement: true
 - assertVisible:
     id: "today-training-action"
     text: "Resume Full Body"
+# --- Asserted segment: at most 3 taps (this uses 2), no keyboard at any point. ---
+# The docked Set control resumes the session, so the segment needs no scroll.
 - assertNotVisible:
     id: "inputView"
 - tapOn:
-    id: "today-training-action"
+    id: "quick-add-set"
 - assertVisible:
     id: "next-set-chip"
     text: ".*recommended.*"
