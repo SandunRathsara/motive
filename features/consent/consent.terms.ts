@@ -29,7 +29,7 @@ const uses: Record<ConsentKind, { dataVersion: number; dataSent: string; without
   },
   aiCoach: {
     dataVersion: 1,
-    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily totals for weight, sleep, HRV, resting heart rate, food and training; food items and sets from the last 7 days or that the answer cites; your Goal, targets and age in years; and the plan change you ask about. Never photos, names or raw Apple Health samples.',
+    dataSent: 'Your question and up to 6 earlier messages from the thread; 28 days of daily totals for weight, sleep, HRV, resting heart rate, food and training; food items and sets from the last 7 days or that the answer cites; your Goal, targets, weekly sessions and age in years; your estimated energy expenditure, how closely you followed your targets and your last weekly review; and the plan change you ask about with its evidence. Never photos, names or raw Apple Health samples.',
     withoutIt: 'Coach still explains plan changes with Motive’s own rules, on this iPhone and offline.',
   },
 };

@@ -53,13 +53,19 @@ export function createProxyTransport(deps: ProxyTransportDependencies): ProxyTra
     try { return await work; } catch { throw new ProxyError('unauthorized'); }
   };
 
+  const requireConsent = async (use: ProxyUse | null) => {
+    if (use && !await deps.consentGranted(use).catch(() => false)) throw new ProxyError('consentRequired');
+  };
+
   async function attempt(call: Call, bodyHash: string, signal: AbortSignal): Promise<unknown> {
-    // Checked before every signature, so a revoke also stops the clock-skew retry.
-    if (call.use && !await deps.consentGranted(call.use).catch(() => false)) throw new ProxyError('consentRequired');
+    // Before every signature, so a revoke also stops the clock-skew retry.
+    await requireConsent(call.use);
     const nonce = await keyed(deps.key.nonce());
     if (signal.aborted) throw new ProxyError('cancelled');
     const timestamp = String(deps.now() + clockOffsetMs);
     const signature = await keyed(deps.key.sign(canonicalRequest({ method: call.method, path: call.path, bodyHash, timestamp, nonce })));
+    // Again last thing: a revoke committed while the key was signing must win.
+    await requireConsent(call.use);
     if (signal.aborted) throw new ProxyError('cancelled');
     let ok: boolean;
     let text: string;
@@ -118,7 +124,7 @@ export function createProxyTransport(deps: ProxyTransportDependencies): ProxyTra
 
   return {
     async send({ use, path, body, maxBytes, timeoutMs, signal }) {
-      if (deps.provider === null) throw new ProxyError('notConfigured');
+      if (deps.provider === null || !origin) throw new ProxyError('notConfigured');
       if (new TextEncoder().encode(body).length > maxBytes) throw new ProxyError('payloadTooLarge');
       return run({ method: 'POST', path, body, use, timeoutMs, signal });
     },

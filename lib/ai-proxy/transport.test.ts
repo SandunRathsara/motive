@@ -102,11 +102,18 @@ test('a second clock skew is reported, and a revoke between attempts stops the r
   await expect(transport.send(request)).rejects.toMatchObject({ code: 'clockSkew' });
   expect(fetch).toHaveBeenCalledTimes(2);
 
-  const consentGranted = jest.fn(async () => false).mockResolvedValueOnce(true);
+  const consentGranted = jest.fn(async () => false).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
   const revoked = setup({ consentGranted });
   revoked.fetch.mockResolvedValue(reply({ error: 'clockSkew', serverTimeMs: now + 300_000 }, false));
   await expect(revoked.transport.send(request)).rejects.toMatchObject({ code: 'consentRequired' });
   expect(revoked.fetch).toHaveBeenCalledTimes(1);
+});
+
+test('a revoke while the key is signing stops the send', async () => {
+  const { transport, fetch, signer } = setup({ consentGranted: jest.fn(async () => false).mockResolvedValueOnce(true) });
+  await expect(transport.send(request)).rejects.toMatchObject({ code: 'consentRequired' });
+  expect(signer).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('timeout, caller abort and delete-all each end a hanging request with their own code', async () => {

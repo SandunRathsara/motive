@@ -198,7 +198,7 @@ Open gates requiring a record before implementation:
   - **Delete-all (decision 7; clarifies PHR-1):** delete-all cancels proxy requests, destroys the key and marker, and verifies both are gone before reporting success. The next use of the key creates a new one, which is Not enrolled.
   - **Enrollment values:** Share public key gives the base64 DER SubjectPublicKeyInfo on one line; the fingerprint is the SHA-256 of those DER bytes.
   - **Requests:** the check is a signed `GET` with an empty body; recognition and coaching are signed JSON `POST`s. Nonces are 32 lowercase hex characters. The origin must be `https` with no path, and redirects are refused. A clock-skew rejection is retried once on the server's time. App-side limits: 10 s for the check, 45 s for recognition, 70 s for coaching.
-  - **Order of refusals on the device:** provider or address missing (`notConfigured`), size, then consent, checked before every signature including the retry.
+  - **Order of refusals on the device:** provider or address missing (`notConfigured`), size, then consent, checked before every signature (the retry included) and again just before the request leaves.
   - **Consent storage:** migration v7 adds the append-only `consent` table; triggers refuse updates and deletes. A revoke appends a copy of the grant with its revocation time. The full history is exported as `consents` v1.
 
 ### FR-1: Food recognition pipeline and provider-selection benchmark
