@@ -30,9 +30,13 @@
     "features/safety/services/load-verification-tools.ts": "export const tools: typeof import('./verification-tools') | null = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? require('./verification-tools') : null;",
     "features/health/verification.ts": "export const createHealthRepository = () => {};",
     "features/safety/verification.ts": "import { createHealthRepository } from '@/features/health/verification'; export const safetyScenarios = [];",
-    "features/coach/services/send.ts": "import { checkText, type EscalationAction } from '@/features/safety';"
+    "features/coach/services/send.ts": "import { checkText, type EscalationAction } from '@/features/safety';",
+    "features/coach/services/coaching.ts": "export const service = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? (require('./scripted-coaching') as typeof import('./scripted-coaching')).scripted : null;"
   },
   "violations": [
+    { "path": "features/coach/services/coaching.ts", "source": "import { scripted } from './scripted-coaching';", "rule": "scripted-coach" },
+    { "path": "features/coach/services/coach.ts", "source": "const { scripted } = require('./scripted-coaching');", "rule": "scripted-coach" },
+    { "path": "features/coach/index.ts", "source": "export { scripted } from './services/scripted-coaching';", "rule": "scripted-coach" },
     { "path": "app/private.ts", "source": "import { useHealth } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },
     { "path": "app/contract.ts", "source": "import type { Health } from '@/features/health/health.types';", "rule": "import-boundary" },
     { "path": "components/PrivateType.ts", "source": "import type { Health } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },

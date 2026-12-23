@@ -44,8 +44,9 @@ appId: dev.motive.app
 - assertVisible:
     text: "Coach"
     selected: true
-- assertVisible: "Your coaching space is coming next. We’ll take it one step at a time."
-- assertVisible: "Not built yet"
+- assertVisible: "AI, uses your data"
+- assertVisible: "Your Plan Changes, explained"
+- assertVisible: "No Plan Changes to explain yet. They appear after your weekly reviews."
 - assertNotVisible: "MOTIVE · RECOVERY"
 - tapOn: "Today"
 - assertVisible:

@@ -24,6 +24,9 @@ const SHARE_ADAPTER = 'features/data/services/share.ts';
 // docs/ARCHITECTURE.md §4, BUILD-1: synthetic food answers, reached only through the variant test in recognition.ts.
 const RECOGNITION_FIXTURE = 'features/food/services/recognition-fixture.ts';
 const RECOGNITION_FIXTURE_USERS = ['features/food/services/recognition.ts', 'features/food/verification.ts', 'features/food/verification.test.ts'];
+// docs/ARCHITECTURE.md §4; slice 11 (D5): the scripted coach has one importer, which must not import it statically.
+const SCRIPTED_COACH = /^features\/coach\/services\/scripted-coaching(?:\.ts)?$/;
+const COACH_COMPOSITION = 'features/coach/services/coaching.ts';
 // TECH_STACK §6 AI-1: only the Worker talks to a model provider or FoodData Central, so their hosts never appear in the app.
 const PROVIDER_HOST = /\b(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.nal\.usda\.gov)\b/i;
 // TECH_STACK §6 AI-1: one validated wrapper reaches the signing key.
@@ -137,6 +140,10 @@ export function checkArchitecture(root = process.cwd()) {
         && !/^features\/safety\/.*\.test\.ts$/.test(relative) && !relative.startsWith('features/verification/')
         && !(relative === SAFETY_VERIFICATION_LOADER && ts.isConditionalExpression(node.parent) && node.parent.whenTrue === node && node.parent.condition.getText(source) === VARIANT_TEST)) {
         add(node, 'verification-only', `Load '${specifier}' only through ${SAFETY_VERIFICATION_LOADER}, behind the inlined variant check.`, 4);
+      }
+      if (SCRIPTED_COACH.test(target ?? '') && relative !== 'features/coach/services/coaching.test.ts'
+        && (relative !== COACH_COMPOSITION || (!typeOnly && !ts.isCallExpression(node)))) {
+        add(node, 'scripted-coach', `The scripted coach is reachable only from ${COACH_COMPOSITION}, by a require behind the variant test.`, 4);
       }
       // docs/ARCHITECTURE.md §4: enforce the importer/dependency table, including type-only contracts.
       let forbidden = false;

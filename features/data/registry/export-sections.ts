@@ -7,6 +7,7 @@ import { exerciseLibraryExportSection, trainingLogExportSection } from '@/featur
 import { consentExportSection } from '@/features/consent';
 import { safetyExportSection } from '@/features/safety';
 import { foodExportSection } from '@/features/food';
+import { coachExportSection } from '@/features/coach';
 import { resolvedPlanExportSection } from '../services/plan-export-section';
 
 /** Later slices register their feature-owned sections here. */
@@ -21,6 +22,7 @@ export const exportSections: readonly ExportSection[] = [
   nutritionExportSection,
   safetyExportSection,
   foodExportSection,
+  coachExportSection,
 ];
 
 /** Only migration bookkeeping may be excluded, with an explicit reason. */

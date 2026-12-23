@@ -1,4 +1,5 @@
 import { trainingVerificationScenarios } from '@/features/workouts/verification';
+import { coachVerificationScenarios } from '@/features/coach/verification';
 import { foodVerificationScenarios, seedFoodEntries } from '@/features/food/verification';
 import { createNutritionScenarios } from '@/features/nutrition/verification';
 import { safetyScenarios } from '@/features/safety/verification';
@@ -10,4 +11,5 @@ export const verificationScenarios: readonly VerificationScenario[] = [
   ...safetyScenarios,
   ...foodVerificationScenarios,
   ...createNutritionScenarios(seedFoodEntries),
+  ...coachVerificationScenarios,
 ];

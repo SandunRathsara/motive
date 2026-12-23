@@ -1,0 +1,77 @@
+appId: dev.motive.app.verification
+---
+# Verification build only: the scripted coach answers (slice 11 D5), so nothing leaves the simulator.
+# Consent → ask → citation chip; "chest day" is an ordinary question; revoking stops the coach and keeps the history.
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn:
+    id: "tab-coach"
+- assertVisible: "Your Plan Changes, explained"
+- assertVisible: "AI Coach is off. Turn it on to ask questions."
+- tapOn:
+    id: "coach-composer"
+- inputText: "Is chest day on track?"
+- tapOn:
+    id: "coach-send"
+# Nothing is sent before consent; Not now keeps the draft.
+- assertVisible: "Turn on AI Coach?"
+- tapOn: "Not now"
+- assertNotVisible:
+    id: "coach-answer"
+- tapOn:
+    id: "coach-send"
+- scrollUntilVisible:
+    element: "Agree and turn on"
+    direction: DOWN
+- tapOn: "Agree and turn on"
+- tapOn:
+    id: "coach-send"
+- extendedWaitUntil:
+    visible: "Your plan is 4 sessions per week.*"
+    timeout: 10000
+- tapOn: "Source: Plan v1"
+- assertVisible: "These are the values in your record now."
+- assertVisible: "Weekly sessions.*"
+- tapOn: "Back"
+- scrollUntilVisible:
+    element: "AI, uses your data"
+    direction: UP
+- tapOn: "AI, uses your data"
+- assertVisible: ".*Is chest day on track.*"
+- tapOn: "Back"
+# A failure shows its plain reason, never an invented answer.
+- tapOn:
+    id: "coach-composer"
+- inputText: "scripted invalid"
+- tapOn:
+    id: "coach-send"
+- extendedWaitUntil:
+    visible: "The coach’s answer didn’t match your data, so it isn’t shown."
+    timeout: 10000
+- hideKeyboard
+- tapOn:
+    id: "tab-index"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "AI Coach"
+    direction: DOWN
+- tapOn: "AI Coach"
+- assertVisible: "Turn off AI Coach?"
+- tapOn: "Turn off"
+- scrollUntilVisible:
+    element: "What the coach can see"
+    direction: DOWN
+- tapOn: "What the coach can see"
+- assertVisible: "Nothing has been sent since Motive was opened.*"
+- tapOn: "Settings"
+- tapOn: "Back"
+- tapOn:
+    id: "tab-coach"
+- assertVisible: "AI Coach is off. Turn it on to ask questions."
+- scrollUntilVisible:
+    element: "Your Plan Changes, explained"
+    direction: UP
+- scrollUntilVisible:
+    element: "Your plan is 4 sessions per week.*"
+    direction: DOWN

@@ -66,6 +66,10 @@ export default function RootLayout() {
     <Stack.Screen name="plan/[number]" options={{ title: 'Plan Change' }} />
     <Stack.Screen name="food/add" options={{ title: 'Add food' }} />
     <Stack.Screen name="food/[kind]/[id]" options={{ title: 'Meal' }} />
+    <Stack.Screen name="coach/thread" options={{ title: 'Conversation' }} />
+    <Stack.Screen name="coach/threads" options={{ title: 'Earlier conversations' }} />
+    <Stack.Screen name="coach/context" options={{ title: 'What the coach can see' }} />
+    <Stack.Screen name="coach/source" options={{ title: 'Source' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
     <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />

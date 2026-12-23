@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
+import { ConsentSettings } from '@/components/organisms/ConsentSettings';
 import { SettingsTemplate } from '@/components/templates/SettingsTemplate';
 import { useDataExport, useDeleteAllData, useEraseLifecycle, useFaultInjection } from '@/features/data';
+import { useConsent } from '@/features/consent';
 import { useCurrentPlan } from '@/features/plan';
 import { useNutritionStatus } from '@/features/nutrition';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
@@ -25,6 +27,7 @@ export default function SettingsRoute() {
   const scenarios = useVerificationScenarios();
   const seed = useWeightSeed();
   const foodConsent = useConsent('foodRecognition');
+  const coachConsent = useConsent('aiCoach');
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending} estimateReviewed={estimateReviewed}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
@@ -32,6 +35,8 @@ export default function SettingsRoute() {
     profile={{ onOpen: () => router.push('/settings/profile') }}
     aiAndConsents={<>
       <ConsentSettings model={foodConsent} />
+      <ConsentSettings model={coachConsent} />
+      <SettingsRow label="What the coach can see" navigation onPress={() => router.push('/coach/context')} />
       <SettingsRow label="AI proxy" navigation onPress={() => router.push('/settings/proxy')} />
     </>}
     data={{ exportModel, deleteModel, busy: lifecycle.phase !== 'ready',
