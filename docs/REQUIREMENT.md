@@ -80,7 +80,7 @@ The top principle is **minimal, extremely fast, user-friendly required input.** 
 | UX-9 | Required fields | Only the minimum: load and reps for a set; one photo or one sentence for a meal | — |
 | UX-10 | Interruptions | No blocking modals during an active workout; logging never needs a completed form | — |
 | UX-11 | Cognitive load | One primary action per screen; ≤ 5 visible choices at any decision point | — |
-| UX-12 | Recovery from error | A saved set or entry can be undone in ≤ 1 tap, with no confirmation dialog | — |
+| UX-12 | Recovery from error | A saved set or entry can be undone in ≤ 1 tap, with no confirmation dialog. For food, that covers Confirm, a deleted entry and a discarded draft (FOOD-9) | — |
 | UX-13 | Coach output | One recommendation slot on Today; chat answers ≤ about 80 words with one next step; no notifications in Phase 1 | — |
 | UX-14 | Latency feel | Every tap gives visible feedback within 100 ms. Nothing is labelled saved before the local commit (§5.10) | — |
 
@@ -118,8 +118,8 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
 
 - **TODAY-1** Today shows:
   - the date;
-  - kcal consumed against the target and protein against the floor, as partial totals when an item's nutrients are unknown (FOOD-4);
-  - "N meals to review" and a pending-review flag on the day while any Food Draft is pending;
+  - kcal consumed against the target and protein against the floor, as partial totals when an item's nutrients are unknown (FOOD-4). Protein comes first and counts up to its floor ("38 g to go", then "floor reached"). kcal reads as a target to land near ("620 kcal left", "150 kcal over"), in neutral wording and color (§11 item 8);
+  - "N meals to review", counting every pending Food Draft from any day, and a pending-review flag on the day while one of its own drafts is pending;
   - the next Session Template in the rotation with a one-tap **Start** in the bottom third, or **Resume** for an active session;
   - at most **one coaching recommendation slot**;
   - at most **one trend line** (SIG-10);
@@ -212,6 +212,7 @@ _Decided in: [Training adaptation and readiness rules](https://github.com/Sandun
   - **Without recognition consent:** drafts are saved but never sent. They stay pending with a prompt to enable recognition instead of Retry. Phase 1 has no consent-free path to a Food Entry.
   - **Counting:** a Food Draft never counts toward intake. A day with a pending draft is flagged as pending review, never shown as complete.
   - Drafts never expire.
+  - The day a draft or entry belongs to follows its meal time, under the 04:00 boundary.
 - **FOOD-3** **Recognized items** show:
   - name and preparation;
   - portion in human units with grams or ml beneath;
@@ -237,13 +238,16 @@ _Decided in: [Training adaptation and readiness rules](https://github.com/Sandun
   - The Food Entry reopens in the same review screen with all edits, slot and time.
   - Its photo is already deleted (PHR-1), so there is no photo re-recognition. Clarification sentences work online, and stored alternatives allow identity swaps offline.
   - Deleting a Food Entry has a 5 s undo. Discarding a draft is one tap with a 5 s undo, and the photo is deleted when the undo window closes.
+  - Confirm also has a 5 s undo, which turns the entry back into the same draft. The photo is therefore deleted when that window closes, not at the tap. If the app is closed inside a window, the next launch finishes the deletion.
 - **FOOD-10** **Provenance** on every Food Entry (kept in the export):
   - capture type (photo or sentence);
   - the original sentence or caption;
   - per-item assumptions and a user-edited flag;
   - the permanent FDC snapshot per item: FDC ID, data type, publication version, nutrient values per 100 g and gram conversion (FR-1).
-- **FOOD-11** **Fuel day view:** pending drafts first, then Food Entries grouped by Meal Slot, with running totals and the remaining kcal.
+- **FOOD-11** **Fuel day view:** pending drafts first, then Food Entries grouped by Meal Slot, with running totals and the remaining kcal. The totals use TODAY-1's framing: the protein floor first, kcal as a target to land near.
 - **FOOD-12** Food text (descriptions, captions, clarifications) is checked on the device for Warning Signs (SAFE-3). On a match the draft still saves, and the card appears next to it.
+  - The matched text is still sent for recognition, under the same consent as any other food text, because recognition gives no advice. This differs from chat, where a matched message isn't sent (SAFE-4). "That's not what I meant" only records the override.
+  - Text is checked before it is sent. If the check itself can't run, the draft stays saved and isn't sent.
 
 _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/issues/8); [Food recognition provider selection](https://github.com/SandunRathsara/motive/issues/16); [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9)._
 
@@ -499,6 +503,7 @@ _Decided in: [Safety escalation triggers and detection](https://github.com/Sandu
 - **DATA-7** **No third-party analytics or crash SDK.** Release logs never contain health values, food text, chat content or file paths.
 - **DATA-8** **Gate Metrics and the Phase 1 report:**
   - A small on-device table records only event type, duration, build and timestamp for: Active Input Time per food entry, recognition wait, set-logging duration, and unclean exits. Never health values, food text or chat.
+  - Food event types also say how the entry was captured and corrected: photo or sentence, with 0, 1 or 2+ corrections, or **resumed**. A correction is a changed item: a portion, an identity, an added or removed item, or a clarified or dropped fragment. Resumed means a draft that was ready for review was left and confirmed later. Attempts ended by the 45 s limit or by an error have their own event types and don't enter the recognition-wait figures.
   - A Settings screen reports these figures with medians and p90 (nearest-rank; "—" below 5 samples, always with the count), plus p95 for recognition wait because §10b gates it. Figures are per event type, across all builds by default with per-build counts and a single-build filter.
   - It is on in every Phase 1 build, included in the export and erased by delete-all.
 - **DATA-9** **Settings** contains:
@@ -551,7 +556,7 @@ The entities below are indicative. Exact schemas are defined by each slice spec 
 - **Set Entry:** session, Template Exercise, exercise, index, type (working / warmup), load kg (null for bodyweight), reps, committed at, edited at.
 
 _Decided in: [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23)._
-- **Food Draft:** capture type, sentence or caption, photo reference, meal time, revision, recognition state, grounded line items.
+- **Food Draft:** capture type, sentence or caption, Describe it text, photo reference, meal time, Meal Slot, revision, recognition state, any Warning Sign match, grounded line items and unresolved fragments.
 - **Food Entry / Food Item:** day, Meal Slot, meal time, provenance (FOOD-10), items with portion, assumptions, user-edited flag, FDC snapshot, up to 3 alternatives.
 - **Logged Day status:** day, user mark (not fully logged / confirmed complete), probably-incomplete flag.
 - **Health Sample:** the HK-1 provenance DTO. **Signal Availability** and **sync anchors** per type.
@@ -665,7 +670,7 @@ Each item lists what is already fixed. Nothing here may be decided by guessing d
 5. **Emergency region:** the country for `[EMERGENCY]` and `[CRISIS]`, with numbers checked against an official source (Safety slice).
 6. ~~Model provider~~ decided: Anthropic, by the owner, ahead of the FR-1 benchmark and coaching bake-off, which remain to be run (COACH-8; AI-1 amendment, AI proxy slice, issue #25).
 7. ~~HealthKit library~~ decided: a custom local Swift Expo module, `modules/motive-healthkit` (`MotiveHealthKit`), under HK-2 (`docs/TECH_STACK.md` §6; Health Signals slice, issue #21). Real-device verification remains required.
-8. **Constraint framing:** whether the protein floor or the kcal target reads as the harder constraint when both are missed (Food capture and recognition slice).
+8. ~~Constraint framing~~ decided: the protein floor reads as the harder constraint ("N g to go"), and kcal is a target to land near. Over target reads as a neutral "N kcal over", never in red, and eating under target is never framed as a win (TODAY-1, FOOD-11; Food capture and recognition slice, issue #27).
 
 **Outside this contract:**
 9. **Name:** "Motive" is a placeholder, and naming happens elsewhere.

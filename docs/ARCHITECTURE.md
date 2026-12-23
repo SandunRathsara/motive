@@ -117,6 +117,9 @@ Additional rules:
 - Nutrition, workouts and onboarding use the `plan` public contract. The `plan` feature imports none of them ([Slice 4](https://github.com/SandunRathsara/motive/issues/22)).
 - Plan Change kinds plug in through `lib/contracts/plan-change.ts`. `features/reviews` registers the kinds exported by workouts and nutrition with `plan`, and is the only feature that imports all three.
 - `features/ai-proxy` composes the one signing transport with the consent check. Food and coach get their services from its public `createRecognitionService()` and `createCoachingService()`, and never build a transport. `lib/ai-proxy` takes consent as an injected function because lib imports no feature.
+- `features/food/services/recognition.ts` is the only place food recognition is composed. The synthetic adapter beside it is loaded only behind a spelled-out verification-variant test, so the owner bundle drops it (rule `recognition-fixture`).
+- `expo-image-picker` and `expo-image-manipulator` are reached only through `features/food/services/photos.ts`; UI, routes and stores never import them.
+- `getDayIntakes` in `features/food` is the one source of a day's intake for other features: confirmed entries only, unknown nutrients counted as unknown, pending drafts reported separately.
 - Only `lib/native/proxy-key.ts` loads `modules/motive-proxy-key`, and no model-provider or FoodData Central host appears in the app (rules `proxy-key-boundary` and `provider-host`).
 - Each migration lives in its own `lib/persistence/migrations.d/vNN-*.ts` file from v5 on; `migrations.ts` keeps the ordered list.
 - Workout progression rules must not import `features/health` (TRN-11). Workout linking (SIG-9) may use health's public contract ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)).
@@ -154,7 +157,8 @@ Zustand rules:
 - One focused store per file; no monolithic `useAppStore` for unrelated domains.
 - Export typed actions and state. Components receive shared state through routes or dedicated feature hooks rather than importing stores arbitrarily. Feature hooks and services may read a store or call its actions (for example, erase participants refuse writes unless `store/record-lifecycle.ts` allows them).
 - Stores hold client state only, not fetched server caches, provider clients, secrets, or native module singletons.
-- `store/active-workout.ts` is the one training store ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)): the active session id, the rest deadline (wall clock), the expanded exercise and the set-timer anchors. Sessions, sets and progression stay in Query over the local record; the workouts erase participant resets the store. The 5 s undo offer (TRN-3) is the one other in-memory training state: it lives in `features/workouts/workouts.undo.ts`, outside React, because it must outlive the screen that produced it, and the same participant clears it.
+- `store/active-workout.ts` is the one training store ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)): the active session id, the rest deadline (wall clock), the expanded exercise and the set-timer anchors. Sessions, sets and progression stay in Query over the local record; the workouts erase participant resets the store. The 5 s undo offer (TRN-3) is the one other in-memory training state: it lives in `features/workouts/workouts.undo.ts`, outside React, because it must outlive the screen that produced it, and the same participant clears it. Food has its own, `features/food/food.undo.ts`, for the same reason (FOOD-9): one offer at a time, and closing its window runs the deferred photo deletion.
+- The food recognition queue is one runner per app, outside Query, mounted once in `/app/_layout.tsx` through `useFoodQueue`. The draft's state lives in the local record, never in memory: the runner writes each step, then invalidates food's Query keys. Screens read drafts through Query like any other local data.
 
 ## 6. Feature data flow
 
