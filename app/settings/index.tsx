@@ -5,6 +5,7 @@ import { useCurrentPlan } from '@/features/plan';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
+import { useWeightSeed } from '@/features/safety';
 
 export default function SettingsRoute() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export default function SettingsRoute() {
   const verification = useFaultInjection();
   const plan = useCurrentPlan();
   const training = useTrainingSettings();
+  const seed = useWeightSeed();
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
@@ -24,5 +26,6 @@ export default function SettingsRoute() {
     about={{ onOpen: () => router.push('/settings/about') }}
     health={{ onOpen: () => router.push('/settings/signals') }}
     verification={verification.available ? verification : undefined}
+    safetyVerification={seed ? { seed, onOpenFixtures: () => router.push('/settings/safety-fixtures'), onOpenGallery: () => router.push('/settings/safety-gallery') } : undefined}
   />;
 }

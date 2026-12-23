@@ -10,6 +10,7 @@ import { useRecordGate, useRecordRecovery } from '@/features/record-recovery';
 import { useUncleanExitTracking } from '@/features/metrics';
 import { healthSignalTypes, signalTitles, useHealthSyncOnOpen } from '@/features/health';
 import { useEraseLifecycle } from '@/features/data';
+import { useWeightChangeWatch } from '@/features/safety';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { useOnboardingGate } from '@/features/onboarding';
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const resetPending = useRef(false);
   useUncleanExitTracking(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
   useHealthSyncOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
+  useWeightChangeWatch(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
 
   useEffect(() => {
     // Also cover launch-resumed erases, which deliberately don't bump the generation.
@@ -59,6 +61,8 @@ export default function RootLayout() {
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />
     <Stack.Screen name="settings/report" options={{ title: 'Phase 1 report' }} />
     <Stack.Screen name="settings/about" options={{ title: 'About' }} />
+    <Stack.Screen name="settings/safety-fixtures" options={{ title: 'Safety fixtures' }} />
+    <Stack.Screen name="settings/safety-gallery" options={{ title: 'Escalation Cards' }} />
     <Stack.Screen name="settings/signals" options={{ title: 'Health Signals' }} />
     <Stack.Screen name="settings/signal/[type]" options={({ route }) => {
       const type = (route.params as { type?: string } | undefined)?.type;
