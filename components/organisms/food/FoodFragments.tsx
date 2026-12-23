@@ -22,11 +22,11 @@ export function FoodFragments({ fragments, sentenceBlockedText, actions }: {
             <View className="flex-row flex-wrap items-center gap-x-4">
               <Text className="min-w-[120px] flex-1 text-base text-text">{fragment.text}</Text>
               <Pressable testID="food-fragment-clarify" accessibilityRole="button" accessibilityLabel={`Clarify ${fragment.text}`} accessibilityState={{ expanded: open }}
-                onPress={() => setOpenId(open ? null : fragment.id)} className="min-h-14 min-w-[44px] items-center justify-center">
+                onPress={() => setOpenId(open ? null : fragment.id)} className="min-h-14 min-w-[44px] items-center justify-center active:opacity-70">
                 <Text className="text-base text-info">Clarify</Text>
               </Pressable>
               <Pressable testID="food-fragment-drop" accessibilityRole="button" accessibilityLabel={`Drop ${fragment.text}`}
-                onPress={() => actions.dropFragment(fragment.id)} className="min-h-14 min-w-[44px] items-center justify-center">
+                onPress={() => actions.dropFragment(fragment.id)} className="min-h-14 min-w-[44px] items-center justify-center active:opacity-70">
                 <Text className="text-base text-danger">Drop</Text>
               </Pressable>
             </View>

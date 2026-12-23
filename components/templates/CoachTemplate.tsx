@@ -21,10 +21,10 @@ export function CoachTemplate({ threadId, onOpenContext, onOpenThreads, ...conve
           <Text accessibilityRole="header" className="text-4xl font-semibold text-text">Coach</Text>
           <AiLabel onPress={onOpenContext} />
           <View className="flex-row flex-wrap gap-x-6">
-            {started && <Pressable accessibilityRole="button" onPress={conversation.onNewThread} className="min-h-12 min-w-[44px] justify-center">
+            {started && <Pressable accessibilityRole="button" onPress={conversation.onNewThread} className="min-h-12 min-w-[44px] justify-center active:opacity-70">
               <Text className="text-base text-accent">Start a new thread</Text>
             </Pressable>}
-            <Pressable accessibilityRole="button" onPress={onOpenThreads} className="min-h-12 min-w-[44px] justify-center">
+            <Pressable accessibilityRole="button" onPress={onOpenThreads} className="min-h-12 min-w-[44px] justify-center active:opacity-70">
               <Text className="text-base text-accent">Earlier conversations</Text>
             </Pressable>
           </View>

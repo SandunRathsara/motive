@@ -82,7 +82,7 @@ export async function readNutritionContext(tx: SqlConnection, now: number): Prom
   const readDays = async (range: DayRange) => (await getDayIntakes(range, tx)).map((intake): NutritionDay => {
     const mark = marks.get(intake.day) ?? null;
     const { kcalTarget: targetKcal, proteinFloorG } = planForDay(versions, intake.day);
-    return { day: intake.day, status: classifyDay(intake, mark, targetKcal), kcal: intake.totals.kcal.known, intake, mark, targetKcal, proteinFloorG };
+    return { day: intake.day, ...classifyDay(intake, mark, targetKcal), kcal: intake.totals.kcal.known, intake, mark, targetKcal, proteinFloorG };
   });
 
   const days = await readDays(window);

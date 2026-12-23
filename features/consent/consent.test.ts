@@ -37,9 +37,15 @@ test.each([
 
 test('terms name the provider, and the version covers provider, retention and data categories', () => {
   const terms = termsFor('aiCoach', 'Anthropic');
-  expect(terms).toMatchObject({ provider: 'Anthropic', termsVersion: 'Anthropic/retention-2026-12-23/data-1' });
+  expect(terms).toMatchObject({ provider: 'Anthropic', termsVersion: 'Anthropic/retention-2026-12-23/data-2' });
   expect(terms.retention).toContain('Data already sent to Anthropic');
-  expect(termsFor('aiCoach', null)).toMatchObject({ provider: null, termsVersion: 'none/retention-0/data-1' });
+  expect(termsFor('aiCoach', null)).toMatchObject({ provider: null, termsVersion: 'none/retention-0/data-2' });
+});
+
+test('the consent copy names what the requests carry beyond the obvious (AI-1)', () => {
+  const coach = termsFor('aiCoach', 'Anthropic').dataSent;
+  for (const sent of ['Goal and its rate', 'exercise and session names', 'estimated energy expenditure', 'last weekly review', 'the plan change']) expect(coach).toContain(sent);
+  expect(termsFor('foodRecognition', 'Anthropic').dataSent).toContain('its name, preparation and portion');
 });
 
 test('grant, revoke and re-grant keep every row, per kind, and announce only real changes', async () => {

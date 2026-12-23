@@ -242,14 +242,15 @@ export function fuelDayContent(data: FuelDayData, context: { today: string; onli
 
 export function todayIntakeContent(data: TodayIntakeData): TodayIntakeContent {
   const { today, yesterday, pendingCount } = data;
+  const yesterdayPending = yesterday.pendingDraftCount ? `${plural(yesterday.pendingDraftCount, 'meal')} to review` : null;
   return {
     empty: today.entryCount === 0 && today.pendingDraftCount === 0,
     intake: intakeView(today.totals, today.entryCount, data.targets),
     reviewText: pendingCount ? `${plural(pendingCount, 'meal')} to review` : null,
     todayPendingText: today.pendingDraftCount ? 'Today is pending review, so these totals aren’t complete.' : null,
     yesterdayText: yesterday.entryCount
-      ? `Yesterday: ${formatTotal(yesterday.totals.kcal, 'kcal')} · ${formatTotal(yesterday.totals.proteinG, 'g')} protein`
-      : yesterday.pendingDraftCount ? `Yesterday: ${plural(yesterday.pendingDraftCount, 'meal')} to review` : 'No food was logged yesterday.',
+      ? `Yesterday: ${join(formatTotal(yesterday.totals.kcal, 'kcal'), `${formatTotal(yesterday.totals.proteinG, 'g')} protein`, yesterdayPending)}`
+      : yesterdayPending ? `Yesterday: ${yesterdayPending}` : 'No food was logged yesterday.',
     yesterdayDay: yesterday.day,
   };
 }

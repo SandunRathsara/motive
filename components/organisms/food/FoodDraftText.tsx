@@ -30,7 +30,7 @@ export function FoodDraftText({ content, onEdit }: {
       {editing && !canEditText && <Text className="text-base text-muted">Recognition has finished. Saving sends the meal again and replaces any items found.</Text>}
       {editing && <SentenceField testID="food-edit-text" label={editLabel} sendLabel="Save" initialText={current ?? ''} autoFocus onSubmit={save} />}
       {(canEditText || editing) && <Pressable testID="food-edit" accessibilityRole="button" accessibilityLabel={editing ? 'Cancel editing' : editLabel} accessibilityState={{ expanded: editing }}
-        onPress={() => setEditing(!editing)} className="min-h-[44px] min-w-[44px] justify-center self-start">
+        onPress={() => setEditing(!editing)} className="min-h-[44px] min-w-[44px] justify-center self-start active:opacity-70">
         <Text className="text-base text-info">{editing ? 'Cancel editing' : editLabel}</Text>
       </Pressable>}
     </View>

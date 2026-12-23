@@ -22,9 +22,9 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
   intake?: ReactNode;
   /** Under-Floor notice and rate-of-gain status (NUT-3, NUT-10). */
   nutritionStatus?: ReactNode;
-  /** The Start/Resume card (TODAY-1). */
+  /** The card that names the next or active session and repeats its Start/Resume (TODAY-1). */
   training?: ReactNode;
-  /** The always-visible Set quick-add (TODAY-5), pinned under the scroll so it never leaves the thumb zone. */
+  /** The always-visible quick-adds (TODAY-5), pinned under the scroll. Set is TODAY-1's one-tap Start or Resume in the bottom third. */
   quickAdd?: ReactNode;
 }) {
   const startingEstimate = model.targets?.kcalOrigin === 'startingEstimate' && !estimateReviewed;
@@ -79,6 +79,6 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
       {training}
       {trendLine}
     </ScrollView>
-    {quickAdd && <View className="border-t border-line-soft bg-bg px-6 py-3">{quickAdd}</View>}
+    {quickAdd && <View className="gap-2 border-t border-line-soft bg-bg px-6 py-3">{quickAdd}</View>}
   </SafeAreaView>;
 }

@@ -46,7 +46,7 @@ export function SentenceField({ label, sendLabel, testID, initialText = '', auto
           className="min-h-14 min-w-[180px] flex-1 rounded-sm border border-line bg-surface-2 px-4 py-3 text-lg text-text" />
         <Pressable testID={`${testID}-send`} accessibilityRole="button" accessibilityLabel={sendLabel} accessibilityHint={label}
           accessibilityState={{ disabled: !canSend, busy: working }} disabled={!canSend} onPress={() => { void send(); }}
-          className={`min-h-14 min-w-[44px] items-center justify-center rounded-md border px-4 ${canSend && prominent ? 'border-accent bg-accent' : 'border-line bg-surface-2'}`}>
+          className={`min-h-14 min-w-[44px] items-center justify-center rounded-md border px-4 active:opacity-70 ${canSend && prominent ? 'border-accent bg-accent' : 'border-line bg-surface-2'}`}>
           <Text className={`text-base font-semibold ${ink}`}>{working ? 'Working…' : sendLabel}</Text>
         </Pressable>
       </View>

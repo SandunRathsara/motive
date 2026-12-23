@@ -1,13 +1,11 @@
 import { Text, View } from 'react-native';
 import type { TodayTrainingViewModel } from '@/features/workouts';
 import { ActionButton } from '@/components/atoms/ActionButton';
-import { InlineNotice } from '@/components/atoms/InlineNotice';
 
 /** Today's training card (TODAY-1): Start the next template, or Resume the session in progress. */
-export function TodayTrainingCard({ model, busy = false, errorText, onOpen }: {
+export function TodayTrainingCard({ model, busy = false, onOpen }: {
   model: TodayTrainingViewModel;
   busy?: boolean;
-  errorText?: string;
   onOpen: () => void;
 }) {
   return (
@@ -25,7 +23,6 @@ export function TodayTrainingCard({ model, busy = false, errorText, onOpen }: {
         </View>
         {model.action !== 'none' && <ActionButton testID="today-training-action" label={model.buttonLabel} accessibilityLabel={model.accessibilityLabel}
           disabled={busy} onPress={onOpen} />}
-        <InlineNotice text={errorText} error />
       </>}
     </View>
   );

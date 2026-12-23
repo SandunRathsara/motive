@@ -79,6 +79,13 @@ test.each(['logged', 'noEntries', 'probablyIncomplete'] as const)('today is neve
   expect(loggedDayContent('pendingReview', null, true).statusText).toBe('Meal to review');
 });
 
+test('a day with two reasons shows both', () => {
+  const both = loggedDayContent('pendingReview', null, false, ['unknownKcal']);
+  expect(both.statusText).toBe('Meal to review · Unknown kcal');
+  expect(both.detail).toBe('This day isn’t counted until every meal is reviewed. An item’s kcal is unknown, so this day is left out of your estimate.');
+  expect(loggedDayContent('pendingReview', null, true, ['unknownKcal']).statusText).toBe('Meal to review · Unknown kcal');
+});
+
 test('the kcal explanation is built from the frozen snapshot, with one sentence per flag', () => {
   const plain = explainKcalChange({ snapshot });
   expect(plain).toMatchObject({ title: 'kcal target 2,250 → 2,050', beforeText: '2,250 kcal', afterText: '2,050 kcal', horizon: 'Judged at the next review in 7 days.' });

@@ -31,13 +31,13 @@ function ExactAmount({ item, onSet }: { item: FoodItemViewModel; onSet: (amount:
           onChangeText={(next) => { setText(next); setInvalid(false); }} onSubmitEditing={apply} returnKeyType="done"
           className="min-h-14 min-w-[120px] flex-1 rounded-sm border border-line bg-surface-2 px-4 py-3 text-lg text-text" />
         <Pressable testID="food-exact-set" accessibilityRole="button" accessibilityLabel="Set amount" accessibilityHint={item.name} onPress={apply}
-          className="min-h-14 min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2 px-4">
+          className="min-h-14 min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2 px-4 active:opacity-70">
           <Text className="text-base font-semibold text-text">Set amount</Text>
         </Pressable>
       </View>
       <InlineNotice text={invalid ? `Enter an amount above 0 ${item.exactUnit}.` : null} error />
       {item.multiplier === null && <Pressable accessibilityRole="button" accessibilityLabel="Use the estimate instead" accessibilityHint={item.name}
-        onPress={() => onSet(null)} className="min-h-[44px] min-w-[44px] justify-center self-start">
+        onPress={() => onSet(null)} className="min-h-[44px] min-w-[44px] justify-center self-start active:opacity-70">
         <Text className="text-base text-info">Use the estimate instead</Text>
       </Pressable>}
     </View>
@@ -75,11 +75,11 @@ export function FoodItemCard({ item, sentenceBlockedText, actions }: {
         options={portions.map(([value, label]) => ({ value, label, accessibilityLabel: `${label} portion of ${item.name}`, testID: `food-portion-${value}` }))} />
       <View className="flex-row flex-wrap justify-between gap-x-3">
         <Pressable testID="food-item-details" accessibilityRole="button" accessibilityLabel={`${toggle} for ${item.name}`} accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(!open)} className="min-h-[44px] min-w-[44px] justify-center pr-4">
+          onPress={() => setOpen(!open)} className="min-h-[44px] min-w-[44px] justify-center pr-4 active:opacity-70">
           <Text className="text-base text-info">{toggle}</Text>
         </Pressable>
         {item.removable && <Pressable testID="food-item-remove" accessibilityRole="button" accessibilityLabel={`Remove ${item.name}`}
-          onPress={() => actions.removeItem(item.id)} className="min-h-[44px] min-w-[44px] items-end justify-center pl-4">
+          onPress={() => actions.removeItem(item.id)} className="min-h-[44px] min-w-[44px] items-end justify-center pl-4 active:opacity-70">
           <Text className="text-base text-danger">Remove</Text>
         </Pressable>}
       </View>
@@ -95,7 +95,7 @@ export function FoodItemCard({ item, sentenceBlockedText, actions }: {
           {item.alternatives.map((alternative) => <Pressable key={alternative.index} testID={`food-alternative-${alternative.index}`} accessibilityRole="button"
             accessibilityLabel={`Use ${alternative.name}`} accessibilityValue={{ text: alternative.detail }} accessibilityHint={`Replaces ${item.name}`}
             onPress={() => actions.swapItem(item.id, alternative.index)}
-            className="min-h-14 min-w-[44px] justify-center gap-1 rounded-sm border border-line bg-surface-2 px-4 py-2">
+            className="min-h-14 min-w-[44px] justify-center gap-1 rounded-sm border border-line bg-surface-2 px-4 py-2 active:opacity-70">
             <Text className="text-base text-text">{alternative.name}</Text>
             <Text className="text-base text-muted">{alternative.detail}</Text>
           </Pressable>)}

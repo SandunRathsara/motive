@@ -28,14 +28,22 @@ test.each([
   ['an unknown kcal item on a confirmed day', intake(2300, { unknownCount: 1 }), 'confirmedComplete', 'unknownKcal'],
   ['a confirmed empty day', intake(0, { entryCount: 0 }), 'confirmedComplete', 'noEntries'],
 ] as const)('NUT-5 day status: %s', (_name, day, mark, expected) => {
-  expect(classifyDay(day, mark, 2250)).toBe(expected);
+  expect(classifyDay(day, mark, 2250)).toEqual({ status: expected, reasons: expected === 'logged' ? [] : [expected] });
+});
+
+test.each([
+  ['a pending draft and an unknown kcal item', intake(300, { pendingDraftCount: 1, unknownCount: 1 }), null, ['pendingReview', 'unknownKcal']],
+  ['both on a confirmed day', intake(2300, { pendingDraftCount: 1, unknownCount: 1 }), 'confirmedComplete', ['pendingReview', 'unknownKcal']],
+  ['all three on a marked day', intake(2300, { pendingDraftCount: 1, unknownCount: 1 }), 'notFullyLogged', ['notFullyLogged', 'pendingReview', 'unknownKcal']],
+] as const)('NUT-5 keeps every reason: %s', (_name, day, mark, reasons) => {
+  expect(classifyDay(day, mark, 2250)).toEqual({ status: reasons[0], reasons });
 });
 
 describe('NUT-6 Expenditure Estimate', () => {
   const window = reviewWindow('2026-11-22');
   const estimate = (loggedDays: number, weighInDates: readonly number[], kg = (_date: number) => 80) => expenditureEstimate({
     window, referenceWeightKg: 80,
-    days: Array.from({ length: 21 }, (_, index): ClassifiedDay => ({ day: november(index + 1), status: index < loggedDays ? 'logged' : 'noEntries', kcal: index < loggedDays ? 2300 : 0 })),
+    days: Array.from({ length: 21 }, (_, index): ClassifiedDay => ({ day: november(index + 1), status: index < loggedDays ? 'logged' : 'noEntries', reasons: index < loggedDays ? [] : ['noEntries'], kcal: index < loggedDays ? 2300 : 0 })),
     weighIns: weighInDates.map((date) => ({ day: november(date), kg: kg(date) })),
   });
   const eight = [1, 2, 8, 9, 10, 11, 20, 21];
@@ -56,6 +64,13 @@ describe('NUT-6 Expenditure Estimate', () => {
     expect(evidenceShortfall(result)).toEqual(shortfall);
     expect(result.status).toBe(shortfall.length ? 'insufficient' : 'known');
     expect(result.excluded.noEntries).toBe(21 - loggedDays);
+  });
+
+  test('a day with two reasons is counted under both, and once as not logged', () => {
+    const result = expenditureEstimate({
+      window, referenceWeightKg: 80, weighIns: [], days: [{ day: november(1), status: 'pendingReview', reasons: ['pendingReview', 'unknownKcal'], kcal: 2300 }],
+    });
+    expect(result).toMatchObject({ loggedDays: 0, excluded: { pendingReview: 1, unknownKcal: 1, noEntries: 0 } });
   });
 
   test('raw estimate is mean Logged Day intake minus slope × 7,700', () => {
@@ -84,7 +99,7 @@ test.each([
 });
 
 test('NUT-10 Under-Floor needs 7 Logged Days, uses only the latest 7 and is not raised at the floor itself', () => {
-  const days = (kcal: readonly number[], status: ClassifiedDay['status'] = 'logged') => kcal.map((value, index): ClassifiedDay => ({ day: november(index + 1), status, kcal: value }));
+  const days = (kcal: readonly number[], status: ClassifiedDay['status'] = 'logged') => kcal.map((value, index): ClassifiedDay => ({ day: november(index + 1), status, reasons: status === 'logged' ? [] : [status], kcal: value }));
   const low = Array<number>(7).fill(1754);
   expect(underFloor(days(low.slice(1)), floorAt(1755))).toEqual({ raised: false, meanIntakeKcal: null });
   expect(underFloor(days(low), floorAt(1755))).toEqual({ raised: true, meanIntakeKcal: 1754 });

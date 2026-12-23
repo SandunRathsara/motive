@@ -5,7 +5,7 @@ import { FoodReviewTemplate } from './FoodReviewTemplate';
 
 const setup = async (overrides: Partial<FoodReviewContent> = {}, props: { confirming?: boolean; errorText?: string } = {}) => {
   const actions = reviewActions();
-  const h = { onConfirm: jest.fn(), onDone: jest.fn(), onDiscard: jest.fn(), onDelete: jest.fn(), onEnableRecognition: jest.fn() };
+  const h = { onConfirm: jest.fn(), onDone: jest.fn(), onDiscard: jest.fn(), onDelete: jest.fn(), onEnableRecognition: jest.fn(), onAboutAi: jest.fn() };
   await render(<FoodReviewTemplate model={{ status: 'ready', ...review(overrides) }} actions={actions}
     confirming={props.confirming ?? false} errorText={props.errorText ?? null} {...h} />);
   return { actions, ...h };
@@ -18,6 +18,18 @@ test('a ready draft shows its items and totals, and confirms in one tap', async 
   expect(screen.getByTestId('food-totals')).toHaveTextContent('455 kcal · protein 9 g');
   await fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
   expect(onConfirm).toHaveBeenCalledTimes(1);
+});
+
+test('recognized items carry the AI label, on a draft and on a confirmed entry, but not before there are any (COACH-4)', async () => {
+  const { onAboutAi } = await setup();
+  await fireEvent.press(screen.getByRole('button', { name: 'AI, uses your data' }));
+  expect(onAboutAi).toHaveBeenCalledTimes(1);
+  await screen.unmount();
+  await setup({ owner: { kind: 'entry', id: 'entry-1' }, title: 'Edit entry', confirm: null });
+  expect(screen.getByRole('button', { name: 'AI, uses your data' })).toBeOnTheScreen();
+  await screen.unmount();
+  await setup(inProgress({}));
+  expect(screen.queryByRole('button', { name: 'AI, uses your data' })).toBeNull();
 });
 
 test('partial totals say how many items are unknown', async () => {
@@ -151,7 +163,7 @@ test('the Escalation Card shows with the saved draft still there', async () => {
 
 test('loading and a read error', async () => {
   const retry = jest.fn();
-  const h = { actions: reviewActions(), confirming: false, errorText: null, onConfirm: jest.fn(), onDone: jest.fn(), onDiscard: jest.fn(), onDelete: jest.fn(), onEnableRecognition: jest.fn() };
+  const h = { actions: reviewActions(), confirming: false, errorText: null, onConfirm: jest.fn(), onDone: jest.fn(), onDiscard: jest.fn(), onDelete: jest.fn(), onEnableRecognition: jest.fn(), onAboutAi: jest.fn() };
   await render(<FoodReviewTemplate model={{ status: 'loading' }} {...h} />);
   expect(screen.getByText('Loading this meal…')).toBeOnTheScreen();
   await screen.rerender(<FoodReviewTemplate model={{ status: 'error', retry }} {...h} />);

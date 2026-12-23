@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FoodReviewActions, FoodReviewContent, FoodReviewViewModel } from '@/features/food/food.types';
 import { ActionButton } from '@/components/atoms/ActionButton';
 import { InlineNotice } from '@/components/atoms/InlineNotice';
+import { AiLabel } from '@/components/organisms/coach/AiLabel';
 import { FoodDraftText } from '@/components/organisms/food/FoodDraftText';
 import { FoodFragments } from '@/components/organisms/food/FoodFragments';
 import { FoodItemCard } from '@/components/organisms/food/FoodItemCard';
@@ -28,7 +29,7 @@ function ReviewItems({ model, actions }: { model: FoodReviewContent; actions: Fo
  * S9: one screen for a draft in progress, its review, and a confirmed entry reopened (FOOD-5, FOOD-7, FOOD-9).
  * The bottom bar holds the one primary action. Discard and delete are one tap; the undo toast is the safety net (UX-12).
  */
-export function FoodReviewTemplate({ model, actions, confirming, errorText, onConfirm, onDone, onDiscard, onDelete, onEnableRecognition }: {
+export function FoodReviewTemplate({ model, actions, confirming, errorText, onConfirm, onDone, onDiscard, onDelete, onEnableRecognition, onAboutAi }: {
   model: FoodReviewViewModel;
   actions: FoodReviewActions;
   confirming: boolean;
@@ -38,6 +39,8 @@ export function FoodReviewTemplate({ model, actions, confirming, errorText, onCo
   onDiscard: () => void;
   onDelete: () => void;
   onEnableRecognition: () => void;
+  /** The AI label opens what food recognition sends (COACH-4). */
+  onAboutAi: () => void;
 }) {
   if (model.status !== 'ready') return (
     <SafeAreaView edges={['bottom', 'left', 'right']} className="flex-1 gap-4 bg-bg p-6">
@@ -56,6 +59,7 @@ export function FoodReviewTemplate({ model, actions, confirming, errorText, onCo
         className="flex-1" contentContainerClassName="gap-4 px-4 py-4">
         {model.safetyCard && <EscalationCard model={model.safetyCard} onAction={actions.safetyAction} />}
         <Text accessibilityRole="header" className="text-2xl font-semibold text-text">{model.title}</Text>
+        {!progress && <AiLabel hint="Opens what food recognition sends" onPress={onAboutAi} />}
         {progress && <FoodProgressCard progress={progress} onRetry={actions.retry} onEnableRecognition={onEnableRecognition} />}
         {describing && <SentenceField testID="food-describe-it" label="Describe it" sendLabel="Send" prominent onSubmit={actions.describe} />}
         {model.photoUri !== null && <Image accessible accessibilityRole="image" accessibilityLabel="Photo of your meal" source={{ uri: model.photoUri }}
