@@ -25,7 +25,9 @@ appId: dev.motive.app
     selected: true
 # Train is the real S2 screen; the Start/Resume flows live in the slice 5 flows.
 - assertVisible: "Templates"
-- assertVisible: "Training Program"
+- scrollUntilVisible:
+    element: "Training Program"
+    direction: DOWN
 - assertNotVisible: "Not built yet"
 - assertNotVisible: "MOTIVE · RECOVERY"
 - assertVisible: "Fuel"
@@ -34,7 +36,9 @@ appId: dev.motive.app
     text: "Fuel"
     selected: true
 # Fuel is the real S7 screen; the capture flows run on the verification variant (.maestro/verification/food-*.yaml).
-- assertVisible: "Nothing logged yet today."
+- scrollUntilVisible:
+    element: "Nothing logged yet today."
+    direction: DOWN
 - assertVisible:
     id: "fuel-add-food"
 - assertNotVisible: "Not built yet"
@@ -52,7 +56,11 @@ appId: dev.motive.app
 - assertVisible:
     text: "Today"
     selected: true
-- assertVisible: "Your targets"
+- scrollUntilVisible:
+    element: "Your targets"
+    direction: UP
 - assertVisible: ".*starting estimate.*"
-- assertVisible: "Plan v1"
+- scrollUntilVisible:
+    element: "Plan v1"
+    direction: DOWN
 - assertNotVisible: "MOTIVE · RECOVERY"

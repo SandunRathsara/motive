@@ -4,17 +4,20 @@ appId: dev.motive.app
 # Male, 35 years, 180 cm, 80 kg, activity 1.5: BMR/floor 1,755 kcal.
 - assertVisible: "About you"
 - tapOn: "Male"
-# Pick activity before opening the numeric keyboard: iOS may expose obscured radios.
+# The Continue bar is pinned over the form's lower end, and a control behind it still counts as visible: centre
+# controls before tapping them. Pick activity before opening the numeric keyboard: iOS may expose obscured radios.
 - scrollUntilVisible:
     element:
       text: "On my feet part of the day"
     direction: DOWN
+    centerElement: true
 - tapOn: "On my feet part of the day"
 - scrollUntilVisible:
     element:
       text: 'Age \(years\)'
       index: 1
     direction: UP
+    centerElement: true
 # iOS exposes the visible label and the labelled TextInput; use the input (second match).
 - tapOn:
     text: 'Age \(years\)'
@@ -47,6 +50,7 @@ appId: dev.motive.app
     element:
       text: "More sessions"
     direction: DOWN
+    centerElement: true
 - tapOn: "More sessions"
 - tapOn: "Continue"
 - assertVisible: "Your starting plan"
