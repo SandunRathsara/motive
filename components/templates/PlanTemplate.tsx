@@ -1,0 +1,47 @@
+import { ScrollView, Text, View } from 'react-native';
+import type { PlanChangeActions, PlanScreenViewModel } from '@/features/plan';
+import { ActionButton } from '@/components/atoms/ActionButton';
+import { InlineNotice } from '@/components/atoms/InlineNotice';
+import { PlanHistory } from '@/components/organisms/PlanHistory';
+import { RecommendationCard } from '@/components/organisms/RecommendationCard';
+
+/** S13: Proposed at the top, the current Plan Version, then the full history (PLAN-10, PLAN-11). */
+export function PlanTemplate({ model, actions, onOpenChange }: {
+  model: PlanScreenViewModel;
+  actions: PlanChangeActions;
+  onOpenChange: (number: number) => void;
+}) {
+  return (
+    <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-8 p-6 pb-10">
+      {model.status === 'loading' && <Text accessibilityLiveRegion="polite" className="text-lg text-muted">Loading your plan…</Text>}
+      {model.status === 'error' && <View className="gap-3">
+        <Text accessibilityRole="alert" className="text-lg text-muted">Couldn’t read your plan. Your record hasn’t been changed.</Text>
+        <ActionButton label="Try again" variant="secondary" onPress={model.retry} />
+      </View>}
+      {model.status === 'ready' && <>
+        {model.proposed
+          ? <View className="gap-3">
+            <Text accessibilityRole="header" className="text-xl font-semibold text-text">Proposed</Text>
+            <RecommendationCard model={model.proposed} actions={actions} onWhy={onOpenChange} />
+          </View>
+          // The card shows its own failure; a failed Revert needs a place when there is no card.
+          : <InlineNotice text={actions.errorText} error />}
+        <View className="gap-3">
+          <Text accessibilityRole="header" className="text-xl font-semibold text-text">Current plan</Text>
+          <View testID="current-plan" className="gap-3 rounded-lg border border-line-soft bg-surface p-6">
+            <View>
+              <Text className="text-2xl font-semibold text-text">{model.current.label}</Text>
+              <Text className="text-base text-muted">{model.current.sinceText}</Text>
+            </View>
+            {model.current.rows.map((row) => <View key={row.label} accessible accessibilityLabel={`${row.label}, ${row.value}`} className="gap-1">
+              <Text className="text-base text-muted">{row.label}</Text>
+              <Text className="text-lg text-text">{row.value}</Text>
+            </View>)}
+          </View>
+        </View>
+        <PlanHistory versions={model.versions} notApplied={model.notApplied} busy={actions.busy} onOpenChange={onOpenChange} onRevert={actions.revert} />
+        {model.skippedText && <Text className="text-base text-muted">{model.skippedText}</Text>}
+      </>}
+    </ScrollView>
+  );
+}

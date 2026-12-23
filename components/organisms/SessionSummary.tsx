@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import type { SessionSummaryContent } from '@/features/workouts';
+import { DeloadBadge } from '@/components/atoms/DeloadBadge';
 
 /**
  * S5 body (TRN-8): volume from loaded working sets, sets per muscle group, the comparison with this
@@ -14,6 +15,7 @@ export function SessionSummary({ content }: { content: SessionSummaryContent }) 
       <View className="gap-1">
         <Text accessibilityRole="header" className="text-2xl font-semibold text-text">{content.templateName}</Text>
         <Text className="text-base text-muted">{content.dateText}{content.durationText ? ` · ${content.durationText}` : ''}</Text>
+        {content.deload && <DeloadBadge />}
       </View>
 
       <View className="gap-3 rounded-lg border border-line-soft bg-surface p-6">

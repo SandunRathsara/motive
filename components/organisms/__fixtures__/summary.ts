@@ -10,7 +10,7 @@ export function summaryContent(overrides: Partial<SessionSummaryContent> = {}): 
     ],
     comparison: { text: '+240 kg vs Full Body on Fri 6 Nov', direction: 'up' },
     nextTimeLine: 'Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set',
-    linkedWorkoutText: null, counts: true, countsText: 'Counts toward your weekly target',
+    linkedWorkoutText: null, deload: false, counts: true, countsText: 'Counts toward your weekly target',
     ...overrides,
   };
 }

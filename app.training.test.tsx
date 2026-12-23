@@ -10,6 +10,8 @@ import ActiveSessionRoute from './app/session/[id]';
 import SessionSummaryRoute from './app/session/[id]/summary';
 import ProgramEditorRoute from './app/program';
 import ExerciseHistoryRoute from './app/history/[exerciseId]';
+import PlanRoute from './app/plan';
+import PlanChangeRoute from './app/plan/[number]';
 import { queryClient } from './lib/query/client';
 import { useActiveWorkout } from './store/active-workout';
 import { undoWindow } from './features/workouts/workouts.undo';
@@ -36,6 +38,8 @@ jest.mock('@/features/plan', () => ({
   useTodayPlan: () => ({ status: 'ready', dateLabel: 'Monday 9 November', targets: null, chipLabel: null, retry: jest.fn() }),
   useCurrentPlan: () => ({ isPending: false, data: { status: 'absent' }, refetch: jest.fn() }),
 }));
+// Reviews are covered in features/reviews; here they would run against no record.
+jest.mock('@/features/reviews', () => ({ useReviewsOnOpen: jest.fn() }));
 jest.mock('@/features/data', () => ({
   useEraseLifecycle: () => ({ phase: 'ready', paused: null, retry: jest.fn() }),
   useDataExport: () => ({ step: 'idle', begin: jest.fn() }),
@@ -97,6 +101,8 @@ const routes = {
   'session/[id]/index': ActiveSessionRoute,
   'session/[id]/summary': SessionSummaryRoute,
   program: ProgramEditorRoute,
+  'plan/index': PlanRoute,
+  'plan/[number]': PlanChangeRoute,
   'history/[exerciseId]': ExerciseHistoryRoute,
   'settings/index': SettingsRoute,
   'settings/target': () => null,

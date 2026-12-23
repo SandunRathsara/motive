@@ -4,10 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TodayPlanViewModel } from '@/features/plan';
 import { ActionButton } from '@/components/atoms/ActionButton';
 
-export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
+export function TodayTemplate({ model, onOpenSettings, onOpenPlan, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
   model: TodayPlanViewModel;
   onOpenSettings: () => void;
-  onOpenTargets: () => void;
+  onOpenPlan: () => void;
   onEditKcal: () => void;
   onEditProtein: () => void;
   trendLine?: ReactNode;
@@ -44,7 +44,14 @@ export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal
       {intake}
       {nutritionStatus}
       {model.targets && <View className="gap-4 rounded-lg border border-line-soft bg-surface p-6">
-        <Text accessibilityRole="header" className="text-xl font-semibold text-text">Your targets</Text>
+        <View className="flex-row items-center justify-between gap-3">
+          <Text accessibilityRole="header" className="flex-1 text-xl font-semibold text-text">Your targets</Text>
+          {/* The chip shows on one day only (TODAY-1); history and Revert (PLAN-8) need a way in on the others. */}
+          <Pressable testID="open-plan" accessibilityRole="button" accessibilityLabel="Your plan" accessibilityHint="Opens your plan and its history"
+            onPress={onOpenPlan} className="min-h-12 min-w-[44px] items-end justify-center">
+            <Text className="text-lg text-accent">Plan</Text>
+          </Pressable>
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${model.targets.kcalOrigin === 'startingEstimate' ? ', starting estimate' : ''}` }}
           accessibilityHint="Edit kcal target in Settings" onPress={onEditKcal} className="min-h-14 gap-1 py-2">
           <Text selectable className="text-3xl font-semibold text-text">{model.targets.kcalTarget.toLocaleString()} kcal</Text>
@@ -62,7 +69,7 @@ export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal
         <ActionButton label="Try again" variant="secondary" onPress={model.retry} />
       </View>}
       {model.chipLabel && <Pressable accessibilityRole="button" accessibilityLabel={model.chipLabel}
-        accessibilityHint="Opens targets in Settings" onPress={onOpenTargets} className="min-h-14 justify-center self-start rounded-full border border-line bg-surface px-5 py-3">
+        accessibilityHint="Opens your plan" onPress={onOpenPlan} className="min-h-14 justify-center self-start rounded-full border border-line bg-surface px-5 py-3">
         <Text className="text-base text-text">{model.chipLabel}</Text>
       </Pressable>}
       {training}

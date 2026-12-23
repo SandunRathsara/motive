@@ -30,6 +30,8 @@ jest.mock('./features/workouts/services/workout-service', () => ({
     readProgram: async () => ({ versionNumber: 1, state: { weeklySessionTarget: 3, trainingProgram: { rotation: [] } } }),
   },
 }));
+// Reviews are covered in features/reviews; here they would run against no record.
+jest.mock('@/features/reviews', () => ({ useReviewsOnOpen: jest.fn() }));
 jest.mock('@/features/data', () => ({
   useEraseLifecycle: () => ({
     phase: jest.requireActual<typeof import('./store/record-lifecycle')>('./store/record-lifecycle').useRecordLifecycle((state) => state.phase),
@@ -63,6 +65,8 @@ const routes = {
   'session/[id]/index': () => <Text>Session view</Text>,
   'session/[id]/summary': () => <Text>Summary view</Text>,
   program: () => <Text>Program view</Text>,
+  'plan/index': () => <Text>Plan view</Text>,
+  'plan/[number]': () => <Text>Plan Change view</Text>,
   'history/[exerciseId]': () => <Text>History view</Text>,
   'settings/index': SettingsRoute,
   'settings/about': () => <Text>About view</Text>,

@@ -3,6 +3,7 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ActiveSessionActions, ActiveSessionViewModel, SetSheetViewModel } from '@/features/workouts';
 import { ActionButton } from '@/components/atoms/ActionButton';
+import { DeloadBadge } from '@/components/atoms/DeloadBadge';
 import { ElapsedTimer } from '@/components/molecules/ElapsedTimer';
 import { ActiveSession } from '@/components/organisms/ActiveSession';
 import { RestBar } from '@/components/organisms/RestBar';
@@ -50,7 +51,7 @@ export function ActiveSessionTemplate({ model, actions, sheet, errorText, undo, 
             </View>
             <View className="flex-row flex-wrap items-center gap-x-3">
               <Text className="text-base text-muted">{model.progressText}</Text>
-              {model.deload && <Text className="text-base text-muted">Deload session</Text>}
+              {model.deload && <DeloadBadge />}
               {!model.active && <Text className="text-base text-muted">Finished session</Text>}
               <Pressable accessibilityRole="button" accessibilityLabel="Delete session" onPress={onDeleteSession}
                 className="min-h-12 min-w-[44px] justify-center">

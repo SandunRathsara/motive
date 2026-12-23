@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import type { ExerciseHistoryContent } from '@/features/workouts';
+import { DeloadBadge } from '@/components/atoms/DeloadBadge';
 import { ShowMoreList } from '@/components/molecules/ShowMoreList';
 
 /** Every session containing the exercise, across all templates (TRN-5). Read-only; a row opens its session. */
@@ -15,7 +16,7 @@ export function ExerciseHistory({ content, onOpenSession }: { content: ExerciseH
         : <ShowMoreList limit={10} noun="sessions">
           {content.sessions.map((session) => (
             <Pressable key={session.sessionId} accessibilityRole="button" accessibilityHint="Opens the session"
-              accessibilityLabel={[session.templateName, session.dateText, session.setsText, session.warmupText].filter(Boolean).join(', ')}
+              accessibilityLabel={[session.templateName, session.dateText, session.setsText, session.warmupText, session.deload && 'Deload session'].filter(Boolean).join(', ')}
               onPress={() => onOpenSession(session.sessionId)} className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3">
               <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
                 <Text className="text-lg text-text">{session.templateName}</Text>
@@ -23,6 +24,7 @@ export function ExerciseHistory({ content, onOpenSession }: { content: ExerciseH
               </View>
               <Text className="font-display text-xl text-text">{session.setsText}</Text>
               {session.warmupText && <Text className="text-base text-muted">{session.warmupText}</Text>}
+              {session.deload && <DeloadBadge />}
             </Pressable>
           ))}
         </ShowMoreList>}

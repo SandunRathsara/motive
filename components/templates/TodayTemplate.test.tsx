@@ -7,7 +7,7 @@ const model = {
   status: 'ready', dateLabel: 'Sunday, November 8', chipLabel: 'Plan v1',
   targets: { kcalTarget: 2250, kcalOrigin: 'startingEstimate', proteinFloorG: 144 }, retry: jest.fn(),
 } satisfies TodayPlanViewModel;
-const actions = { onOpenSettings: jest.fn(), onOpenTargets: jest.fn(), onEditKcal: jest.fn(), onEditProtein: jest.fn() };
+const actions = { onOpenSettings: jest.fn(), onOpenPlan: jest.fn(), onEditKcal: jest.fn(), onEditProtein: jest.fn() };
 
 test('Today shows recorded targets, starting-estimate label, v1 chip and accessible Settings actions without fake intake', async () => {
   await render(<TodayTemplate model={model} {...actions} />);
@@ -16,7 +16,7 @@ test('Today shows recorded targets, starting-estimate label, v1 chip and accessi
   expect(screen.getByText('144 g')).toBeOnTheScreen();
   expect(screen.getByText('starting estimate')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Plan v1' }));
-  expect(actions.onOpenTargets).toHaveBeenCalled();
+  expect(actions.onOpenPlan).toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
   expect(actions.onOpenSettings).toHaveBeenCalled();
   expect(screen.queryByText(/consumed|^0 kcal$|readiness|score|not built/i)).toBeNull();

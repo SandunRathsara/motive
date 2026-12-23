@@ -5,8 +5,8 @@ import { ExerciseHistory } from './ExerciseHistory';
 const content: ExerciseHistoryContent = {
   exerciseId: 'bench-press', name: 'Bench Press', muscleGroupLabel: 'Chest', sessionCountText: '2 sessions',
   sessions: [
-    { sessionId: 's2', templateName: 'Upper', dateText: 'Mon 9 Nov', setsText: '80 × 9, 80 × 9, 80 × 8', warmupText: 'Warmup 40 × 8' },
-    { sessionId: 's1', templateName: 'Full Body', dateText: 'Fri 6 Nov', setsText: '77.5 × 10, 77.5 × 8', warmupText: null },
+    { sessionId: 's2', templateName: 'Upper', dateText: 'Mon 9 Nov', setsText: '80 × 9, 80 × 9, 80 × 8', warmupText: 'Warmup 40 × 8', deload: false },
+    { sessionId: 's1', templateName: 'Full Body', dateText: 'Fri 6 Nov', setsText: '77.5 × 10, 77.5 × 8', warmupText: null, deload: true },
   ],
 };
 
@@ -24,6 +24,12 @@ test('a session row is one labelled control that opens the session', async () =>
   await render(<ExerciseHistory content={content} onOpenSession={onOpenSession} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Upper, Mon 9 Nov, 80 × 9, 80 × 9, 80 × 8, Warmup 40 × 8' }));
   expect(onOpenSession).toHaveBeenCalledWith('s2');
+});
+
+test('marks a Deload session in words, on screen and in the row label', async () => {
+  await render(<ExerciseHistory content={content} onOpenSession={jest.fn()} />);
+  expect(screen.getAllByText('Deload session')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Full Body, Fri 6 Nov, 77.5 × 10, 77.5 × 8, Deload session' })).toBeOnTheScreen();
 });
 
 test('shows a calm empty state', async () => {

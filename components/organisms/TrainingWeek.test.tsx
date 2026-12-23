@@ -11,8 +11,8 @@ const base: TrainingWeekContent = {
   ],
   recentSessions: [
     { sessionId: 's2', templateName: 'Lower', dateText: 'Mon 9 Nov', summaryText: '12 sets · 4,320 kg', statusText: 'Finished', counts: true,
-      linkedWorkoutText: 'Linked: Traditional strength training · 52 min' },
-    { sessionId: 's1', templateName: 'Upper', dateText: 'Sat 7 Nov', summaryText: 'No working sets', statusText: 'Not counted', counts: false, linkedWorkoutText: null },
+      linkedWorkoutText: 'Linked: Traditional strength training · 52 min', deload: false },
+    { sessionId: 's1', templateName: 'Upper', dateText: 'Sat 7 Nov', summaryText: 'No working sets', statusText: 'Not counted', counts: false, linkedWorkoutText: null, deload: false },
   ],
   otherActivity: [{ id: 'w1', title: 'Running', timeText: 'Tue 10 Nov, 07:30', durationText: '30 min' }],
 };

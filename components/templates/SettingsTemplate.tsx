@@ -7,7 +7,7 @@ import { SettingsSection } from '@/components/organisms/SettingsSection';
 import { VerificationControls } from '@/components/organisms/VerificationControls';
 
 // Later slices fill their named section slots. Current slots accept view models so routes stay thin.
-export function SettingsTemplate({ plan, training, aiAndConsents, health, data, about, verification }: {
+export function SettingsTemplate({ plan, training, aiAndConsents, health, data, about, verification, scenarios }: {
   plan?: ReactNode;
   training?: ReactNode;
   aiAndConsents?: ReactNode;
@@ -15,6 +15,8 @@ export function SettingsTemplate({ plan, training, aiAndConsents, health, data, 
   data?: DataControlsProps;
   about?: { onOpen: () => void };
   verification?: FaultInjectionViewModel;
+  /** Fixture scenarios, verification variant only (§10b). */
+  scenarios?: ReactNode;
 }) {
   return (
     <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-8 p-6 pb-10">
@@ -25,7 +27,10 @@ export function SettingsTemplate({ plan, training, aiAndConsents, health, data, 
       <SettingsSection title="Data">{data && <DataControls {...data} />}</SettingsSection>
       <SettingsSection title="About">{about && <SettingsRow label="About" navigation onPress={about.onOpen} />}</SettingsSection>
       <SettingsSection title="Verification">
-        {verification?.available && <VerificationControls model={verification} disabled={data?.busy} />}
+        {(verification?.available || scenarios) ? <>
+          {verification?.available && <VerificationControls model={verification} disabled={data?.busy} />}
+          {scenarios}
+        </> : null}
       </SettingsSection>
     </ScrollView>
   );
