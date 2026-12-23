@@ -13,11 +13,15 @@ import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
 import { useAppStateChange, useDeleteSession, useRefreshWorkouts } from './shared';
 
+type InSessionAnswer = Exclude<ChatAnswer, { type: 'finish' } | { type: 'done' }>;
+
 export interface ActiveSessionActions {
   /** Any touch on the thread or dock: the first one after a commit starts the set timer during rest (D1). */
   touch(): void;
-  /** Everything the chat can be told, except finishing, which the route pairs with navigation. */
-  answer(answer: Exclude<ChatAnswer, { type: 'finish' }>): Promise<void>;
+  /** Everything the chat can be told, except what the route pairs with navigation. */
+  answer(answer: InSessionAnswer): Promise<void>;
+  /** Whether Done may leave now: not mid-commit, nor on the second tap of a double tap on Log set. */
+  canLeave(): boolean;
   /** Resolves to the finished session id for navigating to the summary, or null when not saved. */
   finish(): Promise<string | null>;
   deleteSession(): Promise<boolean>;
@@ -96,15 +100,17 @@ export function useActiveSession(sessionId: string) {
   const isDoubleTap = () => Date.now() - answeredAt.current < doubleTapMs;
 
   async function log({ templateExerciseId, setType, loadKg, reps }: Omit<PendingSet, 'status'>) {
-    if (!isActive) return;
+    if (!detail) return;
     const values = { templateExerciseId, setType, loadKg, reps };
-    const durationMs = measureSetDuration(Date.now());
+    // The set timer, the rest and the chosen exercise belong to the active session, which may be another one.
+    const durationMs = isActive ? measureSetDuration(Date.now()) : 0;
     setPending({ ...values, status: 'saving' });
     const result = await attempt(() => logMutation.mutateAsync({ sessionId, templateExerciseId, type: setType, loadKg, reps, durationMs }));
     setFocus(null);
     // Kept with its values, so Try again and Change it lose nothing (DATA-2).
     if (!result) { setPending({ ...values, status: 'failed' }); return; }
     setPending(null);
+    if (!isActive) { undoWindow.offer(result.undo, 'Set logged'); return; }
     const { committedAt } = result.set;
     const seconds = content?.exercises.find((exercise) => exercise.templateExerciseId === templateExerciseId)?.restSeconds ?? defaultRestSeconds;
     const store = useActiveWorkout.getState();
@@ -115,7 +121,7 @@ export function useActiveSession(sessionId: string) {
 
   const open = (next: ChatFocus | null) => { setFailure(null); setFocus(next); };
 
-  async function respond(answer: Exclude<ChatAnswer, { type: 'finish' }>): Promise<void> {
+  async function respond(answer: InSessionAnswer): Promise<void> {
     switch (answer.type) {
       case 'log': return log(answer);
       case 'retry': return pending ? log(pending) : undefined;
@@ -148,6 +154,7 @@ export function useActiveSession(sessionId: string) {
 
   const actions: ActiveSessionActions = {
     touch() {
+      if (!isActive) return;
       const store = useActiveWorkout.getState();
       // The second tap of a double tap is not the start of the next set.
       if (store.setTimer && !isDoubleTap()) store.setSetTimer(touchSetTimer(store.setTimer, Date.now()));
@@ -157,6 +164,7 @@ export function useActiveSession(sessionId: string) {
       await respond(answer);
       answeredAt.current = Date.now();
     },
+    canLeave: () => !committing.current && !isDoubleTap(),
     async finish() {
       if (committing.current || isDoubleTap()) return null;
       // Finishing would drop the values of a set that isn't saved, so that question is settled first (DATA-2).
@@ -170,7 +178,13 @@ export function useActiveSession(sessionId: string) {
       if (committing.current) return false;
       return (await attempt(() => deleteSessionMutation.mutateAsync(sessionId))) !== null;
     },
-    addThirtySeconds: () => useActiveWorkout.getState().addRest(30_000),
+    addThirtySeconds() {
+      const store = useActiveWorkout.getState();
+      const now = Date.now();
+      // The rest had run out and starts again, so touches before this one are not the start of the next set (D1).
+      if (store.setTimer && store.restDeadline !== null && now >= store.restDeadline) store.setSetTimer(reofferSet(store.setTimer, now));
+      store.addRest(30_000, now);
+    },
     skipRest() {
       const store = useActiveWorkout.getState();
       // Dismissing a rest that already ran out: it ended at its deadline, not now (D1).

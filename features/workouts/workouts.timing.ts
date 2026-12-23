@@ -24,7 +24,10 @@ export function touchSetTimer(timer: SetTimer, at: number): SetTimer {
   return timer.firstTouchAt === null ? { ...timer, firstTouchAt: at } : timer;
 }
 
-/** Another exercise was chosen, so its set tile only becomes actionable now; the rest and background gaps still count. */
+/**
+ * The set tile only becomes actionable now: another exercise was chosen, or a rest that had run out was started
+ * again. Earlier touches no longer count; the rest and background gaps still do.
+ */
 export function reofferSet(timer: SetTimer, at: number): SetTimer {
   return { ...timer, actionableAt: at, firstTouchAt: null };
 }

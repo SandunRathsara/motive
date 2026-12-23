@@ -46,7 +46,7 @@ export const chatCopy = {
       `${logged} of ${planned} sets logged.`,
     );
   },
-  correcting: 'This session is finished. Tap a set to change it.',
+  correcting: 'This session is finished. Tap a set to change it, or add one.',
 
   // ---- Tiles ----
   logSet: (loadKg: number | null, reps: number) => `Log ${spokenSet(loadKg, reps)}`,
@@ -64,6 +64,9 @@ export const chatCopy = {
   differentExercise: 'A different exercise',
   skipExercise: (name: string) => `Skip ${name} for now`,
   extraSet: 'Extra set',
+  addSet: 'Add a set',
+  warmupInstead: 'A warmup instead',
+  done: 'Done',
   goBackTo: (name: string) => `Back to ${name}`,
   goBackToOne: 'Back to an unfinished exercise',
   finishTile: 'Finish session',

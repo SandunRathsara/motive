@@ -168,6 +168,54 @@ describe('useActiveSession', () => {
     expect(useActiveWorkout.getState()).toMatchObject({ restDeadline: null, setTimer: { restEndedAt: now - 30_000 } });
   });
 
+  test('+30 s after the rest ran out gives 30 s from now, and the next set is timed from that rest (D1)', async () => {
+    service.readSession.mockResolvedValue(detail());
+    service.logSet.mockResolvedValue(saved);
+    const { result, answer } = await open();
+    freeze();
+    const now = Date.now();
+    await act(() => {
+      useActiveWorkout.getState().setSetTimer({ actionableAt: now - 200_000, restEndedAt: null, firstTouchAt: now - 150_000, backgrounded: [], backgroundedAt: null });
+      useActiveWorkout.getState().startRest(now - 45_000, 90);
+    });
+    await act(() => result.current.actions.addThirtySeconds());
+    expect(useActiveWorkout.getState()).toMatchObject({ restDeadline: now + 30_000, restSeconds: 30, setTimer: { firstTouchAt: null } });
+    freeze(33_000);
+    await answer(suggested);
+    expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 3_000 }));
+  });
+
+  test('adding a set to a finished session commits it with undo, and leaves another active session alone (TRN-9)', async () => {
+    const finished = detail([set(0, 80, 9)]);
+    service.readSession.mockResolvedValue({ ...finished, session: { ...finished.session, endedAt: t0 + 3_600_000, completed: true } });
+    service.logSet.mockResolvedValue({ set: set(1, 80, 9), undo: { kind: 'deleteSet', setId: 'set-1' } });
+    const { result, chat, answer } = await open();
+    await act(() => {
+      const store = useActiveWorkout.getState();
+      store.begin('other');
+      store.chooseExercise('bp');
+      store.setSetTimer({ actionableAt: 1, restEndedAt: null, firstTouchAt: null, backgrounded: [], backgroundedAt: null });
+      store.startRest(5, 90);
+    });
+    const before = useActiveWorkout.getState();
+    await act(() => result.current.actions.touch());
+    await answer({ type: 'browse' });
+    await next(() => answer({ type: 'enter', templateExerciseId: 'sq', setType: 'working' }));
+    expect(chat().dock).toMatchObject({ kind: 'entry', form: { setId: null, loadKg: 80, reps: 9 } });
+    const reads = service.readSession.mock.calls.length;
+    await next(() => answer(suggested));
+    expect(service.logSet).toHaveBeenCalledWith({ sessionId: 's1', templateExerciseId: 'sq', type: 'working', loadKg: 80, reps: 9, durationMs: 0 });
+    expect(service.readSession.mock.calls.length).toBeGreaterThan(reads);
+    expect(chat().dock).toMatchObject({ primary: { answer: { type: 'done' } } });
+    expect(undoWindow.get()).toMatchObject({ label: 'Set logged', token: { kind: 'deleteSet', setId: 'set-1' } });
+    expect(undoWindow.get()?.returnTo).toBeUndefined();
+    expect(useActiveWorkout.getState()).toEqual(before);
+    // Done takes the place of Log set, so the second tap of a double tap must not leave.
+    expect(result.current.actions.canLeave()).toBe(false);
+    freeze(1_000);
+    expect(result.current.actions.canLeave()).toBe(true);
+  });
+
   test('a double tap logs one set and cannot finish the session', async () => {
     service.readSession.mockResolvedValue(detail());
     service.logSet.mockResolvedValue(saved);

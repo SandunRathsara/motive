@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ActiveSessionViewModel } from '@/features/workouts';
-import { chat, entryDock, readySession, sessionActions } from '@/components/organisms/__fixtures__/session';
+import { chat, entryDock, finishedDock, readySession, sessionActions } from '@/components/organisms/__fixtures__/session';
 import { ActiveSessionTemplate } from './ActiveSessionTemplate';
 
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
@@ -8,7 +8,7 @@ jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 const noUndo = { offer: null, onUndo: jest.fn() };
 const setup = (model: ActiveSessionViewModel, extra: Partial<Parameters<typeof ActiveSessionTemplate>[0]> = {}) => {
   const actions = sessionActions();
-  const props = { model, actions, undo: noUndo, now: () => 1_000_000 + 754_000, onAnswer: jest.fn(), onDone: jest.fn(), onDeleteSession: jest.fn(), ...extra };
+  const props = { model, actions, undo: noUndo, now: () => 1_000_000 + 754_000, onAnswer: jest.fn(), onDeleteSession: jest.fn(), ...extra };
   return { actions, props, element: <ActiveSessionTemplate {...props} /> };
 };
 
@@ -75,16 +75,17 @@ test('a deload session says so in words', async () => {
   expect(screen.getByText('Deload session')).toBeOnTheScreen();
 });
 
-test('correcting a finished session (G9) shows the thread with no timers, tiles or Finish, and Done leaves', async () => {
-  const { element, props } = setup(readySession({ active: false, chat: chat({ current: null, dock: null }) }));
+test('correcting a finished session (G9) shows the thread with no timers or Finish, and offers Add a set and Done', async () => {
+  const { element, props } = setup(readySession({ active: false, chat: chat({ current: null, dock: finishedDock }) }));
   await render(element);
   expect(screen.getByText('Finished session')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Set 1, 80 kilograms for 9 reps, saved' })).toBeOnTheScreen();
   expect(screen.queryByRole('timer', { name: 'Elapsed time' })).toBeNull();
   expect(screen.queryByTestId('finish-session')).toBeNull();
-  expect(screen.queryByTestId('primary-tile')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add a set' }));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'browse' });
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
-  expect(props.onDone).toHaveBeenCalledTimes(1);
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'done' });
 });
 
 test('delete session is one tap with no dialog; the undo toast is the safety net', async () => {
