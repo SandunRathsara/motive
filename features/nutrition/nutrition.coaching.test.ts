@@ -4,7 +4,7 @@ import type { NutritionContext, NutritionDay } from './services/nutrition-contex
 import { nutritionReads } from './services/nutrition-reads';
 
 const day = (date: string, status: NutritionDay['status'], kcal: number, protein: { known: number; unknownCount: number }): NutritionDay => ({
-  day: date, status, kcal, mark: null, targetKcal: 2250, proteinFloorG: 144, intake: { totals: { proteinG: protein } } as DayIntake,
+  day: date, status, reasons: status === 'logged' ? [] : [status], kcal, mark: null, targetKcal: 2250, proteinFloorG: 144, intake: { totals: { proteinG: protein } } as DayIntake,
 });
 const days = [
   day('2026-11-18', 'logged', 2300, { known: 150, unknownCount: 1 }), day('2026-11-19', 'logged', 2100, { known: 90, unknownCount: 1 }),
