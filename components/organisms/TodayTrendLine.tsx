@@ -10,7 +10,7 @@ export function TodayTrendLine({ candidate, onPress }: {
   return (
     <Pressable testID="today-trend-line" accessibilityRole="button" accessibilityLabel={text}
       accessibilityHint="Opens signal detail" onPress={() => onPress(candidate.type)}
-      className="min-h-[44px] min-w-[44px] justify-center rounded-md bg-surface px-4 py-4">
+      className="min-h-[44px] min-w-[44px] justify-center rounded-md bg-surface px-4 py-4 active:opacity-70">
       <Text className="text-lg text-muted">{text}</Text>
     </Pressable>
   );

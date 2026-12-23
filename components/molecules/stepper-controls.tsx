@@ -29,7 +29,7 @@ export function StepButton({ direction, enabled, accessibilityLabel, size, onPre
   return (
     <Pressable accessibilityRole="button" disabled={!enabled} accessibilityState={{ disabled: !enabled }}
       accessibilityLabel={accessibilityLabel} onPress={onPress}
-      className={`${sizes[size].box} min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2`}>
+      className={`${sizes[size].box} min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2 active:opacity-70`}>
       <Text accessibilityElementsHidden importantForAccessibility="no" className={`${sizes[size].glyph} ${enabled ? 'text-text' : 'text-muted'}`}>
         {direction === 1 ? '+' : '−'}
       </Text>

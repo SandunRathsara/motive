@@ -18,7 +18,7 @@ export function ActionButton({ label, accessibilityLabel = label, testID, onPres
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      className={`min-h-14 items-center justify-center rounded-md px-4 py-4 ${classes.button}`}>
+      className={`min-h-14 items-center justify-center rounded-md px-4 py-4 active:opacity-70 ${disabled ? 'opacity-60' : ''} ${classes.button}`}>
       <Text className={`text-lg ${classes.text}`}>{label}</Text>
     </Pressable>
   );

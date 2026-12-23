@@ -14,7 +14,7 @@ export function SignalRow({ model, onPress }: { model: SignalRowViewModel; onPre
     <View className="gap-3 rounded-lg border border-line-soft bg-surface p-5">
       <Pressable testID={`signal-row-${model.type}`} accessibilityRole="button" accessibilityLabel={model.title}
         accessibilityValue={{ text: displayText(model.value) }} accessibilityHint={`Opens ${model.title} detail`}
-        onPress={onPress} className="min-h-[44px] min-w-[44px] gap-2">
+        onPress={onPress} className="min-h-[44px] min-w-[44px] gap-2 active:opacity-70">
         <Text className="text-lg font-semibold text-text">{model.title}</Text>
         <Text className="text-2xl text-text">{displayText(model.value)}</Text>
       </Pressable>

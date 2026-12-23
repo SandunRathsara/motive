@@ -15,7 +15,7 @@ export function ChoiceChips<T extends string | number>({ label, options, value, 
         return (
           <Pressable key={option.value} testID={option.testID} accessibilityRole="radio" accessibilityLabel={option.accessibilityLabel ?? option.label}
             accessibilityState={{ checked }} onPress={() => onChange(option.value)}
-            className={`min-h-[44px] min-w-[48px] grow items-center justify-center rounded-sm border bg-surface-2 px-2 py-2 ${checked ? 'border-accent' : 'border-line'}`}>
+            className={`min-h-[44px] min-w-[48px] grow items-center justify-center rounded-sm border bg-surface-2 px-2 py-2 active:opacity-70 ${checked ? 'border-accent' : 'border-line'}`}>
             <Text className={`text-base text-text ${checked ? 'font-semibold' : ''}`}>{checked ? '✓ ' : ''}{option.label}</Text>
           </Pressable>
         );

@@ -25,7 +25,7 @@ export function ShellTabBar({ state, descriptors, emitter, navigateToTab, above 
             accessibilityState={{ selected }}
             accessibilityShowsLargeContentViewer
             accessibilityLargeContentTitle={label}
-            className="min-h-14 min-w-[44px] flex-1 items-center justify-center px-1 py-3"
+            className="min-h-14 min-w-[44px] flex-1 items-center justify-center px-1 py-3 active:opacity-70"
             onPress={() => {
               const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!selected && !event.defaultPrevented) navigateToTab(route.key);

@@ -36,7 +36,7 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
           <Text className="text-lg text-muted">{model.dateLabel}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Settings" accessibilityHint="Opens Settings"
-          onPress={onOpenSettings} className="h-14 w-14 items-center justify-center rounded-full border border-line bg-surface">
+          onPress={onOpenSettings} className="h-14 w-14 items-center justify-center rounded-full border border-line bg-surface active:opacity-70">
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="items-center gap-1">
             <View className="h-3 w-3 rounded-full bg-muted" />
             <View className="h-3 w-6 rounded-t-full bg-muted" />
@@ -52,17 +52,17 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
           <Text accessibilityRole="header" className="flex-1 text-xl font-semibold text-text">Your targets</Text>
           {/* The chip shows on one day only (TODAY-1); history and Revert (PLAN-8) need a way in on the others. */}
           <Pressable testID="open-plan" accessibilityRole="button" accessibilityLabel="Your plan" accessibilityHint="Opens your plan and its history"
-            onPress={onOpenPlan} className="min-h-12 min-w-[44px] items-end justify-center">
+            onPress={onOpenPlan} className="min-h-12 min-w-[44px] items-end justify-center active:opacity-70">
             <Text className="text-lg text-accent">Plan</Text>
           </Pressable>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${startingEstimate ? ', starting estimate' : ''}` }}
-          accessibilityHint="Opens your Expenditure Estimate and reviews" onPress={onEditKcal} className="min-h-14 gap-1 py-2">
+          accessibilityHint="Opens your Expenditure Estimate and reviews" onPress={onEditKcal} className="min-h-14 gap-1 py-2 active:opacity-70">
           <Text selectable className="text-3xl font-semibold text-text">{model.targets.kcalTarget.toLocaleString()} kcal</Text>
           {startingEstimate && <Text className="text-base text-muted">starting estimate</Text>}
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Protein floor" accessibilityValue={{ text: `${model.targets.proteinFloorG} grams` }}
-          accessibilityHint="Edit protein floor in Settings" onPress={onEditProtein} className="min-h-14 gap-1 py-2">
+          accessibilityHint="Edit protein floor in Settings" onPress={onEditProtein} className="min-h-14 gap-1 py-2 active:opacity-70">
           <Text selectable className="text-3xl font-semibold text-text">{model.targets.proteinFloorG} g</Text>
           <Text className="text-base text-muted">protein floor</Text>
         </Pressable>
@@ -73,7 +73,7 @@ export function TodayTemplate({ model, estimateReviewed = false, onOpenSettings,
         <ActionButton label="Try again" variant="secondary" onPress={model.retry} />
       </View>}
       {model.chipLabel && <Pressable accessibilityRole="button" accessibilityLabel={model.chipLabel}
-        accessibilityHint="Opens your plan" onPress={onOpenPlan} className="min-h-14 justify-center self-start rounded-full border border-line bg-surface px-5 py-3">
+        accessibilityHint="Opens your plan" onPress={onOpenPlan} className="min-h-14 justify-center self-start rounded-full border border-line bg-surface px-5 py-3 active:opacity-70">
         <Text className="text-base text-text">{model.chipLabel}</Text>
       </Pressable>}
       {training}

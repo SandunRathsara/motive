@@ -30,7 +30,7 @@ export function UndoToast({ offer, errorText, className = '', onUndo }: {
         <View className="flex-row items-center gap-3">
           <Text accessibilityLiveRegion="polite" className="flex-1 text-lg text-text">{offer.label}</Text>
           <Pressable testID="undo-button" accessibilityRole="button" accessibilityLabel={offer.accessibilityLabel} onPress={onUndo}
-            className="min-h-14 min-w-[44px] items-center justify-center rounded-md bg-accent px-4">
+            className="min-h-14 min-w-[44px] items-center justify-center rounded-md bg-accent px-4 active:opacity-70">
             <Text className="font-semibold text-lg text-accent-ink">Undo</Text>
           </Pressable>
         </View>
