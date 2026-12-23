@@ -18,9 +18,10 @@ appId: dev.motive.app
 - assertVisible: "This iPhone’s key"
 # Needs a simulator with a Secure Enclave (Apple silicon) and Keychain access. Without either, the owner build
 # correctly shows a reason instead of a key, and this flow fails: there is no key to prove.
+# A Text's testID sits on its container view and its words on a child element, so id and text can't share one selector.
 - assertVisible:
     id: "proxy-fingerprint"
-    text: '([0-9a-f]{4} ?){16}'
+- assertVisible: '([0-9a-f]{4} ?){16}'
 - assertVisible: "Share public key"
 - scrollUntilVisible:
     element:

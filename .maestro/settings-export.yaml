@@ -12,6 +12,11 @@ appId: dev.motive.app
       text: "Export data"
     direction: DOWN
 - tapOn: "Export data"
+# The warning opens above the row and pushes its button down, which can put it below the fold.
+- scrollUntilVisible:
+    element:
+      text: "Continue to share sheet"
+    direction: DOWN
 - assertVisible: "This file is not encrypted and contains your health record. Anyone who can open it can read it."
 - tapOn: "Continue to share sheet"
 # iOS 27.2 simulator UIActivityViewController (English): the sheet shows the neutral dated file

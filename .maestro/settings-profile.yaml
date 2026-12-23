@@ -35,6 +35,12 @@ appId: dev.motive.app
 # Male, 35 years, 200 cm, 80 kg: BMR/floor 1,880 kcal.
 - assertVisible: 'Saved\.'
 - assertVisible: 'Your floor is now 1,880 kcal, which is above your target of 1,800 kcal\..*'
+# Below the activity choices, next to the pinned Done bar.
+- scrollUntilVisible:
+    element:
+      text: "Edit kcal target"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Edit kcal target"
 - assertVisible: "kcal per day · positive whole number"
 - tapOn:
