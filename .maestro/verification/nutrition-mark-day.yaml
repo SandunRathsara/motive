@@ -23,11 +23,14 @@ appId: dev.motive.app.verification
     direction: UP
     timeout: 60000
 - launchApp
-# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
 - scrollUntilVisible:
     element: "kcal target"
     direction: DOWN
-    centerElement: true
+# A control behind Today's pinned quick-adds still counts as visible: lift it clear before the tap, slowly so the page doesn't fling.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn: "kcal target"
 - assertVisible: "11 of 14 Logged Days, 5 of 8 weigh-ins"
 - tapOn:
@@ -49,7 +52,11 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: "kcal target"
     direction: DOWN
-    centerElement: true
+# Clear of the pinned bar, as above.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn: "kcal target"
 - assertVisible: "10 of 14 Logged Days, 5 of 8 weigh-ins"
 - assertVisible: "1 day marked not fully logged"
