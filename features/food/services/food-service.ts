@@ -124,7 +124,10 @@ export function createFoodService(deps: FoodServiceDeps) {
           if (match) await repository.updateEntry({ ...entry, ...strongest(entry, match) });
           return;
         }
-        if (match && undoable.has(at.id)) undoable.set(at.id, match);
+        if (match && undoable.has(at.id)) {
+          const held = undoable.get(at.id);
+          undoable.set(at.id, held ? strongest(held, match) ?? held : match);
+        }
       }
     });
     committed(null);

@@ -170,6 +170,21 @@ describe('safety (FOOD-12)', () => {
       await offers.at(-1)?.undo();
       expect(await repo().readEntry(entryId)).toMatchObject({ entry: matched, items: [{ id: 'i1' }] });
     });
+
+    test('a deleted entry: a milder sign found after an urgent one never replaces it', async () => {
+      const food = service();
+      const entryId = await food.confirm('d1', 0);
+      const finishUrgent = startCheck(food, { kind: 'entry', id: entryId });
+      let matchMilder = () => {};
+      checkText.mockReturnValueOnce(new Promise((resolve) => { matchMilder = () => resolve({ status: 'matched', sign: 'medicalQuestion', escalationId: 'esc-2', card }); }));
+      const milder = food.checkSentence({ kind: 'entry', id: entryId }, 'one more thing');
+      await food.deleteEntry(entryId);
+      await finishUrgent();
+      matchMilder();
+      await milder;
+      await offers.at(-1)?.undo();
+      expect(await repo().getEntry(entryId)).toMatchObject(matched);
+    });
   });
 
   test('an override that cannot be recorded leaves the card open, so it can be tapped again', async () => {
