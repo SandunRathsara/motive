@@ -8,7 +8,7 @@ function RowAction({ label, meal, testID, destructive = false, onPress }: {
 }) {
   return (
     <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={meal} onPress={onPress}
-      className="min-h-14 min-w-[44px] justify-center px-2">
+      className="min-h-14 min-w-[44px] justify-center px-2 active:opacity-70">
       <Text className={`text-base font-semibold ${destructive ? 'text-danger' : 'text-accent'}`}>{label}</Text>
     </Pressable>
   );
@@ -28,7 +28,7 @@ export function FoodDraftRow({ row, onOpen, onRetry, onEnable, onDiscard, onSafe
       {row.safetyCard && <EscalationCard model={row.safetyCard} onAction={onSafetyAction} />}
       <Pressable testID="food-draft-row" accessibilityRole="button" accessibilityHint="Opens this meal" onPress={onOpen}
         accessibilityLabel={[row.title, row.timeText, row.statusText, row.detail].filter(Boolean).join(', ')}
-        className="min-h-14 min-w-[44px] justify-center gap-1">
+        className="min-h-14 min-w-[44px] justify-center gap-1 active:opacity-70">
         <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
           <Text numberOfLines={3} className="shrink text-lg font-semibold text-text">{row.title}</Text>
           <Text className="text-base text-muted">{row.timeText}</Text>

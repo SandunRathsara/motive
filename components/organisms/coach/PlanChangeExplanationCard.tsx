@@ -20,7 +20,7 @@ export function PlanChangeExplanationCard({ change, initiallyExpanded = false }:
       ]} />}
       <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
         accessibilityLabel={`${expanded ? 'Hide' : 'Show'} the evidence for Plan Change #${change.number}`}
-        onPress={() => setExpanded((value) => !value)} className="min-h-12 min-w-[44px] justify-center self-start">
+        onPress={() => setExpanded((value) => !value)} className="min-h-12 min-w-[44px] justify-center self-start active:opacity-70">
         <Text className="text-base text-accent">{expanded ? 'Hide evidence' : 'Show evidence'}</Text>
       </Pressable>
     </View>

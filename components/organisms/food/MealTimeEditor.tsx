@@ -14,7 +14,7 @@ function TimeField({ timeText, onSet }: { timeText: string; onSet: (text: string
         value={text} onChangeText={setText} selectTextOnFocus maxLength={5} returnKeyType="done" onSubmitEditing={apply}
         className="min-h-14 min-w-[120px] flex-1 rounded-sm border border-line bg-surface-2 px-4 py-3 text-lg text-text" />
       <Pressable testID="meal-time-set" accessibilityRole="button" accessibilityLabel="Set time" onPress={apply}
-        className="min-h-14 min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2 px-4">
+        className="min-h-14 min-w-[44px] items-center justify-center rounded-md border border-line bg-surface-2 px-4 active:opacity-70">
         <Text className="text-base font-semibold text-text">Set time</Text>
       </Pressable>
     </View>
@@ -34,7 +34,7 @@ export function MealTimeEditor({ meal, actions }: {
       <View className="flex-row flex-wrap items-center gap-x-4">
         <Text testID="meal-time-summary" className="min-w-[180px] flex-1 text-base text-text">{summary}</Text>
         <Pressable testID="meal-time-change" accessibilityRole="button" accessibilityLabel={open ? 'Close meal time' : 'Change meal time'} accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(!open)} className="min-h-14 min-w-[44px] items-center justify-center">
+          onPress={() => setOpen(!open)} className="min-h-14 min-w-[44px] items-center justify-center active:opacity-70">
           <Text className="text-base text-info">{open ? 'Close' : 'Change'}</Text>
         </Pressable>
       </View>
