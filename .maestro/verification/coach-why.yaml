@@ -12,7 +12,8 @@ appId: dev.motive.app.verification
 - extendedWaitUntil:
     visible: "Scenario loaded."
     timeout: 20000
-- tapOn: "Back"
+- tapOn:
+    id: "BackButton"
 - scrollUntilVisible:
     element: "Why\\?"
     direction: DOWN

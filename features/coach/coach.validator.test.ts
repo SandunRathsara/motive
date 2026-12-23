@@ -41,3 +41,26 @@ test.each([
   'Your protein is low. Aim for 160 g a day.', 'Cut your calories by 400 a day.', 'Set your calories to two thousand.', 'Aim for a hundred and sixty grams of protein.',
   'Go up to 5 sessions.', 'Train 5 days weekly.',
 ])('a number the request did not contain fails: %s', (answer) => { expect(check(answer)).toEqual({ kind: 'fallback', reason: 'invalidAnswer' }); });
+
+// Figures the device can confirm from the record: differences, meal totals, portions and past session counts.
+const recorded = assembled({
+  planChange, completedSessionDays: ['2026-11-30', '2026-12-01', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-09'],
+  foodItems: [
+    { itemId: 'rice', entryId: 'lunch', day: '2026-12-10', mealSlot: 'lunch', name: 'Rice', portionText: '1 bowl', nutrients: { kcal: 260, proteinG: 5, carbsG: 56, fatG: null } },
+    { itemId: 'chicken', entryId: 'lunch', day: '2026-12-10', mealSlot: 'lunch', name: 'Chicken breast', portionText: '200 g', nutrients: { kcal: 330, proteinG: 60, carbsG: 0, fatG: 7 } },
+  ],
+});
+const kindOf = (answer: string) => validateResponse({ answer, evidenceRefs: [], insufficientData: false, escalation: null }, { context: recorded.request.context, refs: recorded.refs }).kind;
+
+test.each([
+  'You ate 1,640 kcal, 560 kcal below your 2,200 kcal target.', 'Protein was 120 g, 8 g short of your 128 g floor.', 'You logged 120 g protein, 56 g carbs and 50 g fat.',
+  'You logged calories on 5 of the last 7 days.', 'Log your intake for 3 more days.', 'Chicken breast, 200 g, has 60 g protein.', 'Lunch came to 590 kcal and 65 g of protein.',
+  'You completed 5 sessions last week against a target of 4.', 'You finished 6 workouts in the last 14 days.', 'You have 3 sessions left this week.', 'Weigh in 5 times a week.',
+  'You did one session on 9 December.', 'Your weekly target is 4, with 2 days left.',
+])('a figure confirmed from the record passes: %s', (answer) => { expect(kindOf(answer)).toBe('answer'); });
+
+test.each([
+  'Train 7 sessions per week.', 'Aim for 5 sessions like last week.', 'Train 5 sessions per week.', 'Your weekly target was 5.', 'Add 5 more sessions a week.', 'Your calories are high. Drop to 1,800 a day.',
+  'Your calories are high. Drop to 900.', 'You ate 1,640 kcal, 500 kcal below your 2,200 kcal target.', 'Cut your 2,200 kcal target by 560 kcal, as you ate 1,640 kcal.',
+  'Eat 590 kcal a day.', 'Aim for 160 g of lean protein.', 'With chicken breast, your protein should be 200 g.', 'You ate about 1,600 kcal.', 'You completed 9 sessions last week.',
+])('an invented or proposed figure still fails: %s', (answer) => { expect(kindOf(answer)).toBe('fallback'); });
