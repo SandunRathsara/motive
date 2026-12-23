@@ -219,6 +219,18 @@ describe('failures', () => {
   });
 });
 
+test('the stored answer carries the same wait as its metric', async () => {
+  const waits: (number | undefined)[] = [];
+  const h = harness([draft('a')], (deps) => ({
+    apply: async (id, event, result, waitedMs) => { if (event.type === 'recognized') waits.push(waitedMs); return deps.apply(id, event); },
+  }));
+  await h.start();
+  h.env.now += 1_200;
+  h.sends[0].resolve(recognized);
+  await flush();
+  expect([waits, h.metrics]).toEqual([[1_200], [['recognition_wait', 1_200]]]);
+});
+
 describe('races', () => {
   test('an edit cancels the run and sends the new text; the stale answer never applies', async () => {
     const h = harness([draft('a')]);

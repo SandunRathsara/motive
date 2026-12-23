@@ -81,6 +81,7 @@ test('an empty successful read is ready with counted unknown statistics, not loa
       { captureType: 'photo', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
       { captureType: 'sentence', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
     ],
+    gates: { photo: 'notEnoughData', sentence: 'notEnoughData', repeatSet: 'notEnoughData', recognitionWait: 'notEnoughData' },
   });
 });
 

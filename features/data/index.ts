@@ -4,6 +4,7 @@ export { sweepExportStaging } from './services/export';
 export { useGateReport } from './hooks/useGateReport';
 export type { GateReportViewModel } from './hooks/useGateReport';
 export type { GateReport } from './services/report';
+export type { GateReportVerdicts } from './report.utils';
 export type { GateReportGroup, GateReportBuild, GateReportDayTotal } from './report.utils';
 export { useDeleteAllData } from './hooks/useDeleteAllData';
 export type { DeleteAllStep, DeleteAllDataViewModel } from './hooks/useDeleteAllData';

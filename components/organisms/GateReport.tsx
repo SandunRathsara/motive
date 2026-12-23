@@ -5,12 +5,27 @@ import { ActionButton } from '@/components/atoms/ActionButton';
 const eventLabels = new Map([
   ['food_active_input', 'Food active input time'], ['recognition_wait', 'Recognition wait'],
   ['recognition_timeout', 'Recognition cut off at 45 s'], ['recognition_failed', 'Recognition failed'],
-  ['set_logging', 'Set logging time'], ['set_edit', 'Set edit time'], ['unclean_exit', 'Unclean exits'],
+  ['capture_to_confirmed_photo', 'Photo meals, capture to confirmed'], ['capture_to_confirmed_sentence', 'Sentence meals, capture to confirmed'],
+  ['set_logging', 'Set logging time'], ['set_edit', 'Sets edited after saving'], ['unclean_exit', 'Unclean exits'],
 ]);
+/** Counted, not timed. */
+const countOnly = new Set(['set_edit', 'unclean_exit']);
+const passMarks = {
+  photo: 'median ≤ 15 s', sentence: 'median ≤ 10 s with ≤ 1 correction', repeatSet: 'median ≤ 5 s',
+  recognitionWait: 'median ≤ 8 s and p95 ≤ 20 s, from 20 or more',
+};
+const verdicts = { met: 'Met', notMet: 'Not met', notEnoughData: 'Not enough data' };
+const groupGates = new Map<string, keyof typeof passMarks>([['set_logging', 'repeatSet'], ['recognition_wait', 'recognitionWait']]);
 const captureLabels = { photo: 'Photo meals', sentence: 'Sentence meals' };
 /** One row per correction count would be noise; the capture summaries cover these types. */
 const isCaptureType = (eventType: string) => /^food_(photo|sentence)_/.test(eventType);
+/** No current build records pooled input time, so its group shows only when an older row exists. */
+const isShown = ({ eventType, count }: { eventType: string; count: number }) => !isCaptureType(eventType) && (eventType !== 'food_active_input' || count > 0);
 const seconds = (duration: number | null) => duration === null ? '—' : `${(duration / 1000).toFixed(1)} s`;
+
+function PassMark({ gate, verdict }: { gate: keyof typeof passMarks; verdict: keyof typeof verdicts }) {
+  return <Text selectable className="text-lg text-text">Pass mark, {passMarks[gate]}: {verdicts[verdict]}</Text>;
+}
 
 export function GateReport({ model }: { model: GateReportViewModel }) {
   const { report } = model;
@@ -45,16 +60,21 @@ export function GateReport({ model }: { model: GateReportViewModel }) {
         <Text selectable className="text-lg text-muted">p90: {seconds(capture.p90Ms)}</Text>
         <Text selectable className="text-lg text-muted">Median corrections: {capture.medianCorrections ?? '—'}</Text>
         <Text selectable className="text-lg text-muted">Left and resumed, not in the medians: {capture.resumedCount}</Text>
+        <PassMark gate={capture.captureType} verdict={report.gates[capture.captureType]} />
       </View>)}
-      {report.groups.filter((group) => !isCaptureType(group.eventType)).map((group) => <View key={group.eventType} className="gap-2 rounded-md bg-surface p-4">
+      {report.groups.filter(isShown).map((group) => {
+        const gate = groupGates.get(group.eventType);
+        return <View key={group.eventType} className="gap-2 rounded-md bg-surface p-4">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">{eventLabels.get(group.eventType) ?? group.eventType}</Text>
         <Text selectable className="text-lg text-text">Count: {group.count}</Text>
-        {group.eventType !== 'unclean_exit' && <>
+        {!countOnly.has(group.eventType) && <>
           <Text selectable className="text-lg text-muted">Median: {seconds(group.medianMs)}</Text>
           <Text selectable className="text-lg text-muted">p90: {seconds(group.p90Ms)}</Text>
           {group.eventType === 'recognition_wait' && group.p95Ms !== undefined && <Text selectable className="text-lg text-muted">p95: {seconds(group.p95Ms)}</Text>}
         </>}
-      </View>)}
+        {gate && <PassMark gate={gate} verdict={report.gates[gate]} />}
+      </View>;
+      })}
       <View className="gap-2">
         <Text selectable className="text-lg text-text">Unclean exits: {report.uncleanExitCount}</Text>
         <Text className="text-base text-muted">Unclean exits are crash evidence, not user force-quits.</Text>

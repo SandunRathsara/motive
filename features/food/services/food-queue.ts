@@ -5,8 +5,8 @@ import { attemptRecognition, type SetTimer } from './recognition-attempt';
 
 export interface FoodQueueDeps {
   recognition: RecognitionService;
-  /** One committed transition; null when it did not apply. `result` is stored with `recognized`. */
-  apply(draftId: string, event: DraftEvent, result?: RecognitionResponse): Promise<FoodDraft | null>;
+  /** One committed transition; null when it did not apply. `result` is stored with `recognized`, which also carries its wait. */
+  apply(draftId: string, event: DraftEvent, result?: RecognitionResponse, waitedMs?: number): Promise<FoodDraft | null>;
   /** queued, couldntProcess, inFlight and awaitingConsent drafts, oldest captured first. */
   pending(): Promise<FoodDraft[]>;
   request(draft: FoodDraft): Promise<RecognitionRequest | null>;
@@ -222,7 +222,7 @@ export function createFoodQueue(deps: FoodQueueDeps): FoodQueue {
     deps.recordMetric('recognition_wait', waitedMs);
     if (result.response.outcome === 'nothingRecognized') { await deps.apply(id, { type: 'nothingRecognized', revision }); return; }
     try {
-      await deps.apply(id, { type: 'recognized', revision }, result.response);
+      await deps.apply(id, { type: 'recognized', revision }, result.response, waitedMs);
     } catch {
       // The result couldn't be stored: wait the long backoff rather than pay for the same answer again.
       await fail('invalidOutput');

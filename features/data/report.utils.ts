@@ -34,11 +34,18 @@ export interface FoodCaptureSummary {
   resumedCount: number;
 }
 
+/** §10b pass marks. `notEnoughData` below 5 samples, or below 20 for the recognition wait. */
+export type GateVerdict = 'met' | 'notMet' | 'notEnoughData';
+export type GateReportVerdicts = Record<'photo' | 'sentence' | 'repeatSet' | 'recognitionWait', GateVerdict>;
+
 /** Nearest rank over ascending samples; below five samples a statistic says nothing. */
 const nearestRank = <T>(sorted: readonly T[], percent: number): T | null =>
   sorted.length < 5 ? null : sorted[Math.ceil(percent / 100 * sorted.length) - 1];
 const durationsOf = (rows: readonly ReportMetric[]) => rows.flatMap((row) => row.duration_ms === null ? [] : [row.duration_ms]).sort((a, b) => a - b);
 const isInputTime = (eventType: string) => eventType === 'food_active_input' || eventType === 'set_logging' || /^food_(photo|sentence)_/.test(eventType);
+
+/** Their figures are counts: an exit has no duration, and a set edited after saving is not timed (its 0 is not a time). */
+const countOnly = new Set(['unclean_exit', 'set_edit']);
 
 /** Rows have already been validated by their owning repository. */
 export function summarizeGateMetrics(rows: readonly ReportMetric[], { eventTypes, build, offsetAt }: GateReportOptions): GateReportSummary {
@@ -64,7 +71,7 @@ export function summarizeGateMetrics(rows: readonly ReportMetric[], { eventTypes
   return {
     groups: types.map((eventType) => {
       const samples = byEvent.get(eventType) ?? [];
-      const durations = eventType === 'unclean_exit' ? [] : durationsOf(samples);
+      const durations = countOnly.has(eventType) ? [] : durationsOf(samples);
       const percentile = (p: number) => nearestRank(durations, p);
       return {
         eventType, count: samples.length, medianMs: percentile(50), p90Ms: percentile(90),
@@ -93,4 +100,22 @@ export function summarizeFoodCaptures(rows: readonly ReportMetric[], { build }: 
       resumedCount: ofType('resumed').length,
     };
   });
+}
+
+const verdict = (enoughData: boolean, met: boolean): GateVerdict => !enoughData ? 'notEnoughData' : met ? 'met' : 'notMet';
+const within = (value: number | null | undefined, limitMs: number) => typeof value === 'number' && value <= limitMs;
+
+/** The §10b dogfood medians and recognition wait, judged on the figures the report shows. */
+export function judgeGates(groups: readonly GateReportGroup[], captures: readonly FoodCaptureSummary[]): GateReportVerdicts {
+  const photo = captures.find((capture) => capture.captureType === 'photo');
+  const sentence = captures.find((capture) => capture.captureType === 'sentence');
+  const sets = groups.find((group) => group.eventType === 'set_logging');
+  const wait = groups.find((group) => group.eventType === 'recognition_wait');
+  const known = (summary: { medianMs: number | null } | undefined) => typeof summary?.medianMs === 'number';
+  return {
+    photo: verdict(known(photo), within(photo?.medianMs, 15_000)),
+    sentence: verdict(known(sentence), within(sentence?.medianMs, 10_000) && sentence?.medianCorrections !== '2+'),
+    repeatSet: verdict(known(sets), within(sets?.medianMs, 5_000)),
+    recognitionWait: verdict((wait?.count ?? 0) >= 20, within(wait?.medianMs, 8_000) && within(wait?.p95Ms, 20_000)),
+  };
 }

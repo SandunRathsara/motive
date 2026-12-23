@@ -94,10 +94,12 @@ test('gate_metric keeps its rows and index and accepts the food event types', as
   const types = [
     'food_photo_0_corrections', 'food_photo_1_correction', 'food_photo_2_plus_corrections', 'food_photo_resumed',
     'food_sentence_0_corrections', 'food_sentence_1_correction', 'food_sentence_2_plus_corrections', 'food_sentence_resumed',
-    'recognition_wait', 'recognition_timeout', 'recognition_failed', 'set_logging', 'set_edit',
+    'recognition_wait', 'recognition_timeout', 'recognition_failed', 'capture_to_confirmed_photo', 'capture_to_confirmed_sentence',
+    'set_logging', 'set_edit',
   ];
   for (const type of types) await add(type, type, 1);
   await expect(add('bad', 'food_photo_3_corrections', 1)).rejects.toThrow();
+  await expect(add('bad', 'capture_to_confirmed', 1)).rejects.toThrow();
   await expect(add('exit', 'unclean_exit', 4)).rejects.toThrow();
   expect(await db.getAll("SELECT name FROM sqlite_schema WHERE type = 'index' AND name = 'gate_metric_recorded_at'")).toHaveLength(1);
 });

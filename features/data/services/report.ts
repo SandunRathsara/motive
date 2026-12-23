@@ -1,8 +1,11 @@
 import { metrics, metricEventTypes } from '@/features/metrics';
 import { logEvent } from '@/lib/logger';
-import { summarizeFoodCaptures, summarizeGateMetrics, type FoodCaptureSummary, type GateReportOptions, type GateReportSummary } from '../report.utils';
+import {
+  judgeGates, summarizeFoodCaptures, summarizeGateMetrics,
+  type FoodCaptureSummary, type GateReportOptions, type GateReportSummary, type GateReportVerdicts,
+} from '../report.utils';
 
-export interface GateReport extends GateReportSummary { foodCaptures: FoodCaptureSummary[]; skippedCount: number }
+export interface GateReport extends GateReportSummary { foodCaptures: FoodCaptureSummary[]; gates: GateReportVerdicts; skippedCount: number }
 type LoadGateReportOptions = Omit<GateReportOptions, 'eventTypes'>;
 
 export class GateReportError extends Error {
@@ -16,10 +19,9 @@ export class GateReportError extends Error {
 export async function loadGateReport(options: LoadGateReportOptions = {}): Promise<GateReport> {
   try {
     const { rows, skippedCount } = await metrics.list({ from: 0, to: Date.now() });
-    return {
-      ...summarizeGateMetrics(rows, { ...options, eventTypes: metricEventTypes }),
-      foodCaptures: summarizeFoodCaptures(rows, { build: options.build }), skippedCount,
-    };
+    const summary = summarizeGateMetrics(rows, { ...options, eventTypes: metricEventTypes });
+    const foodCaptures = summarizeFoodCaptures(rows, { build: options.build });
+    return { ...summary, foodCaptures, gates: judgeGates(summary.groups, foodCaptures), skippedCount };
   } catch {
     logEvent('report_failed', { errorCode: 'reportFailed' });
     throw new GateReportError();

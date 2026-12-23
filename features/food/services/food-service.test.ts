@@ -308,6 +308,32 @@ describe('confirm, discard and delete', () => {
     expect(photoFiles.size).toBe(0);
   });
 
+  test.each(['photo', 'sentence'] as const)('a %s meal recognized in this launch also records its input time plus its wait', async (captureType) => {
+    await repo().insertDraft(foodDraft({ captureType, state: 'inFlight' }));
+    const food = service();
+    // A stale answer's wait belongs to no meal.
+    await food.apply('d1', { type: 'recognized', revision: 9 }, recognized(), 40_000);
+    await food.apply('d1', { type: 'recognized', revision: 0 }, recognized(), 6_000);
+    await food.confirm('d1', 3_000);
+    expect(metrics).toEqual([
+      { event_type: `food_${captureType}_0_corrections`, duration_ms: 4_200 },
+      { event_type: `capture_to_confirmed_${captureType}`, duration_ms: 10_200 },
+    ]);
+    // Confirming it again is resumed: no second figure, and only the new input time.
+    await offers[0].undo();
+    await food.confirm('d1', 500);
+    expect(metrics.slice(2)).toEqual([{ event_type: `food_${captureType}_resumed`, duration_ms: 500 }]);
+  });
+
+  test('a recognized meal that was left and confirmed later has no capture-to-confirmed time', async () => {
+    await repo().insertDraft(foodDraft({ state: 'inFlight' }));
+    const food = service();
+    await food.apply('d1', { type: 'recognized', revision: 0 }, recognized(), 6_000);
+    await food.leaveReview('d1', 800);
+    await food.confirm('d1', 0);
+    expect(metrics).toEqual([{ event_type: 'food_sentence_resumed', duration_ms: 2_000 }]);
+  });
+
   test('undoing Confirm returns the same draft, and confirming it again counts as resumed', async () => {
     await reviewReady();
     await repo().replaceFragments('d1', [{ id: 'f1', text: 'the usual' }]);
@@ -399,6 +425,14 @@ describe('launch recovery', () => {
     expect(food.isClear()).toBe(false);
     await food.reset();
     expect(food.isClear()).toBe(true);
+  });
+
+  test('a draft an earlier launch left ready for review is resumed; one still being recognized is not', async () => {
+    await reviewReady();
+    await reviewReady({ id: 'd2', state: 'inFlight' }, []);
+    await service().recover(async () => true);
+    expect(await repo().getDraft('d1')).toMatchObject({ activeInputMs: 1_200, resumed: true });
+    expect(await repo().getDraft('d2')).toMatchObject({ resumed: false });
   });
 });
 
