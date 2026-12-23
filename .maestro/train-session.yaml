@@ -37,7 +37,7 @@ appId: dev.motive.app
 - runFlow: subflows/finish-session.yaml
 # Add a forgotten set to the finished session (TRN-9): choose the exercise, then weight and reps.
 # The pinned Done bar can cover Edit sets, and the undo toast makes that bar taller until its 5 s are up:
-# wait the toast out, then centre the button so the tap cannot land on Done.
+# wait the toast out, then lift the button so the tap cannot land on Done.
 - extendedWaitUntil:
     notVisible:
       id: "undo-button"
@@ -45,8 +45,12 @@ appId: dev.motive.app
 - scrollUntilVisible:
     element: "Edit sets"
     direction: DOWN
-    centerElement: true
     timeout: 40000
+# Near the end of the page, so the swipe stops there with the button clear of Done.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn: "Edit sets"
 - assertVisible: "Finished session"
 - tapOn:
