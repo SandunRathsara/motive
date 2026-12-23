@@ -49,7 +49,8 @@ export default function RootLayout() {
       <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
     </Stack.Protected>
     <Stack.Protected guard={gate.onboardingStatus === 'present'} redirectTo="/onboarding">
-    <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    {/* Never shown as a header; it is the back label of screens pushed from a tab (otherwise "(tabs)"). */}
+    <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
     <Stack.Screen name="session/[id]/index" options={{ title: 'Session' }} />
     <Stack.Screen name="session/[id]/summary" options={{ title: 'Summary' }} />
     <Stack.Screen name="program" options={{ title: 'Training Program' }} />

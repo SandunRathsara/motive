@@ -27,8 +27,9 @@ appId: dev.motive.app
 - assertVisible: 'Saved\.'
 - tapOn: "Done"
 - assertVisible: "Goal & rate preset"
-# The root native stack's back control uses the route-group label on iOS 27.2.
-- tapOn: '\(tabs\)'
+# The root native stack's back control is titled "Back" (no route-group name); match its stable id.
+- tapOn:
+    id: "BackButton"
 - assertVisible:
     text: "Today"
     selected: true
