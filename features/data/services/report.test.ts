@@ -32,6 +32,7 @@ test('loads the full validated history up to now, preserves skipped rows and pas
       { captureType: 'photo', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
       { captureType: 'sentence', count: 0, medianMs: null, p90Ms: null, medianCorrections: null, resumedCount: 0 },
     ],
+    gates: { photo: 'notEnoughData', sentence: 'notEnoughData', repeatSet: 'notEnoughData', recognitionWait: 'notEnoughData' },
     skippedCount: 3,
   });
   expect((await loadGateReport()).foodCaptures).toMatchObject([{ captureType: 'photo', count: 1 }, { captureType: 'sentence', count: 0 }]);

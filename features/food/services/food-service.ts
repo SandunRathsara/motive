@@ -188,6 +188,15 @@ export function createFoodService(deps: FoodServiceDeps) {
     return version ? { kcalTarget: version.snapshot.kcalTarget, proteinFloorG: version.snapshot.proteinFloorG } : null;
   }
 
+  /**
+   * Recognition wait of each reviewable draft, for capture-to-confirmed (§10b). Memory is enough: a draft left ready
+   * for review by an earlier launch counts as resumed, which has no such figure.
+   */
+  const waits = new Map<string, number>();
+  function measure(event: MetricEvent) {
+    void deps.recordMetric(event).catch(() => logEvent('record_failure', { errorCode: 'metricTrackingFailed' }));
+  }
+
   const service = {
     /** Saves the picked photo and its draft; nothing is sent until `submit`. */
     async capturePhoto(photo: PickedPhoto): Promise<FoodDraft> {
@@ -231,8 +240,9 @@ export function createFoodService(deps: FoodServiceDeps) {
 
     // ---- Queue contract ----
 
-    async apply(draftId: string, event: DraftEvent, result?: RecognitionResponse): Promise<FoodDraft | null> {
+    async apply(draftId: string, event: DraftEvent, result?: RecognitionResponse, waitedMs?: number): Promise<FoodDraft | null> {
       const changed = await change(draftId, event, undefined, result);
+      if (changed && waitedMs !== undefined) waits.set(draftId, waitedMs);
       if (changed) committed(null);
       return changed?.draft ?? null;
     },
@@ -400,9 +410,13 @@ export function createFoodService(deps: FoodServiceDeps) {
         return found;
       });
       committed(draftId);
-      const active = draft.activeInputMs + reviewMs;
-      void deps.recordMetric({ event_type: captureMetricType(draft), duration_ms: Math.max(0, Math.round(active)) })
-        .catch(() => logEvent('record_failure', { errorCode: 'metricTrackingFailed' }));
+      const activeMs = Math.max(0, Math.round(draft.activeInputMs + reviewMs));
+      measure({ event_type: captureMetricType(draft), duration_ms: activeMs });
+      const waitedMs = waits.get(draftId);
+      waits.delete(draftId);
+      if (waitedMs !== undefined && !draft.resumed) {
+        measure({ event_type: `capture_to_confirmed_${draft.captureType}` as const, duration_ms: activeMs + waitedMs });
+      }
       deps.offerUndo({
         label: 'Meal saved',
         undo: async () => {
@@ -410,8 +424,9 @@ export function createFoodService(deps: FoodServiceDeps) {
             const entry = await repository.getEntry(entryId);
             if (!entry) throw new FoodError('notFound');
             const { mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId } = entry;
-            // Confirming again is a resumed draft, so it doesn't enter the medians twice.
-            await repository.insertDraft({ ...draft, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId, activeInputMs: active, resumed: true });
+            // Confirming again is a resumed draft, so it doesn't enter the medians twice. Its input time so far is
+            // already recorded, so it starts at 0 and the daily total doesn't count it twice either.
+            await repository.insertDraft({ ...draft, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId, activeInputMs: 0, resumed: true });
             await repository.replaceFragments(draftId, fragments);
             await repository.moveItems({ kind: 'entry', id: entryId }, { kind: 'draft', id: draftId });
             await repository.deleteEntry(entryId);
@@ -509,6 +524,8 @@ export function createFoodService(deps: FoodServiceDeps) {
           if (draft.state === 'discardPending') await write((repository) => repository.deleteDraft(draft.id));
           else {
             if (draft.state === 'captured') await change(draft.id, { type: 'submitted', consent: await consent() }, leftUnsent);
+            // Ready before this launch, so it was left; a killed app never got to say so through `leaveReview`.
+            else if (draft.state === 'reviewReady') await service.leaveReview(draft.id, 0);
             await checkQuietly(draft.id);
           }
         }
@@ -518,8 +535,8 @@ export function createFoodService(deps: FoodServiceDeps) {
       return recovery;
     },
     /** Erase only: the next record gets its own launch recovery. */
-    async reset(): Promise<void> { await recovery; await Promise.allSettled(checks.values()); recovery = null; },
-    isClear: () => recovery === null && checks.size === 0,
+    async reset(): Promise<void> { await recovery; await Promise.allSettled(checks.values()); recovery = null; waits.clear(); },
+    isClear: () => recovery === null && checks.size === 0 && waits.size === 0,
   };
   return service;
 }

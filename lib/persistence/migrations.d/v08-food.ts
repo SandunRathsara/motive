@@ -114,7 +114,8 @@ CREATE TABLE gate_metric_v8 (
   event_type TEXT NOT NULL CHECK (event_type IN ('food_active_input',
     'food_photo_0_corrections', 'food_photo_1_correction', 'food_photo_2_plus_corrections', 'food_photo_resumed',
     'food_sentence_0_corrections', 'food_sentence_1_correction', 'food_sentence_2_plus_corrections', 'food_sentence_resumed',
-    'recognition_wait', 'recognition_timeout', 'recognition_failed', 'set_logging', 'set_edit', 'unclean_exit')),
+    'recognition_wait', 'recognition_timeout', 'recognition_failed', 'capture_to_confirmed_photo', 'capture_to_confirmed_sentence',
+    'set_logging', 'set_edit', 'unclean_exit')),
   duration_ms INTEGER CHECK (event_type != 'unclean_exit' OR duration_ms IS NULL),
   build TEXT NOT NULL,
   recorded_at INTEGER NOT NULL

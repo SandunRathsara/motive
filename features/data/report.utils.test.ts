@@ -1,4 +1,4 @@
-import { summarizeFoodCaptures, summarizeGateMetrics } from './report.utils';
+import { judgeGates, summarizeFoodCaptures, summarizeGateMetrics } from './report.utils';
 
 const eventTypes = ['food_active_input', 'recognition_wait', 'set_logging', 'unclean_exit'];
 const sample = (event_type: string, duration_ms: number | null, extra: { build?: string; recorded_at?: number } = {}) => ({
@@ -63,6 +63,7 @@ test('daily input totals combine food and training across the 04:00 local bounda
     sample('recognition_wait', 99000), sample('future_event', 9000), sample('unclean_exit', null),
     sample('food_active_input', 3000),
     sample('food_photo_1_correction', 400), sample('food_sentence_resumed', 600), sample('recognition_timeout', 45000),
+    sample('capture_to_confirmed_photo', 6400), sample('set_edit', 0),
   ];
   expect(summarizeGateMetrics(rows, { eventTypes, offsetAt: () => 330 }).dailyTotals).toEqual([
     { day: '2026-11-07', totalMs: 1000, count: 1 },
@@ -128,5 +129,42 @@ describe('food captures', () => {
     const rows = [sample('food_photo_0_corrections', 1), sample('food_photo_resumed', 1, { build: '1.0.0+2' })];
     expect(summarizeFoodCaptures(rows, { build: '1.0.0+2' })[0]).toEqual({ captureType: 'photo', count: 0, ...unknown, resumedCount: 1 });
     expect(summarizeFoodCaptures(rows, { build: undefined })[0]).toMatchObject({ count: 1, resumedCount: 1 });
+  });
+});
+
+test('edits after saving are counted, never timed, and stay out of the set median', () => {
+  const rows = [...[3000, 4000, 5000, 6000, 7000].map((duration) => sample('set_logging', duration)), ...Array.from({ length: 6 }, () => sample('set_edit', 0))];
+  expect(summarizeGateMetrics(rows, { eventTypes: ['set_logging', 'set_edit'] }).groups).toEqual([
+    { eventType: 'set_logging', count: 5, medianMs: 5000, p90Ms: 7000 },
+    { eventType: 'set_edit', count: 6, medianMs: null, p90Ms: null },
+  ]);
+});
+
+describe('pass marks (§10b)', () => {
+  const judge = (rows: ReturnType<typeof sample>[]) => judgeGates(summarizeGateMetrics(rows, { eventTypes }).groups, summarizeFoodCaptures(rows));
+  const times = (type: string, count: number, duration: number) => Array.from({ length: count }, () => sample(type, duration));
+
+  test('without samples nothing is judged', () => {
+    expect(judge([])).toEqual({ photo: 'notEnoughData', sentence: 'notEnoughData', repeatSet: 'notEnoughData', recognitionWait: 'notEnoughData' });
+  });
+
+  test.each([
+    ['photo', 'food_photo_2_plus_corrections', 15_000], ['sentence', 'food_sentence_1_correction', 10_000], ['repeatSet', 'set_logging', 5_000],
+  ] as const)('%s needs 5 samples and a median at or under its limit', (gate, type, limit) => {
+    expect(judge(times(type, 4, 1))[gate]).toBe('notEnoughData');
+    expect(judge(times(type, 5, limit))[gate]).toBe('met');
+    expect(judge(times(type, 5, limit + 1))[gate]).toBe('notMet');
+  });
+
+  test('a fast sentence median misses with 2 or more corrections, and resumed drafts never make up the 5 samples', () => {
+    expect(judge(times('food_sentence_2_plus_corrections', 5, 1_000)).sentence).toBe('notMet');
+    expect(judge([...times('food_sentence_0_corrections', 4, 1_000), ...times('food_sentence_resumed', 3, 1_000)]).sentence).toBe('notEnoughData');
+  });
+
+  test('the recognition wait needs 20 samples, and both its median and its p95', () => {
+    expect(judge(times('recognition_wait', 19, 1_000)).recognitionWait).toBe('notEnoughData');
+    expect(judge([...times('recognition_wait', 19, 8_000), ...times('recognition_wait', 1, 40_000)]).recognitionWait).toBe('met');
+    expect(judge([...times('recognition_wait', 18, 8_000), ...times('recognition_wait', 2, 20_001)]).recognitionWait).toBe('notMet');
+    expect(judge(times('recognition_wait', 20, 8_001)).recognitionWait).toBe('notMet');
   });
 });
