@@ -20,12 +20,15 @@ appId: dev.motive.app.verification
 - assertVisible:
     id: "recommendation-card"
 - assertVisible: 'Weekly target 4 → 3 sessions'
-# Today's pinned quick-adds and tab bar cover the bottom of the screen, so centre a control before tapping it.
 - scrollUntilVisible:
     element:
       id: "plan-change-why"
     direction: DOWN
-    centerElement: true
+# A control behind Today's pinned quick-adds still counts as visible: lift it clear before the tap, slowly so the page doesn't fling.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn:
     id: "plan-change-why"
 - scrollUntilVisible:
@@ -45,7 +48,11 @@ appId: dev.motive.app.verification
 - scrollUntilVisible:
     element: 'Plan v2 · changed today'
     direction: DOWN
-    centerElement: true
+# Clear of the pinned bar, as above.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn: 'Plan v2 · changed today'
 - assertVisible: "Current plan"
 - scrollUntilVisible:
@@ -81,7 +88,11 @@ appId: dev.motive.app.verification
     element:
       id: "plan-change-not-now"
     direction: DOWN
-    centerElement: true
+# Clear of the pinned bar, as above.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn:
     id: "plan-change-not-now"
 - assertNotVisible:
