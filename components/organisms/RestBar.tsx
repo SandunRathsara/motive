@@ -4,6 +4,8 @@ import { clock } from '@/components/molecules/clock';
 import { useRemainingSeconds } from '@/components/molecules/useRemainingSeconds';
 
 const SEGMENTS = 10;
+// Pinned text stops growing here, as in the tab bar.
+const maxFontSizeMultiplier = 1.5;
 
 function spokenRemaining(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -18,7 +20,8 @@ function spokenRemaining(seconds: number): string {
 /**
  * Non-blocking rest bar. Remaining time always derives from the wall-clock deadline, so time spent
  * suspended is counted. Nothing animates: progress is stepped segments and a text countdown, which
- * satisfies Reduce Motion (docs/REQUIREMENT.md §4) without a motion branch.
+ * satisfies Reduce Motion (docs/REQUIREMENT.md §4) without a motion branch. It is pinned, so its text is capped and
+ * long-press shows a button larger; while resting, the thread's rest line has both buttons at full text size.
  */
 export function RestBar({ deadlineMs, durationSeconds, now, onAddThirty, onSkip, onElapsed }: {
   deadlineMs: number;
@@ -47,18 +50,20 @@ export function RestBar({ deadlineMs, durationSeconds, now, onAddThirty, onSkip,
       <View className="flex-row flex-wrap items-center gap-3">
         <View accessible accessibilityRole="timer" accessibilityLabel="Rest"
           accessibilityValue={{ text: elapsed ? 'Rest over' : spokenRemaining(remaining) }} className="min-w-[45%] flex-1">
-          <Text className="text-base text-muted">Rest</Text>
-          <Text className="font-display text-2xl text-accent">{elapsed ? 'Rest over' : clock(remaining)}</Text>
+          <Text maxFontSizeMultiplier={maxFontSizeMultiplier} className="text-base text-muted">Rest</Text>
+          <Text maxFontSizeMultiplier={maxFontSizeMultiplier} className="font-display text-2xl text-accent">{elapsed ? 'Rest over' : clock(remaining)}</Text>
         </View>
-        {/* At large text sizes the buttons wrap under the countdown, and then under each other. */}
+        {/* When they don't fit beside the countdown, the buttons wrap under it. */}
         <View className="max-w-full shrink flex-row flex-wrap gap-3">
           <Pressable accessibilityRole="button" accessibilityLabel="Add 30 seconds" onPress={onAddThirty}
+            accessibilityShowsLargeContentViewer accessibilityLargeContentTitle="+30 s"
             className="min-h-14 min-w-[56px] items-center justify-center rounded-md border border-line bg-surface px-3 active:opacity-70">
-            <Text className="text-base text-text">+30 s</Text>
+            <Text maxFontSizeMultiplier={maxFontSizeMultiplier} className="text-base text-text">+30 s</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={elapsed ? 'Dismiss rest' : 'Skip rest'} onPress={onSkip}
+            accessibilityShowsLargeContentViewer accessibilityLargeContentTitle={elapsed ? 'Dismiss' : 'Skip'}
             className="min-h-14 min-w-[56px] items-center justify-center rounded-md bg-accent px-3 active:opacity-70">
-            <Text className="font-semibold text-base text-accent-ink">{elapsed ? 'Dismiss' : 'Skip'}</Text>
+            <Text maxFontSizeMultiplier={maxFontSizeMultiplier} className="font-semibold text-base text-accent-ink">{elapsed ? 'Dismiss' : 'Skip'}</Text>
           </Pressable>
         </View>
       </View>

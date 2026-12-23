@@ -102,7 +102,7 @@ export function SetEntry<T extends DockTile>({ form, tiles, busy = false, onSave
         {saved && <ActionButton label="Delete set" variant="destructive" disabled={busy} onPress={onDelete} />}
         {needsLoad && <Text className="text-base text-muted">Set a weight first</Text>}
       </ScrollView>
-      <ActionButton testID="primary-tile" label={busy ? 'Saving…' : saved ? 'Save changes' : 'Log set'} disabled={busy || needsLoad}
+      <ActionButton testID="primary-tile" pinned label={busy ? 'Saving…' : saved ? 'Save changes' : 'Log set'} disabled={busy || needsLoad}
         onPress={() => onSave({ loadKg: form.bodyweight ? null : loadKg, reps, type })} />
     </View>
   );
