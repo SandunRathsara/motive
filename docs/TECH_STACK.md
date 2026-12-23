@@ -58,7 +58,7 @@ Apple Health access requires a native iOS layer. A web fallback, Expo Go, or a J
 
 ## 4. Backend and secrets
 
-The only Phase 1 server is the AI proxy defined by decision record AI-1 (§6). Its model provider is chosen by the AI proxy and provider selection slice (coaching bake-off with the FR-1 meal benchmark) and recorded as an AI-1 amendment; until then, implement only the service contract and a local/mock adapter. Do not scatter placeholder provider calls through the app.
+The only Phase 1 server is the AI proxy defined by decision record AI-1 (§6). Its model provider is Anthropic (AI-1 amendment, 23 December 2026). The app reaches it only through the `features/ai-proxy` service contracts; no provider call, SDK or host belongs in the app.
 
 Any backend beyond the AI proxy needs its own decision record naming:
 
@@ -92,7 +92,7 @@ Open gates requiring a record before implementation:
 
 - any backend beyond the AI proxy (AI-1);
 - any watchOS app;
-- the AI model provider, chosen by the AI proxy and provider selection slice's coaching bake-off together with the FR-1 meal benchmark and selection rule, and recorded as an AI-1 amendment (the host and health-data transmission boundary are settled by AI-1; the recognition pipeline and gates by FR-1);
+- any change of AI model provider. Anthropic is decided (AI-1 amendment, 23 December 2026), and the FR-1 benchmark and coaching bake-off are now a later check on it;
 - any inline-style exception;
 - any change to package manager or the BUILD-1 native build workflow.
 
@@ -155,7 +155,7 @@ Open gates requiring a record before implementation:
 
 ### AI-1: AI proxy and health-data transmission boundary
 
-- **Date:** 1 November 2026. **Status:** accepted; the model provider is pending an amendment. **Source:** [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9), informed by [AI Coach model provider and stateless proxy hosting](https://github.com/SandunRathsara/motive/issues/4) and [Food recognition and nutrition grounding options](https://github.com/SandunRathsara/motive/issues/3). Resolves the health-data transmission part of the AI/model-provider gate and fixes the proxy host.
+- **Date:** 1 November 2026. **Status:** accepted; provider decided by the 23 December 2026 amendment below. **Source:** [AI data-transmission boundary](https://github.com/SandunRathsara/motive/issues/9), informed by [AI Coach model provider and stateless proxy hosting](https://github.com/SandunRathsara/motive/issues/4) and [Food recognition and nutrition grounding options](https://github.com/SandunRathsara/motive/issues/3). Resolves the health-data transmission part of the AI/model-provider gate and fixes the proxy host.
 - **Context:** the Personal Health Record is on-device only (PHR-1). The AI Coach explains; deterministic rules create every Plan Change. Food capture is photo or text, recognized when online. A model provider's "no training" policy is not zero retention.
 - **Decision:**
   - **Proxy:** one Cloudflare Worker serves both the AI Coach and food recognition. It is **content-stateless**: it never stores request or response bodies, health values, food text, photos or chat. One Durable Object holds only security and quota state: the enrolled public key, used nonces, the monthly billed-token count and a kill switch. No KV, queues, R2, caches or analytics payloads.
@@ -180,10 +180,30 @@ Open gates requiring a record before implementation:
   - **Retention copy:** the delete-all and revoke-consent confirmations both say: "Data already sent to [provider] for coaching or food recognition is kept by them for up to 30 days for abuse monitoring, or longer if flagged, and Motive can't recall it. Motive's server keeps none of your health or chat content." Update it in the provider amendment if the selected terms differ.
 - **Consequences:** a lost or reinstalled phone needs manual key re-enrollment. The provider amendment, the synthetic log test, the spend cap and the enrollment/replay checks are verified before the Phase 1 Completion Gate.
 - **Amendment (1 November 2026, escalation output):** from [Safety escalation triggers and detection](https://github.com/SandunRathsara/motive/issues/17). The coach schema's `escalation` field is `null` or one Warning Sign id from a fixed enum, never a boolean or free text. When it is set, the device discards `answer` and shows that Warning Sign's fixed Escalation Card. Model escalation only adds to the on-device phrase matcher, which runs first, offline and without consent; the model can never clear an on-device match. A message the matcher flags is not sent unless the user overrides with "That's not what I meant". The recognition schema has no escalation field; food text is checked on the device only. Escalation records stay in the Personal Health Record and never enter the Coaching Context.
+- **Amendment (23 December 2026, provider):** owner's decision, for [Slice 7](https://github.com/SandunRathsara/motive/issues/25).
+  - **Provider:** Anthropic (Claude) serves both uses. This replaces "OpenAI or Anthropic", and selection by bake-off, in the Provider bullet above.
+  - **Not proven:** neither the FR-1 meal benchmark nor the coaching bake-off has run. No accuracy, repeatability or latency gate is met or claimed. Both are now a later check on this choice.
+  - **Still required first:** the synthetic log test must pass before any real data is sent. Until it does, don't grant either consent in a build that points at a deployed Worker.
+  - **Retention, as Anthropic's pages state it (checked 23 December 2026; standard API terms, no zero-retention agreement):**
+    - API inputs and outputs are deleted from its backend within 30 days of receipt or generation.
+    - Exceptions: inputs and outputs flagged under its Usage Policy are kept for up to 2 years, and trust and safety classification scores for up to 7 years; retention required by law; services whose longer retention the customer controls, such as the Files API (not used); and submitted feedback, kept for 5 years (none is submitted).
+    - Commercial inputs and outputs are not used to train models by default. The Commercial Terms say Anthropic "may not train models on Customer Content from Services".
+    - None of the pages states a separate period for image inputs.
+    - Sources: [data storage](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (dated 1 July 2026), [model training](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) (18 August 2026), [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), [Commercial Terms](https://www.anthropic.com/legal/commercial-terms) (effective 17 June 2025).
+  - **Retention copy:** replaces the interim text above: "Data already sent to Anthropic for coaching or food recognition is deleted by them within 30 days. If it is flagged under their usage policy, they keep it for up to 2 years and its safety scores for up to 7, and the law may require longer. By default they don't train models on it. Motive can't recall it. Motive's server keeps none of your health or chat content." `features/consent/consent.terms.ts` owns it for the consents and delete-all.
+  - **Re-asking:** each terms version is built from the provider, its retention version and a data-category version, so changing any of them asks again (DATA-5).
+- **Amendment (23 December 2026, app side):** from [Slice 7](https://github.com/SandunRathsara/motive/issues/25).
+  - **Key access (decision 1):** a custom local Expo module, `modules/motive-proxy-key` (`MotiveProxyKey`), on CryptoKit; no community package. The Secure Enclave P-256 key signs without a biometric prompt. Without a Secure Enclave it fails with a typed error; only the verification bundle, checked natively, may fall back to a software key.
+  - **Credential storage (decision 2; resolves the §5 gate for this credential):** the key's encrypted handle is a non-synchronizing Keychain item, `AfterFirstUnlockThisDeviceOnly`, never exported or logged. A `UserDefaults` install marker disappears with the app, so a reinstall discards a surviving handle and makes a new key.
+  - **Delete-all (decision 7; clarifies PHR-1):** delete-all cancels proxy requests, destroys the key and marker, and verifies both are gone before reporting success. The next use of the key creates a new one, which is Not enrolled.
+  - **Enrollment values:** Share public key gives the base64 DER SubjectPublicKeyInfo on one line; the fingerprint is the SHA-256 of those DER bytes.
+  - **Requests:** the check is a signed `GET` with an empty body; recognition and coaching are signed JSON `POST`s. Nonces are 32 lowercase hex characters. The origin must be `https` with no path, and redirects are refused. A clock-skew rejection is retried once on the server's time. App-side limits: 10 s for the check, 45 s for recognition, 70 s for coaching.
+  - **Order of refusals on the device:** provider or address missing (`notConfigured`), size, then consent, checked before every signature including the retry.
+  - **Consent storage:** migration v7 adds the append-only `consent` table; triggers refuse updates and deletes. A revoke appends a copy of the grant with its revocation time. The full history is exported as `consents` v1.
 
 ### FR-1: Food recognition pipeline and provider-selection benchmark
 
-- **Date:** 1 November 2026. **Status:** accepted; the provider is chosen by the benchmark below and recorded in the AI-1 amendment. **Source:** [Food recognition provider selection](https://github.com/SandunRathsara/motive/issues/16), informed by [Food recognition and nutrition grounding options](https://github.com/SandunRathsara/motive/issues/3). Implements the provider-neutral [Food capture contract](https://github.com/SandunRathsara/motive/issues/8) within AI-1.
+- **Date:** 1 November 2026. **Status:** accepted; the selection rule's role is changed by the 23 December 2026 amendment below. **Source:** [Food recognition provider selection](https://github.com/SandunRathsara/motive/issues/16), informed by [Food recognition and nutrition grounding options](https://github.com/SandunRathsara/motive/issues/3). Implements the provider-neutral [Food capture contract](https://github.com/SandunRathsara/motive/issues/8) within AI-1.
 - **Context:** AI-1 fixes one provider (OpenAI or Anthropic) for coaching and recognition, grounded in USDA FoodData Central (FDC), with no bundled food APIs. Nutrients never come from the model. FDC is US-centred. The Expenditure Estimate reconciles logged intake against the Trend Weight, so a consistent recognition bias largely cancels out, while random error and run-to-run drift do not.
 - **Decision:**
   - **Pipeline (in the AI-1 Worker):** (1) The model extracts items from one photo or sentence: name, preparation, portion with grams/ml, assumptions, and for composite dishes a typical ingredient recipe in grams. (2) The Worker queries the FDC API with only normalized food names. The FDC key is a Worker secret. Queries use FNDDS (Survey), Foundation and SR Legacy, and Branded only when the input names a brand. (3) A second, constrained model call picks each item's match only from the returned candidate FDC IDs (an enum), so an FDC ID can never be invented. The top 3 are kept as the stored alternatives. (4) Nutrients are computed deterministically from the matched records' stated basis and the accepted quantity. There is no on-device FDC snapshot.
@@ -201,6 +221,7 @@ Open gates requiring a record before implementation:
     5. Report item precision/recall, match correctness, portion error, kcal and protein error and bias, unknown rate, correction burden, latency percentiles, tokens and per-capture cost.
     The benchmark measures recognition and matching against FDC, not FDC's own accuracy. Real meals are sent under the recognition consent and AI-1's accepted retention.
   - **Selection rule:** the recognition gates above and the coaching bake-off's gates are pass/fail. Among providers that pass both, the coaching bake-off score picks the winner; lower cost breaks a tie. If no provider passes recognition, the slice stops and returns to the roadmap; the bar is not relaxed silently.
+- **Amendment (23 December 2026, selection rule):** the owner chose Anthropic before the benchmark ([Slice 7](https://github.com/SandunRathsara/motive/issues/25); AI-1 provider amendment). The benchmark and bake-off no longer gate the slice or pick the winner; they run later, unchanged, as a check. Until then no gate above is proven, and a failed one returns the provider choice to the owner rather than relaxing the bar.
 - **Consequences:** recognition costs two model calls per capture. FDC availability becomes a runtime dependency of recognition, not of reviewing stored entries. The Food capture contract's "nutrients come only from a matched database record" reads as "matched database record(s)". The provider is recorded in the AI-1 amendment with its measured results.
 
 ### BUILD-1: Native builds, variants and installed-build identity
@@ -257,7 +278,7 @@ Open gates requiring a record before implementation:
 | `test:e2e` | `maestro test .maestro`, iOS simulator only; native HealthKit paths also require real-device verification. |
 
 - Tests are colocated as `*.test.ts(x)` (ARCHITECTURE §2); `jest.config.js` discovers both extensions. Migration tests use Node's built-in `node:sqlite` through `lib/persistence/testing/node-executor.ts`, with no added SQL-engine dependency; this adapter is test-only.
-- `scripts/check-architecture.mjs` invokes `scripts/architecture/check.mjs`, whose source comments cite ARCHITECTURE §3–§5. Rule IDs: `provider-sdk`, `healthkit-boundary`, `native-share`, `store-placement`, `import-boundary`, `feature-jsx`, `inline-style`, `store-count`, `console-usage`. Fixture tests under `scripts/architecture/` verify rejection. The checker also rejects `StyleSheet.create`; lint and architecture rules must stay aligned with the documented boundaries.
+- `scripts/check-architecture.mjs` invokes `scripts/architecture/check.mjs`, whose source comments cite ARCHITECTURE §3–§5. Rule IDs: `provider-sdk`, `provider-host`, `healthkit-boundary`, `proxy-key-boundary`, `native-share`, `store-placement`, `import-boundary`, `feature-jsx`, `inline-style`, `store-count`, `console-usage`. Fixture tests under `scripts/architecture/` verify rejection. The checker also rejects `StyleSheet.create`; lint and architecture rules must stay aligned with the documented boundaries.
 - A feature is done only when applicable gates pass and unrun gates are explicitly reported.
 
 ## 8. Official references for implementation work
