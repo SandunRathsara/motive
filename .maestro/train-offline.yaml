@@ -19,6 +19,9 @@ appId: dev.motive.app
 - tapOn:
     id: "undo-button"
 - assertVisible: "2 of 14 sets"
+- assertVisible:
+    id: "primary-tile"
+    text: "Log 20 kilograms for 6 reps"
 - tapOn:
     id: "primary-tile"
 - assertVisible: "3 of 14 sets"

@@ -13,7 +13,7 @@ appId: dev.motive.app
 - assertVisible:
     id: "active-session"
 - assertVisible: "0 of 14 sets"
-- assertVisible: "What weight are you starting with?"
+- assertVisible: 'What weight are you starting with\?'
 # Log one set at 20 kg, then undo it within the 5 s window (no confirmation dialog).
 - repeat:
     times: 8
@@ -30,29 +30,41 @@ appId: dev.motive.app
 # The undone set is gone entirely; log the three squat sets for real, then finish.
 - runFlow: subflows/log-three-squat-sets.yaml
 # The chat moves on by asking, never by itself: the planned next exercise is the primary tile.
-- assertVisible: "Got it. Back Squat is done. Bench Press next?"
+- assertVisible: 'Got it\. Back Squat is done\. Bench Press next\?'
 - assertVisible:
     id: "primary-tile"
     text: "Bench Press"
 - runFlow: subflows/finish-session.yaml
 # Add a forgotten set to the finished session (TRN-9): choose the exercise, then weight and reps.
+# The pinned Done bar can cover Edit sets, and the undo toast makes that bar taller until its 5 s are up:
+# wait the toast out, then centre the button so the tap cannot land on Done.
+- extendedWaitUntil:
+    notVisible:
+      id: "undo-button"
+    timeout: 7000
 - scrollUntilVisible:
     element: "Edit sets"
     direction: DOWN
+    centerElement: true
+    timeout: 40000
 - tapOn: "Edit sets"
 - assertVisible: "Finished session"
 - tapOn:
     id: "tile-add-set"
-- assertVisible: "Which exercise?"
+- assertVisible: 'Which exercise\?'
 # Five exercises and Back would be six choices, so the last two are behind More exercises (UX-11).
+- assertVisible:
+    id: "tile-more"
 - tapOn:
     id: "tile-more"
-- assertVisible: "Or one of these?"
+- assertVisible: 'Or one of these\?'
 - assertVisible:
     id: "tile-full-body-dumbbell-shoulder-press"
 - tapOn:
     id: "tile-back"
-- assertVisible: "Which exercise?"
+- assertVisible: 'Which exercise\?'
+- assertVisible:
+    id: "tile-full-body-bench-press"
 - tapOn:
     id: "tile-full-body-bench-press"
 - repeat:
@@ -79,6 +91,7 @@ appId: dev.motive.app
       id: "today-training-action"
     direction: DOWN
     centerElement: true
+    timeout: 40000
 - assertVisible:
     id: "today-training-action"
     text: "Start Full Body"

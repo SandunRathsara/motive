@@ -1,6 +1,9 @@
 appId: dev.motive.app
 ---
 # Finish the active session and land on S5 with the one primary action pinned.
+# Finish ignores a tap within 400 ms of the last answer, so look for it before tapping.
+- assertVisible:
+    id: "finish-session"
 - tapOn:
     id: "finish-session"
 - assertVisible:

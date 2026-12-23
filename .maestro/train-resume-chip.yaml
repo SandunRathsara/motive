@@ -18,6 +18,7 @@ appId: dev.motive.app
       id: "today-training-action"
     direction: DOWN
     centerElement: true
+    timeout: 40000
 - tapOn:
     id: "today-training-action"
 - assertVisible:
@@ -32,6 +33,7 @@ appId: dev.motive.app
       id: "today-training-action"
     direction: DOWN
     centerElement: true
+    timeout: 40000
 - assertVisible:
     id: "today-training-action"
     text: "Resume Full Body"

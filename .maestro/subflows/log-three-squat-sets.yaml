@@ -3,7 +3,7 @@ appId: dev.motive.app
 # From a fresh active Full Body session (the chat asks for Back Squat's starting weight).
 # Sets the weight with the steppers (8 × 2.5 kg = 20 kg), then logs all three squat sets with
 # one tap each on the primary tile: sets 2 and 3 carry the weight forward.
-- assertVisible: "What weight are you starting with?"
+- assertVisible: 'What weight are you starting with\?'
 - repeat:
     times: 8
     commands:
@@ -17,6 +17,9 @@ appId: dev.motive.app
 - tapOn:
     id: "primary-tile"
 - assertVisible: "2 of 14 sets"
+- assertVisible:
+    id: "primary-tile"
+    text: "Log 20 kilograms for 6 reps"
 - tapOn:
     id: "primary-tile"
 - assertVisible: "3 of 14 sets"
