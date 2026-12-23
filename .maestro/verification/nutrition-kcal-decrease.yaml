@@ -51,7 +51,10 @@ appId: dev.motive.app.verification
     id: "revert-1"
 - launchApp
 - extendedWaitUntil:
-    visible: "Plan v3 · changed today"
+    visible: "Your targets"
     timeout: 15000
-- assertVisible: ".*2,250 kcal.*"
 - assertNotVisible: "kcal target 2,250 → 2,050"
+- scrollUntilVisible:
+    element: "Plan v3 · changed today"
+    direction: DOWN
+- assertVisible: ".*2,250 kcal.*"

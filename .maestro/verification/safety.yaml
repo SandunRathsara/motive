@@ -37,7 +37,7 @@ appId: dev.motive.app.verification
 - assertVisible:
     text: "Today"
     selected: true
-- assertVisible: "Plan v1"
+- assertVisible: "Your targets"
 - assertNotVisible: '.*changed by 3\.2 kg.*'
 # Clear, then raise again: a new episode shows a new card.
 - tapOn: "Settings"

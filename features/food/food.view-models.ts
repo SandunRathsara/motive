@@ -55,6 +55,7 @@ export function foodErrorText(error: unknown): string | null {
     case 'invalidTime': return 'Enter a time like 13:05 that isn’t in the future.';
     case 'noItems': return 'Add an item before you confirm.';
     case 'notFound': return 'That meal no longer exists.';
+    case 'dialFailed': case 'regionNotSet': return 'Couldn’t start the call. Dial the number in the Phone app.';
     case 'readFailed': case 'invalidRows': return 'Couldn’t read your food log. Your record hasn’t been changed.';
     default: return 'Not saved. Nothing was changed. Try again.';
   }

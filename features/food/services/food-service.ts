@@ -44,6 +44,8 @@ export interface FuelDayData { day: string; drafts: FoodDraft[]; entries: EntryW
 export interface TodayIntakeData { today: DayIntake; yesterday: DayIntake; pendingCount: number; targets: Targets | null }
 
 const isPending = (draft: FoodDraft) => draft.state !== 'discardPending';
+/** A photo whose Send never landed has no Active Input Time, so it goes on as "left and resumed later" (§10b). */
+const leftUnsent = (draft: FoodDraft): FoodDraft => (draft.state === 'captured' ? { ...draft, resumed: true } : draft);
 /** What the owner typed last: the Describe it sentence once there is one, else the sentence or caption. */
 export const currentText = (draft: Pick<FoodDraft, 'text' | 'describedText'>) => draft.describedText ?? draft.text;
 
@@ -241,7 +243,11 @@ export function createFoodService(deps: FoodServiceDeps) {
 
     // ---- Draft actions ----
 
-    retry: (draftId: string) => act(draftId, { type: 'retry' }),
+    /** A draft that is already queued (offline) or being sent has nothing to change: Retry then only wakes the queue. */
+    async retry(draftId: string) {
+      const result = await change(draftId, { type: 'retry' }, leftUnsent);
+      committed(draftId, result?.effects ?? ['wakeQueue']);
+    },
     /** Replaces the text that is sent: the caption or sentence, or the Describe it sentence once there is one. */
     async editText(draftId: string, text: string) {
       const value = sentence(text);
@@ -260,7 +266,7 @@ export function createFoodService(deps: FoodServiceDeps) {
     async discard(draftId: string, reviewMs?: number) {
       // From an open review, an undone discard counts as left and resumed later, like `leaveReview`.
       const draft = await act(draftId, { type: 'discarded', now: now() }, (current) => (reviewMs !== undefined && current.state === 'reviewReady'
-        ? { ...current, activeInputMs: current.activeInputMs + reviewMs, resumed: true } : current));
+        ? { ...current, activeInputMs: current.activeInputMs + reviewMs, resumed: true } : leftUnsent(current)));
       deps.offerUndo({
         label: 'Draft discarded',
         undo: async () => { await act(draftId, { type: 'discardUndone' }); },
@@ -384,7 +390,7 @@ export function createFoodService(deps: FoodServiceDeps) {
         if (!found) throw new FoodError('notFound');
         if (found.draft.state !== 'reviewReady') throw new FoodError('invalidState');
         if (!found.items.length) throw new FoodError('noItems');
-        const { id: _draft, captureType, text, describedText, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId } = found.draft;
+        const { captureType, text, describedText, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId } = found.draft;
         await repository.insertEntry({
           id: entryId, captureType, text, describedText, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId,
           confirmedAt: now(), revision: 0,
@@ -502,7 +508,7 @@ export function createFoodService(deps: FoodServiceDeps) {
         for (const draft of rows) {
           if (draft.state === 'discardPending') await write((repository) => repository.deleteDraft(draft.id));
           else {
-            if (draft.state === 'captured') await change(draft.id, { type: 'submitted', consent: await consent() });
+            if (draft.state === 'captured') await change(draft.id, { type: 'submitted', consent: await consent() }, leftUnsent);
             await checkQuietly(draft.id);
           }
         }

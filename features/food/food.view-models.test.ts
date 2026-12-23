@@ -120,5 +120,6 @@ test('an empty new day shows yesterday; pending meals are counted across days', 
 test('errors are plain, and unknown ones claim nothing was saved', () => {
   expect(foodErrorText(null)).toBeNull();
   expect(foodErrorText(new FoodError('lastItem'))).toContain('Delete the entry');
+  expect(foodErrorText({ code: 'dialFailed' })).toBe('Couldn’t start the call. Dial the number in the Phone app.');
   expect(foodErrorText(new Error('/private/path'))).toBe('Not saved. Nothing was changed. Try again.');
 });
