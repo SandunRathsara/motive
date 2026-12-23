@@ -20,6 +20,9 @@ const native = {
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(recordDirectoryModule).mockReturnValue(native);
+  // Clearing keeps implementations, so `listing` would otherwise outlive its test.
+  jest.mocked(Directory).mockImplementation(() => (
+    { create: jest.fn(), delete: jest.fn(), move: jest.fn(), list: jest.fn(() => []) } as unknown as Directory));
 });
 
 test('default wiring reapplies native backup exclusion and reserves durable child directories', async () => {
