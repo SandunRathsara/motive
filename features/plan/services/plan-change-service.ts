@@ -4,7 +4,7 @@ import { requireRecord, type SqlConnection, type SqlExecutor } from '@/lib/persi
 import type { ExplainedPlanChange, PlanChangeDetail, PlanScreenData } from '../plan-changes.types';
 import { isRevertible, PlanChangeError, pendingChange, transition, versionOfChange } from '../plan-changes.core';
 import type { PlanChanges, PlanVersion } from '../plan.schemas';
-import { fillSlot } from './plan-change-lifecycle';
+import { fillSlot, submitReviewIn } from './plan-change-lifecycle';
 import { planChangeKindDefinition } from './plan-change-registry';
 import { loadLifecycle, saveLifecycle } from './plan-change-repository';
 import { assertPlanWritesAllowed, createPlanRepository, PlanStoreError } from './plan-repository';
@@ -44,13 +44,20 @@ function planChangesFor(definition: PlanChangeKindDefinition, change: PlanChange
   }
 }
 
-/** The one transaction behind Apply: the state change, the Plan Version and the next held candidate. */
-export async function applyPlanChangeIn(tx: SqlConnection, number: number, now: number): Promise<PlanAppendResult> {
+/**
+ * The one transaction behind Apply: the state change, the Plan Version and the next held candidate. Null when the
+ * kind no longer allows the stored value: the change is superseded and its kind evaluated against current data.
+ */
+export async function applyPlanChangeIn(tx: SqlConnection, number: number, now: number): Promise<PlanAppendResult | null> {
   assertPlanWritesAllowed();
   const before = await loadLifecycle(tx);
   const applied = transition(before, { type: 'apply', number }, now);
   const entry = readable(applied.changes.find((change) => change.number === number)!);
   if (!entry) throw new PlanStoreError('invalidState');
+  if (await entry.definition.canApply?.(tx, entry.change, now) === false) {
+    await submitReviewIn(tx, [{ kind: entry.change.kind, evaluation: await entry.definition.evaluate(tx, now) }], now);
+    return null;
+  }
   await saveLifecycle(tx, before, applied, now);
   const result = await appendVersionIn(tx, { source: 'Plan Change', sourceRef: number }, planChangesFor(entry.definition, entry.change, now), now);
   if (!result.version) throw new PlanStoreError('invalidState');
@@ -110,19 +117,23 @@ export function createPlanChangeService(options: {
     }
   }
   /** Nothing is reported as changed before the commit (DATA-2). */
-  async function commit(work: (tx: SqlConnection) => Promise<PlanAppendResult | null>): Promise<void> {
+  async function commit(work: (tx: SqlConnection) => Promise<PlanAppendResult | null>): Promise<PlanAppendResult | null> {
     const result = await transact('writeFailed', async (tx) => {
       const value = await work(tx);
       await options.beforeCommit?.();
       return value;
     });
     if (result) planStore.notifyCommitted(result);
+    return result;
   }
 
   return {
-    apply: (number: number) => commit((tx) => applyPlanChangeIn(tx, number, now())),
-    notNow: (number: number) => commit((tx) => declinePlanChangeIn(tx, number, now())),
-    revert: (number: number) => commit((tx) => revertPlanChangeIn(tx, number, now())),
+    async apply(number: number): Promise<void> {
+      // Thrown after the commit, so the withdrawn change stays withdrawn.
+      if (!await commit((tx) => applyPlanChangeIn(tx, number, now()))) throw new PlanChangeError('notPending');
+    },
+    async notNow(number: number): Promise<void> { await commit((tx) => declinePlanChangeIn(tx, number, now())); },
+    async revert(number: number): Promise<void> { await commit((tx) => revertPlanChangeIn(tx, number, now())); },
 
     /** The one pending change, for Today's slot (TODAY-2). */
     pending: () => transact('readFailed', async (tx): Promise<ExplainedPlanChange | null> => {

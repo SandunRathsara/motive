@@ -4,7 +4,7 @@ import { createProfileRepository } from '@/features/profile';
 import { evaluateDataSign } from '@/features/safety';
 import { starterTrainingProgram } from '@/features/workouts';
 import type { DayIntake } from '@/lib/contracts/day-intake';
-import type { PlanChangeReviewInput, PlanChangeReviewOutcome } from '@/lib/contracts/plan-change';
+import type { PlanChangeRecord, PlanChangeReviewInput, PlanChangeReviewOutcome } from '@/lib/contracts/plan-change';
 import type { SeedFoodEntries } from '@/lib/contracts/verification-scenario';
 import type { SqlExecutor } from '@/lib/persistence';
 import { migrateRecord } from '@/lib/persistence/runner';
@@ -13,7 +13,7 @@ import { dayKey } from '@/lib/utils/time';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { fixtureProfile, nutritionFixtures } from '../nutrition.fixtures';
 import { shiftDay } from '../nutrition.rules';
-import { kcalSnapshotSchema, proteinSnapshotSchema } from '../nutrition.schemas';
+import { kcalSnapshotSchema, proteinSnapshotSchema, type KcalSnapshot } from '../nutrition.schemas';
 import { createNutritionScenarios } from '../verification';
 import { nutritionExportSection } from './export-section';
 import { createNutritionReads } from './nutrition-reads';
@@ -164,6 +164,24 @@ test('a held candidate is re-evaluated from the stored review without a new revi
   await db.transaction((tx) => appendVersionIn(tx, 'Your edit', { kcalTarget: 2400, kcalOrigin: 'yourEdit' }, now + 1000));
   expect(await db.transaction((tx) => kcalKind.evaluate(tx, later))).toEqual({ status: 'noFire', reason: 'targetChanged' });
   expect(await db.transaction((tx) => proteinKind.evaluate(tx, later))).toEqual({ status: 'noFire', reason: 'weightSteady' });
+});
+
+test('a waiting kcal change cannot be applied under a floor that has risen, or as a decrease while Under-Floor is raised', async () => {
+  await seed('nutrition-kcal-decrease');
+  await createNutritionReview(db).runIfDue(now);
+  const evaluation = await db.transaction((tx) => kcalKind.evaluate(tx, now));
+  if (evaluation.status !== 'candidate') throw new Error('expected a kcal candidate');
+  const canApply = (values: Partial<PlanChangeRecord<KcalSnapshot>> = {}) => db.transaction((tx) => kcalKind.canApply!(tx, {
+    ...evaluation.candidate, number: 1, kind: 'kcal', state: 'proposed', createdAt: now, resolvedAt: null, appliedAt: null, supersededBy: null, ...values,
+  }, now));
+  expect(await canApply({ after: 1800 })).toBe(true);
+  // 200 cm raises the floor from 1,755 to 1,880.
+  await createProfileRepository(db).update({ sex: 'male', heightCm: 200, activityLevel: 1.5 });
+  expect(await canApply({ after: 1800 })).toBe(false);
+  expect(await canApply()).toBe(true);
+  meals = meals.map((meal) => (meal.day >= '2026-11-15' ? { ...meal, kcal: 1600 } : meal));
+  expect(await canApply()).toBe(false);
+  expect(await canApply({ after: 2350, direction: 'up' })).toBe(true);
 });
 
 test('marking a day changes the evidence, undo restores it, and a blocked write is refused', async () => {

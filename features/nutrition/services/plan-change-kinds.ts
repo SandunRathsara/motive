@@ -81,6 +81,12 @@ export const kcalKind: PlanChangeKindDefinition<KcalSnapshot> = {
     const known = { ...review, meanIntakeKcal, slopeKgPerWeek, slopePctPerWeek, rawKcal, smoothedKcal };
     return kcalEvaluation(context, known, decideKcal(context, known));
   }),
+  /** The floor and the Under-Floor Signal can move while a proposal waits (NUT-8, NUT-10). */
+  async canApply(tx, change, now) {
+    const context = await readNutritionContext(tx, now);
+    if (!context || change.after === null || change.after < context.floor.kcal) return false;
+    return !(change.direction === 'down' && context.underFloor.raised);
+  },
   explain: explainKcalChange,
 };
 
