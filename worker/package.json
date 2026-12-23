@@ -1,0 +1,27 @@
+{
+  "name": "motive-ai-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-1 Cloudflare Worker: signed, content-stateless proxy for food recognition and the AI Coach (slice 7)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run lint && npm test",
+    "deploy:dev": "wrangler deploy --env dev",
+    "deploy:production": "wrangler deploy --env production",
+    "admin": "node scripts/admin.mjs",
+    "log-test": "node scripts/log-test.mjs"
+  },
+  "engines": {
+    "node": "^22.19.0 || ^24.0.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
