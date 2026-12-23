@@ -1,5 +1,6 @@
 import { requireRecord, type SqlConnection, type SqlExecutor } from '@/lib/persistence';
 import { planChangesSchema, planStateSchema, type PlanChanges, type PlanField, type PlanSource, type PlanVersion } from '../plan.schemas';
+import { supersedeByFieldsIn } from './plan-change-lifecycle';
 import { assertPlanWritesAllowed, createPlanRepository, planDiff, PlanStoreError } from './plan-repository';
 
 export type PlanStatus = { status: 'none' | 'present' | 'invalid'; version: PlanVersion | null; skippedCount: number };
@@ -8,7 +9,8 @@ export type PlanAppendResult = { version: PlanVersion | null; changedFields: Pla
 /**
  * Appends a Plan Version inside a transaction the caller owns, so another feature can commit it together
  * with its own writes (`appendVersion` opens its own transaction, and nesting is unsupported). The caller
- * calls `planStore.notifyCommitted(result)` after its outer transaction resolves.
+ * calls `planStore.notifyCommitted(result)` after its outer transaction resolves. Supersession of a pending
+ * Plan Change happens here, in the same transaction.
  */
 export async function appendVersionIn(tx: SqlConnection, source: PlanSource, changes: PlanChanges, createdAt: number): Promise<PlanAppendResult> {
   assertPlanWritesAllowed();
@@ -29,6 +31,8 @@ export async function appendVersionIn(tx: SqlConnection, source: PlanSource, cha
     ...(source === 'Your edit' ? { source, sourceRef: null } : source), snapshot: next.data, diff,
   };
   await repository.insertVersion(version);
+  // A user edit, or a Revert of an earlier change, can make a pending proposal's before value wrong (PLAN-3).
+  if (version.source !== 'Plan Change') await supersedeByFieldsIn(tx, changedFields, createdAt);
   assertPlanWritesAllowed();
   return { version, changedFields };
 }

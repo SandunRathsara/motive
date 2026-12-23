@@ -10,6 +10,7 @@ import { useRecordGate, useRecordRecovery } from '@/features/record-recovery';
 import { useUncleanExitTracking } from '@/features/metrics';
 import { healthSignalTypes, signalTitles, useHealthSyncOnOpen } from '@/features/health';
 import { useEraseLifecycle } from '@/features/data';
+import { useReviewsOnOpen } from '@/features/reviews';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { useOnboardingGate } from '@/features/onboarding';
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const resetPending = useRef(false);
   useUncleanExitTracking(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
   useHealthSyncOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
+  useReviewsOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
 
   useEffect(() => {
     // Also cover launch-resumed erases, which deliberately don't bump the generation.
@@ -56,6 +58,8 @@ export default function RootLayout() {
     <Stack.Screen name="program" options={{ title: 'Training Program' }} />
     <Stack.Screen name="history/[exerciseId]" options={{ title: 'Exercise history' }} />
     <Stack.Screen name="expenditure" options={{ title: 'Expenditure' }} />
+    <Stack.Screen name="plan/index" options={{ title: 'Plan' }} />
+    <Stack.Screen name="plan/[number]" options={{ title: 'Plan Change' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
     <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />

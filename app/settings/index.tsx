@@ -7,6 +7,8 @@ import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { SettingsRow } from '@/components/molecules/SettingsRow';
 import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
+import { VerificationScenarios } from '@/components/organisms/VerificationScenarios';
+import { useVerificationScenarios } from '@/features/verification';
 
 export default function SettingsRoute() {
   const router = useRouter();
@@ -17,6 +19,7 @@ export default function SettingsRoute() {
   const plan = useCurrentPlan();
   const training = useTrainingSettings();
   const { estimateReviewed } = useNutritionStatus();
+  const scenarios = useVerificationScenarios();
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending} estimateReviewed={estimateReviewed}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
@@ -31,5 +34,6 @@ export default function SettingsRoute() {
     about={{ onOpen: () => router.push('/settings/about') }}
     health={{ onOpen: () => router.push('/settings/signals') }}
     verification={verification.available ? verification : undefined}
+    scenarios={scenarios && <VerificationScenarios model={scenarios} disabled={lifecycle.phase !== 'ready'} />}
   />;
 }

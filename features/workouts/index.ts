@@ -34,11 +34,13 @@ export type { SetTimer } from './workouts.timing';
 // ---- Slice 5: service, hooks, view models and exposed-to-later-slices functions ----
 export { workoutService };
 export type { WorkoutService, WorkoutServiceOptions, LogSetInput, EditSetInput, UndoToken, ProgramState } from './services/workout-service';
-/** Plain functions for later slices (training review in slice 6, Coaching Context in slice 11); they read the local record only. */
+/** Plain functions for later slices (Coaching Context in slice 11); they read the local record only. */
 export const {
   closedWeekCounts: getClosedWeekCounts, stallHistory: getStallHistory, programCreatedAt: getProgramCreatedAt,
-  lastSevenDays: getLastSevenDays, startDeloadSession, onWeeklyTargetEdited,
+  lastSevenDays: getLastSevenDays, onWeeklyTargetEdited,
 } = workoutService;
+/** Slice 6: the two training Plan Change kinds and the weekly review, registered by `features/reviews`. */
+export { trainingPlanChangeKinds, trainingOpenReview } from './services/training-review';
 export { workoutKeys } from './hooks/query-keys';
 export { useTodayTraining } from './hooks/useTodayTraining';
 export { useTrainingWeek } from './hooks/useTrainingWeek';

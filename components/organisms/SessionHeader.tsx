@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import type { ActiveSessionContent, ChatViewModel } from '@/features/workouts';
+import { DeloadBadge } from '@/components/atoms/DeloadBadge';
 import { ElapsedTimer } from '@/components/molecules/ElapsedTimer';
 import { RestBar } from './RestBar';
 
@@ -37,7 +38,7 @@ export function SessionHeader({ session, current, now, onChangeExercise, onFinis
       <View className="flex-row flex-wrap items-center gap-x-3">
         {current && <Text className="text-base text-text">{current.setText}</Text>}
         <Text className="text-base text-muted">{session.progressText}</Text>
-        {session.deload && <Text className="text-base text-muted">Deload session</Text>}
+        {session.deload && <DeloadBadge />}
         {!session.active && <Text className="text-base text-muted">Finished session</Text>}
       </View>
       {session.active && session.rest && (

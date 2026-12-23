@@ -4,7 +4,7 @@ import { ExerciseHistoryTemplate } from './ExerciseHistoryTemplate';
 
 const ready: ExerciseHistoryViewModel = {
   status: 'ready', exerciseId: 'bench-press', name: 'Bench Press', muscleGroupLabel: 'Chest', sessionCountText: '1 session',
-  sessions: [{ sessionId: 's1', templateName: 'Upper', dateText: 'Mon 9 Nov', setsText: '80 × 9', warmupText: null }],
+  sessions: [{ sessionId: 's1', templateName: 'Upper', dateText: 'Mon 9 Nov', setsText: '80 × 9', warmupText: null, deload: false }],
 };
 
 test('shows the exercise history', async () => {

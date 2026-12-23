@@ -7,7 +7,7 @@ const model = {
   status: 'ready', dateLabel: 'Sunday, November 8', chipLabel: 'Plan v1',
   targets: { kcalTarget: 2250, kcalOrigin: 'startingEstimate', proteinFloorG: 144 }, retry: jest.fn(),
 } satisfies TodayPlanViewModel;
-const actions = { onOpenSettings: jest.fn(), onOpenTargets: jest.fn(), onEditKcal: jest.fn(), onEditProtein: jest.fn() };
+const actions = { onOpenSettings: jest.fn(), onOpenPlan: jest.fn(), onEditKcal: jest.fn(), onEditProtein: jest.fn() };
 
 test('Today shows recorded targets, starting-estimate label, v1 chip and accessible Settings actions without fake intake', async () => {
   await render(<TodayTemplate model={model} {...actions} />);
@@ -16,7 +16,7 @@ test('Today shows recorded targets, starting-estimate label, v1 chip and accessi
   expect(screen.getByText('144 g')).toBeOnTheScreen();
   expect(screen.getByText('starting estimate')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Plan v1' }));
-  expect(actions.onOpenTargets).toHaveBeenCalled();
+  expect(actions.onOpenPlan).toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
   expect(actions.onOpenSettings).toHaveBeenCalled();
   expect(screen.queryByText(/consumed|^0 kcal$|readiness|score|not built/i)).toBeNull();
@@ -48,6 +48,14 @@ test('Today omits the chip on an unchanged day and missing record data is never 
   await view.rerender(<TodayTemplate model={{ ...model, status: 'error', targets: null, chipLabel: null }} {...actions} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(model.retry).toHaveBeenCalled();
+});
+
+test('the plan and its history stay reachable on days without a chip (PLAN-8), and a pending change takes the slot (TODAY-2)', async () => {
+  actions.onOpenPlan.mockClear();
+  await render(<TodayTemplate model={{ ...model, chipLabel: null }} {...actions} recommendation={<Text>Recommendation</Text>} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Your plan' }));
+  expect(actions.onOpenPlan).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Recommendation')).toBeOnTheScreen();
 });
 
 test('Today renders the training card in the scroll and pins the quick-add outside it', async () => {

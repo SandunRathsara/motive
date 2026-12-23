@@ -1,16 +1,20 @@
 import { z } from 'zod';
+import { deloadStateSchema } from '@/lib/contracts/deload';
 import { storedJsonSchema } from '@/lib/contracts/stored-json';
 import { trainingProgramSchema } from '@/lib/contracts/training-program';
 import { goalOptions, goalRatePresets } from '@/lib/contracts/nutrition-inputs';
 
+/** Absent in versions stored before slice 6; absent and null both mean no Deload. */
+const deloadValue = deloadStateSchema.nullable();
 const fields = {
   goal: z.enum(goalOptions.map((option) => option.value)),
   ratePreset: z.union([z.literal([...goalRatePresets.fatLoss, ...goalRatePresets.muscleGain]), z.null()]),
   kcalTarget: z.number().int().positive(), kcalOrigin: z.enum(['startingEstimate', 'yourEdit', 'planChange']),
   proteinFloorG: z.number().int().positive(), proteinBasisWeightKg: z.number().positive(),
   weeklySessionTarget: z.number().int().min(1).max(6), trainingProgram: trainingProgramSchema,
+  deload: deloadValue.optional(),
 };
-export const planFieldSchema = z.enum(['goal', 'ratePreset', 'kcalTarget', 'kcalOrigin', 'proteinFloorG', 'proteinBasisWeightKg', 'weeklySessionTarget', 'trainingProgram']);
+export const planFieldSchema = z.enum(['goal', 'ratePreset', 'kcalTarget', 'kcalOrigin', 'proteinFloorG', 'proteinBasisWeightKg', 'weeklySessionTarget', 'trainingProgram', 'deload']);
 export type PlanField = z.infer<typeof planFieldSchema>;
 export const planStateSchema = z.object(fields).strict().refine((state) =>
   state.goal === 'maintenance' ? state.ratePreset === null : state.ratePreset !== null &&
@@ -25,6 +29,7 @@ export const planDiffSchema = z.object({
   kcalTarget: fieldDiff(fields.kcalTarget), kcalOrigin: fieldDiff(fields.kcalOrigin),
   proteinFloorG: fieldDiff(fields.proteinFloorG), proteinBasisWeightKg: fieldDiff(fields.proteinBasisWeightKg),
   weeklySessionTarget: fieldDiff(fields.weeklySessionTarget), trainingProgram: fieldDiff(fields.trainingProgram),
+  deload: fieldDiff(deloadValue),
 }).strict();
 export type PlanDiff = z.infer<typeof planDiffSchema>;
 export const planVersionSchema = z.object({
@@ -35,13 +40,13 @@ export const planVersionSchema = z.object({
   .refine((version) => (version.number === 1) === (version.source === 'Starting plan'))
   .refine((version) => {
     const changed = planFieldSchema.options.filter((field) => version.diff[field] !== undefined);
-    if (version.number === 1 && changed.length !== planFieldSchema.options.length) return false;
+    if (version.number === 1 && planFieldSchema.options.some((field) => field !== 'deload' && !changed.includes(field))) return false;
     if (!changed.length) return false;
     return changed.every((field) => {
       const change = version.diff[field]!;
       return JSON.stringify(change.to) === JSON.stringify(version.snapshot[field]) &&
         (version.number === 1 ? change.from === null :
-          (change.from !== null || field === 'ratePreset') && JSON.stringify(change.from) !== JSON.stringify(change.to));
+          (change.from !== null || field === 'ratePreset' || field === 'deload') && JSON.stringify(change.from) !== JSON.stringify(change.to));
     });
   }, { message: 'Diff must describe the snapshot changes' });
 export type PlanVersion = z.infer<typeof planVersionSchema>;

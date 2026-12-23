@@ -1,5 +1,6 @@
 import type { HealthSample, SignalValue, Coverage, HealthReadError, HealthSignalType } from '../health.types';
 import { coachingHealthAggregates, dailyWeights, evidenceHealthAggregates, healthDayKey, latestKnownTrendWeight, trendWeight, type SignalDayRange, type SignalRulesContext } from '../health.utils';
+import type { SqlConnection } from '@/lib/persistence';
 import { createHealthRepository } from './health-repository';
 
 export const healthReadFailure = (): HealthReadError => Object.assign(new Error("Couldn't read cached Health Signals. Try again."), { kind: 'readFailed' as const });
@@ -45,7 +46,8 @@ export async function getHealthCoachingContext(context: SignalRulesContext = { n
   return coachingHealthAggregates(rows, context);
 }
 
-export async function getHealthEvidenceContext(context: SignalRulesContext = { now: Date.now() }) {
-  const rows = await readHealthSamples();
-  return evidenceHealthAggregates(rows, context);
+/** Pass the transaction connection when building an Evidence Snapshot: the shared handle queues behind that transaction. */
+export async function getHealthEvidenceContext(context: SignalRulesContext = { now: Date.now() }, connection?: SqlConnection) {
+  try { return evidenceHealthAggregates((await createHealthRepository(connection).listSamples()).rows, context); }
+  catch { throw healthReadFailure(); }
 }

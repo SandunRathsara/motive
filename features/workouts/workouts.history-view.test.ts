@@ -10,8 +10,8 @@ describe('Exercise history', () => {
     ], utc);
     expect(content).toMatchObject({ name: 'Back Squat', muscleGroupLabel: 'Quadriceps', sessionCountText: '2 sessions' });
     expect(content.sessions).toEqual([
-      { sessionId: 'b', templateName: 'Full Body', dateText: 'Mon 9 Nov', setsText: '80 × 10, 80 × 9', warmupText: 'Warmup 40 × 10' },
-      { sessionId: 'a', templateName: 'Lower', dateText: 'Mon 2 Nov', setsText: 'Warmups only', warmupText: 'Warmup 12 reps' },
+      { sessionId: 'b', templateName: 'Full Body', dateText: 'Mon 9 Nov', setsText: '80 × 10, 80 × 9', warmupText: 'Warmup 40 × 10', deload: false },
+      { sessionId: 'a', templateName: 'Lower', dateText: 'Mon 2 Nov', setsText: 'Warmups only', warmupText: 'Warmup 12 reps', deload: false },
     ]);
   });
 });

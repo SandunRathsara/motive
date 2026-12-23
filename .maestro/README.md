@@ -7,6 +7,9 @@ The session screen is now a chat, and the `train-*` flows and their subflows wer
 ## Slice 10 nutrition flows (written, not run)
 
 `verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, slice 6's `plan-change-why`, `plan-change-apply` and `revert-1` ids, and Fuel's **Previous day**, which slice 9 must provide under that label.
+## Verification-variant flows
+
+`verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't enter subfolders, so run them separately on a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`: `maestro test .maestro/verification`. `plan-change-lifecycle` covers a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now. It has not been run yet.
 
 ## Session UX fix — 14 November 2026
 

@@ -57,6 +57,8 @@ test('verification exists only when provided and marks the armed pause selected'
   expect(verification.arm).toHaveBeenCalledWith('afterDatabaseDeleted');
   await fireEvent.press(screen.getByRole('button', { name: 'No pause' }));
   expect(verification.arm).toHaveBeenLastCalledWith(null);
+  await screen.rerender(<SettingsTemplate scenarios={<Text>Scenarios</Text>} />);
+  expect(screen.getByText('Scenarios')).toBeOnTheScreen();
   await screen.rerender(<SettingsTemplate />);
   expect(screen.queryByRole('header', { name: 'Verification' })).toBeNull();
 });

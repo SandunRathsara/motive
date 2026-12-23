@@ -1,5 +1,4 @@
-// CONTRACT STUB (slice 6 owns this feature). It composes what `plan` may not import: it registers the kinds
-// exported by `workouts` and `nutrition`, and runs each `OpenReview` once the open-time Health refresh settles.
+// Composes what `plan` may not import: registers each feature's Plan Change kinds and runs its review on open.
 export type { OpenReview } from './reviews.types';
-/** Mounted once by the root layout, after `useHealthSyncOnOpen`. */
-export function useReviewsOnOpen(_enabled: boolean): void {}
+export { useReviewsOnOpen } from './hooks/useReviewsOnOpen';
+export { runOpenReviews } from './services/run-open-reviews';

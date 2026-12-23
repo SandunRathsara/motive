@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import type { TemplateCardViewModel, TrainingWeekContent } from '@/features/workouts';
+import { DeloadBadge } from '@/components/atoms/DeloadBadge';
 import { SegmentedProgress } from '@/components/molecules/SegmentedProgress';
 import { ShowMoreList } from '@/components/molecules/ShowMoreList';
 
@@ -59,7 +60,7 @@ export function TrainingWeek({ content, busy = false, onStartTemplate, onOpenSes
           : <ShowMoreList limit={5} noun="sessions">
             {content.recentSessions.map((session) => (
               <Pressable key={session.sessionId} accessibilityRole="button"
-                accessibilityLabel={[session.templateName, session.dateText, session.summaryText, session.statusText].join(', ')}
+                accessibilityLabel={[session.templateName, session.dateText, session.summaryText, session.statusText, ...(session.deload ? ['Deload session'] : [])].join(', ')}
                 accessibilityHint="Opens the session" onPress={() => onOpenSession(session.sessionId)}
                 className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3">
                 <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
@@ -68,6 +69,7 @@ export function TrainingWeek({ content, busy = false, onStartTemplate, onOpenSes
                 </View>
                 <Text className="text-base text-muted">{session.summaryText}</Text>
                 <Text className={`text-base ${session.counts ? 'text-text' : 'text-muted'}`}>{session.statusText}</Text>
+                {session.deload && <DeloadBadge />}
                 {session.linkedWorkoutText && <Text className="text-base text-muted">{session.linkedWorkoutText}</Text>}
               </Pressable>
             ))}

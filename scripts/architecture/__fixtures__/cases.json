@@ -17,7 +17,12 @@
     "lib/logger.ts": "console.info('safe-code'); console['warn']('safe-code');",
     "lib/native/proxy-key.ts": "import { requireNativeModule } from 'expo'; requireNativeModule('MotiveProxyKey'); // https://api.anthropic.com is only a comment",
     "features/workouts/workouts.linking.ts": "import type { HealthWorkout } from '@/features/health'; export type Linkable = Pick<HealthWorkout, 'id'>;",
-    "features/workouts/workouts.progression.ts": "import type { Goal } from '@/features/goals'; export const rule = (goal: Goal) => goal;"
+    "features/workouts/workouts.progression.ts": "import type { Goal } from '@/features/goals'; export const rule = (goal: Goal) => goal;",
+    "features/verification/verification.gate.ts": "export const loader = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? (require('./services/verification-loader') as typeof import('./services/verification-loader')) : null;",
+    "features/verification/services/verification-loader.ts": "import { scenarios } from '../verification.registry'; export const load = () => scenarios;",
+    "features/verification/verification.registry.ts": "import { seeds } from '@/features/workouts/verification'; export const scenarios = seeds;",
+    "features/workouts/verification.ts": "import { backdate } from '@/features/plan/verification'; export const seeds = [backdate];",
+    "features/plan/verification.ts": "export const backdate = 1;"
   },
   "violations": [
     { "path": "app/private.ts", "source": "import { useHealth } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },
@@ -88,6 +93,12 @@
     { "path": "features/workouts/workouts.progression.ts", "source": "import type { Health } from '@/features/health/health.types';", "rule": "progression-health" },
     { "path": "features/workouts/workouts.progression.ts", "source": "export { useSignals } from '@/features/health';", "rule": "progression-health" },
     { "path": "features/workouts/workouts.progression.test.ts", "source": "import { getTrendWeight } from '../health';", "rule": "progression-health" },
-    { "path": "features/workouts/workouts.progression.recommend.ts", "source": "const load = import('@/features/health');", "rule": "progression-health" }
+    { "path": "features/workouts/workouts.progression.recommend.ts", "source": "const load = import('@/features/health');", "rule": "progression-health" },
+    { "path": "features/verification/index.ts", "source": "export { load } from './services/verification-loader';", "rule": "verification-gate" },
+    { "path": "features/verification/verification.gate.ts", "source": "import { load } from './services/verification-loader';", "rule": "verification-gate" },
+    { "path": "features/verification/verification.gate.ts", "source": "const loader = isVerification ? require('./services/verification-loader') : null;", "rule": "verification-gate" },
+    { "path": "features/verification/verification.gate.ts", "source": "const loader = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? null : require('./services/verification-loader');", "rule": "verification-gate" },
+    { "path": "features/workouts/index.ts", "source": "export { seeds } from './verification';", "rule": "verification-gate" },
+    { "path": "app/settings/index.tsx", "source": "import { scenarios } from '@/features/verification/verification.registry';", "rule": "verification-gate" }
   ]
 }
