@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
+import { ConsentSettings } from '@/components/organisms/ConsentSettings';
 import { SettingsTemplate } from '@/components/templates/SettingsTemplate';
 import { useDataExport, useDeleteAllData, useEraseLifecycle, useFaultInjection } from '@/features/data';
+import { useConsent } from '@/features/consent';
 import { useCurrentPlan } from '@/features/plan';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { SettingsRow } from '@/components/molecules/SettingsRow';
@@ -15,6 +17,7 @@ export default function SettingsRoute() {
   const verification = useFaultInjection();
   const plan = useCurrentPlan();
   const training = useTrainingSettings();
+  const coachConsent = useConsent('aiCoach');
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
@@ -22,6 +25,8 @@ export default function SettingsRoute() {
     profile={{ onOpen: () => router.push('/settings/profile') }}
     aiAndConsents={<>
       <SettingsRow label="AI proxy" navigation onPress={() => router.push('/settings/proxy')} />
+      <ConsentSettings model={coachConsent} />
+      <SettingsRow label="What the coach can see" navigation onPress={() => router.push('/coach/context')} />
     </>}
     data={{ exportModel, deleteModel, busy: lifecycle.phase !== 'ready',
       exportPaused: verification.available && lifecycle.paused === 'afterStaging',

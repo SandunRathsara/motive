@@ -55,6 +55,10 @@ export default function RootLayout() {
     <Stack.Screen name="session/[id]/summary" options={{ title: 'Summary' }} />
     <Stack.Screen name="program" options={{ title: 'Training Program' }} />
     <Stack.Screen name="history/[exerciseId]" options={{ title: 'Exercise history' }} />
+    <Stack.Screen name="coach/thread" options={{ title: 'Conversation' }} />
+    <Stack.Screen name="coach/threads" options={{ title: 'Earlier conversations' }} />
+    <Stack.Screen name="coach/context" options={{ title: 'What the coach can see' }} />
+    <Stack.Screen name="coach/source" options={{ title: 'Source' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
     <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />
