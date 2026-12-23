@@ -13,6 +13,8 @@ export const aboutYouSchema = z.object({
   weightKg: numberText(nutritionInputBounds.weightKg.min, nutritionInputBounds.weightKg.max, 'a weight in kg'),
   activityLevel: nutritionProfileSchema.shape.activityLevel,
 });
+/** Settings > Profile (ONB-5): the ONB-1 inputs without the weight. */
+export const profileFormSchema = aboutYouSchema.pick({ sex: true, age: true, heightCm: true, activityLevel: true });
 export const onboardingFormSchema = aboutYouSchema.extend({
   weightOrigin: weightOriginSchema, goal: z.enum(['fatLoss', 'maintenance', 'muscleGain']), ratePreset: z.number().nullable(),
   weeklySessionTarget: z.number().int().min(1).max(6),

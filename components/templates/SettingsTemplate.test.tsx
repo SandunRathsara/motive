@@ -14,12 +14,12 @@ const verification: FaultInjectionViewModel = { available: true, armed: 'afterSt
 test('empty section slots render nothing; supplied slots stay in the specified order', async () => {
   await render(<SettingsTemplate />);
   expect(screen.queryAllByRole('header')).toHaveLength(0);
-  await screen.rerender(<SettingsTemplate plan={<Text>Plan controls</Text>} training={<Text>Training controls</Text>}
+  await screen.rerender(<SettingsTemplate plan={<Text>Plan controls</Text>} training={<Text>Training controls</Text>} profile={{ onOpen: jest.fn() }}
     aiAndConsents={<Text>Consent controls</Text>} health={{ onOpen: jest.fn() }}
     data={{ exportModel, deleteModel, busy: false, exportPaused: false, onOpenReport: jest.fn() }}
     about={{ onOpen: jest.fn() }} verification={verification} />);
   expect(screen.getAllByRole('header').map((node) => node.props.children)).toEqual([
-    'Plan', 'Training', 'AI and consents', 'Health', 'Data', 'About', 'Verification',
+    'Plan', 'Training', 'Profile', 'AI and consents', 'Health', 'Data', 'About', 'Verification',
   ]);
   expect(screen.getByText('Plan controls')).toBeOnTheScreen();
   expect(screen.getByText('Consent controls')).toBeOnTheScreen();
@@ -29,8 +29,11 @@ test('data and navigation rows call their supplied actions, and busy operations 
   const onOpenReport = jest.fn();
   const onOpen = jest.fn();
   const onOpenHealth = jest.fn();
+  const onOpenProfile = jest.fn();
   const data = { exportModel, deleteModel, busy: false, exportPaused: false, onOpenReport };
-  await render(<SettingsTemplate data={data} about={{ onOpen }} health={{ onOpen: onOpenHealth }} />);
+  await render(<SettingsTemplate data={data} about={{ onOpen }} health={{ onOpen: onOpenHealth }} profile={{ onOpen: onOpenProfile }} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Sex, age, height and activity' }));
+  expect(onOpenProfile).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Health Signals' }));
   expect(onOpenHealth).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Export data' }));

@@ -1,0 +1,50 @@
+appId: dev.motive.app
+---
+# Profile editing (ONB-5): the floor follows the Profile; the target and Plan Version do not.
+- launchApp:
+    clearState: true
+- runFlow: subflows/onboard.yaml
+- tapOn: "Settings"
+- tapOn: "kcal target"
+- tapOn:
+    text: "kcal target"
+    index: 1
+- eraseText
+- inputText: "1800"
+- tapOn: "Save"
+- assertVisible: 'Saved\.'
+- tapOn: "Done"
+- scrollUntilVisible:
+    element:
+      text: "Sex, age, height and activity"
+    direction: DOWN
+- tapOn: "Sex, age, height and activity"
+- assertVisible: 'Recorded as 35 on .*'
+- scrollUntilVisible:
+    element:
+      text: 'Height \(cm\)'
+      index: 1
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    text: 'Height \(cm\)'
+    index: 1
+- eraseText
+- inputText: "200"
+- tapOn: "Save"
+# Male, 35 years, 200 cm, 80 kg: BMR/floor 1,880 kcal.
+- assertVisible: 'Saved\.'
+- assertVisible: 'Your floor is now 1,880 kcal, which is above your target of 1,800 kcal\..*'
+- tapOn: "Edit kcal target"
+- assertVisible: "kcal per day · positive whole number"
+- tapOn:
+    id: "BackButton"
+- tapOn: "Done"
+- tapOn:
+    id: "BackButton"
+- assertVisible:
+    text: "Today"
+    selected: true
+- assertVisible: "Plan v2 · changed today"
+- assertVisible: "1,800 kcal"
+- assertNotVisible: "MOTIVE · RECOVERY"
