@@ -554,6 +554,7 @@ _Decided in: [Safety escalation triggers and detection](https://github.com/Sandu
 - **DATA-6** **Recovery:** data is never reset automatically.
   - If the record can't open, fails integrity or migration, or has a newer schema, a blocking recovery screen offers: retry, restore the pre-migration snapshot, share the raw database, or **Erase and start over** behind a typed confirmation.
   - Rows that fail validation are skipped and reported as a count.
+  - In food, only the owner's own deletion (a draft, an entry, an item, all data) removes a row that can't be read. Recognizing a meal again replaces only what could be read. Confirm leaves out the unresolved fragments it named (FOOD-5), but keeps an unreadable one with the entry as an unreadable item: counted as skipped, and as unknown in the totals. Undo brings every row back.
   - An unfinished workout that can't be read is treated as if it didn't exist: nothing offers to resume it, and Start works. The next start closes it as not completed; its row stays in the record.
 - **DATA-7** **No third-party analytics or crash SDK.** Release logs never contain health values, food text, chat content or file paths.
 - **DATA-8** **Gate Metrics and the Phase 1 report:**

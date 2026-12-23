@@ -115,6 +115,14 @@ export const itemToRow = (item: FoodItem): FoodRow => ({
   assumptions_json: JSON.stringify(item.assumptions), check_reasons_json: JSON.stringify(item.checkReasons),
   user_edited: toSql(item.userEdited), revision: item.revision,
 });
+/** In `assumptions_json` it is not JSON, so the row reads as an unreadable item wherever items are read. */
+export const keptFragmentMark = 'unreadable food_fragment';
+export interface StoredFragment { id: string; position: number; text: SqlValue }
+/** A `food_item` row that carries an unreadable fragment as it is stored, because an entry has no fragments of its own. */
+export const keptFragmentRow = ({ id, position, text }: StoredFragment, entryId: string): FoodRow => ({
+  id, entry_id: entryId, position, name: text, portion_text: '', portion_unit: 'g', grounding: 'unmatched',
+  assumptions_json: keptFragmentMark, check_reasons_json: '[]',
+});
 export function sourceRows({ id, grounding }: FoodItem): FoodRow[] {
   if (grounding.kind === 'unmatched') return [];
   if (grounding.kind === 'direct') return [{ item_id: id, position: 0, role: 'direct', ...snapshotToRow(grounding.source) }];

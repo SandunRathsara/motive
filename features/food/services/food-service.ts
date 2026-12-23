@@ -401,7 +401,7 @@ export function createFoodService(deps: FoodServiceDeps) {
           if ((await repository.getDraft(owner.id))?.state !== 'reviewReady') return false;
           if (fragmentId !== undefined && !await repository.deleteFragment(fragmentId)) return false;
           if (response.unresolvedFragments.length) {
-            await repository.replaceFragments(owner.id, [...await repository.listFragments(owner.id), ...response.unresolvedFragments.map((text) => ({ id: newId(), text }))]);
+            await repository.appendFragments(owner.id, response.unresolvedFragments.map((text) => ({ id: newId(), text })));
           }
         } else {
           if (!await repository.getEntry(owner.id)) return false;
@@ -432,10 +432,13 @@ export function createFoodService(deps: FoodServiceDeps) {
           confirmedAt: now(), revision: 0,
         });
         await repository.moveItems({ kind: 'draft', id: draftId }, { kind: 'entry', id: entryId });
+        // The owner confirms without the readable fragments (FOOD-5); one that can't be read was never shown, so it stays.
+        const stored = await repository.copyFragments(draftId);
+        await repository.keepUnreadableFragments(draftId, entryId);
         await repository.deleteDraft(draftId);
         // Inside the transaction, because a waiting check may write right after it.
         movedTo.set(draftId, { kind: 'entry', id: entryId });
-        return found;
+        return { draft: found.draft, fragments: stored };
       });
       committed(draftId);
       const activeMs = Math.max(0, Math.round(draft.activeInputMs + reviewMs));
@@ -455,8 +458,9 @@ export function createFoodService(deps: FoodServiceDeps) {
             // Confirming again is a resumed draft, so it doesn't enter the medians twice. Its input time so far is
             // already recorded, so it starts at 0 and the daily total doesn't count it twice either.
             await repository.insertDraft({ ...draft, mealTime, day, mealSlot, mealSlotEdited, warningSign, escalationId, activeInputMs: 0, resumed: true });
-            await repository.replaceFragments(draftId, fragments);
+            await repository.restoreRows(fragments);
             await repository.moveItems({ kind: 'entry', id: entryId }, { kind: 'draft', id: draftId });
+            // Takes the kept fragments with it: their originals are back on the draft.
             await repository.deleteEntry(entryId);
             movedTo.set(entryId, { kind: 'draft', id: draftId });
           });
@@ -478,7 +482,7 @@ export function createFoodService(deps: FoodServiceDeps) {
         label: 'Entry deleted',
         undo: async () => {
           await write(async (repository) => {
-            await repository.restoreEntry(removed);
+            await repository.restoreRows(removed);
             const match = undoable.get(entryId);
             const entry = match ? await repository.getEntry(entryId) : null;
             if (entry && match) await repository.updateEntry({ ...entry, ...strongest(entry, match) });

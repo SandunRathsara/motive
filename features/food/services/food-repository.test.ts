@@ -79,7 +79,7 @@ test('fragments replace, delete and belong to an existing draft', async () => {
   const { repo } = await open();
   await repo.insertDraft(foodDraft());
   await repo.replaceFragments('d1', [{ id: 'f2', text: 'the usual' }, { id: 'f1', text: 'a bit of that' }]);
-  expect(await repo.listFragments('d1')).toEqual([{ id: 'f2', text: 'the usual' }, { id: 'f1', text: 'a bit of that' }]);
+  expect((await repo.readDraft('d1'))?.fragments).toEqual([{ id: 'f2', text: 'the usual' }, { id: 'f1', text: 'a bit of that' }]);
   expect(await repo.deleteFragment('f2')).toBe(true);
   expect(await repo.deleteFragment('f2')).toBe(false);
   expect(await repo.readDraft('d1')).toEqual({ draft: foodDraft(), items: [], fragments: [{ id: 'f1', text: 'a bit of that' }], skippedCount: 0 });

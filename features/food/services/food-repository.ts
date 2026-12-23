@@ -8,8 +8,8 @@ import {
   type DraftState, type DraftWithItems, type EntryWithItems, type FoodDraft, type FoodEntry, type FoodFragment, type FoodItem, type FoodOwner,
 } from '../food.schemas';
 import {
-  alternativeRows, draftRowSchema, draftToRow, entryRowSchema, entryToRow, fragmentRowSchema, itemRowSchema, itemToRow, sourceRows,
-  type FoodRow, type StoredItem,
+  alternativeRows, draftRowSchema, draftToRow, entryRowSchema, entryToRow, fragmentRowSchema, itemRowSchema, itemToRow, keptFragmentMark, keptFragmentRow,
+  sourceRows, type FoodRow, type StoredFragment, type StoredItem,
 } from './food-rows';
 
 export interface DraftFilter { states?: readonly DraftState[]; day?: string }
@@ -61,8 +61,12 @@ async function ownedItems(db: SqlConnection, owner: FoodOwner): Promise<{ rows: 
   const { rows, skippedCount } = await readItems(db, `${ownerColumn[owner.kind]} = ?`, [owner.id]);
   return { rows: rows.map(({ item }) => item), skippedCount };
 }
-async function readFragments(db: SqlConnection, draftId: string): Promise<{ rows: FoodFragment[]; skippedCount: number }> {
-  return parseRows(fragmentRowSchema, await db.getAll('SELECT * FROM food_fragment WHERE draft_id = ? ORDER BY position, id', [draftId]));
+async function readFragments(db: SqlConnection, draftId: string) {
+  const stored = await db.getAll<StoredFragment>('SELECT * FROM food_fragment WHERE draft_id = ? ORDER BY position, id', [draftId]);
+  return { stored, ...parseRows(fragmentRowSchema, stored) };
+}
+async function insertFragments(db: SqlConnection, draftId: string, fragments: readonly FoodFragment[], firstPosition: number) {
+  for (const [index, { id, text }] of fragments.entries()) await insertRow(db, 'food_fragment', { id, draft_id: draftId, position: firstPosition + index, text });
 }
 
 async function insertParts(db: SqlConnection, item: FoodItem) {
@@ -86,6 +90,15 @@ async function deleteItems(db: SqlConnection, owner: FoodOwner) {
   await deleteParts(db, where, [owner.id]);
   await db.run(`DELETE FROM food_item WHERE ${where}`, [owner.id]);
 }
+async function deleteItemById(db: SqlConnection, id: string): Promise<boolean> {
+  await deleteParts(db, 'id = ?', [id]);
+  return deleteRow(db, 'food_item', id);
+}
+/** The position after the owner's last row, readable or not. */
+async function nextPosition(db: SqlConnection, table: 'food_item' | 'food_fragment', owner: FoodOwner): Promise<number> {
+  const last = await db.getFirst<{ position: number | null }>(`SELECT MAX(position) AS position FROM ${table} WHERE ${ownerColumn[owner.kind]} = ?`, [owner.id]);
+  return (last?.position ?? -1) + 1;
+}
 async function requireOwner(db: SqlConnection, owner: FoodOwner) {
   if (await db.getFirst(`SELECT id FROM ${ownerTable[owner.kind]} WHERE id = ?`, [owner.id]) === null) throw new FoodError('notFound');
 }
@@ -96,14 +109,15 @@ const entryTables = [
   ['food_item_source', 'item_id IN (SELECT id FROM food_item WHERE entry_id = ?)'],
   ['food_item_alternative', 'item_id IN (SELECT id FROM food_item WHERE entry_id = ?)'],
 ] as const;
-/** Opaque: only `restoreEntry` reads it. */
-export type StoredEntryRows = readonly { table: string; rows: readonly FoodRow[] }[];
+/** Opaque: only `restoreRows` reads it. */
+export type StoredRows = readonly { table: string; rows: readonly FoodRow[] }[];
 
 const isExecutor = (connection: SqlConnection): connection is SqlExecutor => 'transaction' in connection;
 
 /**
  * Plain data access over the food tables. Every write is validated first; reads validate rows (lists skip
- * and count invalid ones, single reads throw `invalidRows`). It owns no business rules. An item is several
+ * and count invalid ones, single reads throw `invalidRows`). Only deleting a draft, entry or item by id deletes
+ * a row that can't be read (DATA-6). It owns no business rules. An item is several
  * rows, so each call is one atomic unit of its own; a repository given a transaction connection joins that
  * transaction instead, which is how the service composes calls inside {@link inFoodTransaction}.
  */
@@ -197,14 +211,15 @@ export function createFoodRepository(connection?: SqlConnection) {
       });
     },
     /** The entry's stored rows as they are, readable or not, so undoing its delete brings back exactly what was there. */
-    async copyEntry(id: string): Promise<StoredEntryRows> {
+    async copyEntry(id: string): Promise<StoredRows> {
       return read(async (db) => {
         const copy: { table: string; rows: FoodRow[] }[] = [];
         for (const [table, where] of entryTables) copy.push({ table, rows: await db.getAll<FoodRow>(`SELECT * FROM ${table} WHERE ${where}`, [id]) });
         return copy;
       });
     },
-    async restoreEntry(copy: StoredEntryRows): Promise<void> {
+    /** Puts back what `copyEntry` or `copyFragments` took. */
+    async restoreRows(copy: StoredRows): Promise<void> {
       await write(async (db) => { for (const { table, rows } of copy) for (const row of rows) await insertRow(db, table, row); });
     },
     async readEntry(id: string): Promise<EntryWithItems | null> {
@@ -245,11 +260,12 @@ export function createFoodRepository(connection?: SqlConnection) {
 
     async listItems(owner: FoodOwner): Promise<{ rows: FoodItem[]; skippedCount: number }> { return read((db) => ownedItems(db, owner)); },
     async getItem(itemId: string): Promise<StoredItem | null> { return read(async (db) => only(await readItems(db, 'id = ?', [itemId]))); },
+    /** Replaces the readable ones; a row that can't be read stays. */
     async replaceItems(owner: FoodOwner, input: readonly FoodItem[]): Promise<void> {
       const items = valid(z.array(foodItemSchema), input);
       await write(async (db) => {
         await requireOwner(db, owner);
-        await deleteItems(db, owner);
+        for (const { id } of (await ownedItems(db, owner)).rows) await deleteItemById(db, id);
         await insertItems(db, owner, items, 0);
       });
     },
@@ -257,8 +273,7 @@ export function createFoodRepository(connection?: SqlConnection) {
       const items = valid(z.array(foodItemSchema), input);
       await write(async (db) => {
         await requireOwner(db, owner);
-        const last = await db.getFirst<{ position: number | null }>(`SELECT MAX(position) AS position FROM food_item WHERE ${ownerColumn[owner.kind]} = ?`, [owner.id]);
-        await insertItems(db, owner, items, (last?.position ?? -1) + 1);
+        await insertItems(db, owner, items, await nextPosition(db, 'food_item', owner));
       });
     },
     /** The item keeps its owner and position; its sources and alternatives are rewritten. */
@@ -271,28 +286,47 @@ export function createFoodRepository(connection?: SqlConnection) {
       });
     },
     async deleteItem(id: string): Promise<boolean> {
-      return write(async (db) => {
-        await deleteParts(db, 'id = ?', [id]);
-        return deleteRow(db, 'food_item', id);
-      });
+      return write((db) => deleteItemById(db, id));
     },
-    /** Confirm and its undo: rows change owner instead of being copied, so an unreadable one is never lost. */
+    /** Confirm and its undo: rows change owner instead of being copied, so an unreadable one is never lost. Fragments kept by `keepUnreadableFragments` stay with the entry. */
     async moveItems(from: FoodOwner, to: FoodOwner): Promise<void> {
       await write(async (db) => {
         await requireOwner(db, to);
-        await db.run(`UPDATE food_item SET draft_id = ?, entry_id = ? WHERE ${ownerColumn[from.kind]} = ?`,
-          [to.kind === 'draft' ? to.id : null, to.kind === 'entry' ? to.id : null, from.id]);
+        await db.run(`UPDATE food_item SET draft_id = ?, entry_id = ? WHERE ${ownerColumn[from.kind]} = ? AND assumptions_json != ?`,
+          [to.kind === 'draft' ? to.id : null, to.kind === 'entry' ? to.id : null, from.id, keptFragmentMark]);
       });
     },
 
-    /** Readable ones only; `readDraft` also counts the unreadable. */
-    async listFragments(draftId: string): Promise<FoodFragment[]> { return read(async (db) => (await readFragments(db, draftId)).rows); },
+    /** Replaces the readable ones; a row that can't be read stays. */
     async replaceFragments(draftId: string, input: readonly FoodFragment[]): Promise<void> {
       const fragments = valid(z.array(foodFragmentSchema), input);
       await write(async (db) => {
         await requireOwner(db, { kind: 'draft', id: draftId });
-        await db.run('DELETE FROM food_fragment WHERE draft_id = ?', [draftId]);
-        for (const [position, { id, text }] of fragments.entries()) await insertRow(db, 'food_fragment', { id, draft_id: draftId, position, text });
+        for (const { id } of (await readFragments(db, draftId)).rows) await deleteRow(db, 'food_fragment', id);
+        await insertFragments(db, draftId, fragments, 0);
+      });
+    },
+    async appendFragments(draftId: string, input: readonly FoodFragment[]): Promise<void> {
+      const fragments = valid(z.array(foodFragmentSchema), input);
+      const owner = { kind: 'draft', id: draftId } as const;
+      await write(async (db) => {
+        await requireOwner(db, owner);
+        await insertFragments(db, draftId, fragments, await nextPosition(db, 'food_fragment', owner));
+      });
+    },
+    /** The draft's stored fragments as they are, readable or not, for the undo of Confirm. */
+    async copyFragments(draftId: string): Promise<StoredRows> {
+      return read(async (db) => [{ table: 'food_fragment', rows: await db.getAll<FoodRow>('SELECT * FROM food_fragment WHERE draft_id = ?', [draftId]) }]);
+    },
+    /**
+     * Confirm: fragments belong only to drafts, so one that can't be read is kept with the entry as an unreadable
+     * item, which every read, total and export already counts.
+     */
+    async keepUnreadableFragments(draftId: string, entryId: string): Promise<void> {
+      await write(async (db) => {
+        const { stored, rows } = await readFragments(db, draftId);
+        const readable = new Set(rows.map(({ id }) => id));
+        for (const row of stored) if (!readable.has(row.id)) await insertRow(db, 'food_item', keptFragmentRow(row, entryId));
       });
     },
     async deleteFragment(id: string): Promise<boolean> { return write((db) => deleteRow(db, 'food_fragment', id)); },

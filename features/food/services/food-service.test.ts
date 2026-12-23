@@ -6,8 +6,9 @@ import { starterTrainingProgram } from '@/features/workouts';
 import type { SqlExecutor } from '@/lib/persistence';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import type { FoodOwner } from '../food.schemas';
-import { foodDraft, foodItem, noon, openFoodRecord, recognizedItem, recipeItem, utc } from '../food.test-kit';
+import { dal, foodDraft, foodItem, noon, openFoodRecord, recognizedItem, recipeItem, utc } from '../food.test-kit';
 import { getDayIntakes } from './day-intake';
+import { foodExportSection } from './export-section';
 import { createFoodRepository } from './food-repository';
 import { createFoodService, type FoodServiceDeps } from './food-service';
 
@@ -450,6 +451,93 @@ describe('launch recovery', () => {
     await service().recover(async () => true);
     expect(await repo().getDraft('d1')).toMatchObject({ activeInputMs: 1_200, resumed: true });
     expect(await repo().getDraft('d2')).toMatchObject({ resumed: false });
+  });
+});
+
+describe('rows that can’t be read are never destroyed by the app (DATA-6)', () => {
+  const draftOwner = { kind: 'draft', id: 'd1' } as const;
+  const rowsOf = async (...tables: string[]) => Promise.all(tables.map((table) => db.getAll(`SELECT * FROM ${table} ORDER BY id`)));
+  /** A review with one readable and one unreadable item, and an unreadable fragment between two readable ones. */
+  async function damagedReview() {
+    await reviewReady({}, [foodItem(), recipeItem()]);
+    await repo().replaceFragments('d1', [{ id: 'f1', text: 'the usual' }, { id: 'f2', text: 'lost' }, { id: 'f3', text: 'that' }]);
+    await db.run("UPDATE food_item SET assumptions_json = 'broken' WHERE id = 'r1'");
+    await db.run("UPDATE food_fragment SET text = x'00ff' WHERE id = 'f2'");
+  }
+  const skipped = async (owner: FoodOwner) => (await service().readReview(owner)).skippedCount;
+
+  test('an added item that leaves new unresolved text keeps the unreadable fragment, item and notice', async () => {
+    await damagedReview();
+    const [before] = await rowsOf('food_fragment');
+    expect(await service().commitAddition(draftOwner, recognized({ items: [recognizedItem({ name: 'Tea' })], unresolvedFragments: ['a bit'] }))).toBe(true);
+    const [after] = await rowsOf('food_fragment');
+    expect(after).toEqual([...before, expect.objectContaining({ draft_id: 'd1', position: 3, text: 'a bit' })]);
+    expect(await repo().readDraft('d1')).toMatchObject({ items: [{ id: 'i1' }, { name: 'Tea' }], fragments: [{ id: 'f1' }, { id: 'f3' }, { text: 'a bit' }], skippedCount: 2 });
+  });
+
+  test('recognizing the meal again replaces only what could be read', async () => {
+    await damagedReview();
+    const food = service();
+    await food.editText('d1', 'dal');
+    await food.apply('d1', { type: 'started' });
+    await food.apply('d1', { type: 'recognized', revision: 1 }, recognized({ items: [recognizedItem({ name: 'Dal' })], unresolvedFragments: ['more'] }));
+    expect(await repo().readDraft('d1')).toMatchObject({ items: [{ name: 'Dal' }], fragments: [{ text: 'more' }], skippedCount: 2 });
+    expect(await db.getAll("SELECT item_id FROM food_item_source WHERE item_id = 'r1'")).toHaveLength(2);
+  });
+
+  test('item edits, a swap, a removal and a dropped fragment leave them alone', async () => {
+    await damagedReview();
+    await repo().updateItem(foodItem({ alternatives: [{ name: 'Dal', source: dal }] }));
+    const food = service();
+    await food.setMultiplier('i1', 2);
+    await food.swapItem('i1', 0, 'Dal');
+    await food.setSlot(draftOwner, 'dinner');
+    await food.dropFragment('d1', 'f1');
+    await food.removeItem('i1');
+    expect(await repo().readDraft('d1')).toMatchObject({ items: [], fragments: [{ id: 'f3' }], skippedCount: 2 });
+  });
+
+  test('Confirm drops the fragments it named, and keeps the unreadable one with the entry, counted everywhere', async () => {
+    await damagedReview();
+    const entryId = await service().confirm('d1', 0);
+    const owner = { kind: 'entry', id: entryId } as const;
+    expect(await repo().readEntry(entryId)).toMatchObject({ items: [{ id: 'i1' }], skippedCount: 2 });
+    expect(await skipped(owner)).toBe(2);
+    expect(await service().readDay(day, day)).toMatchObject({ skippedCount: 2, intake: { totals: { kcal: { known: 260, unknownCount: 2 } } } });
+    expect(await foodExportSection.read(db)).toMatchObject({ records: [{ kind: 'entry' }], skippedCount: 2 });
+    expect(await db.getAll("SELECT entry_id, position, name FROM food_item WHERE id = 'f2'")).toEqual([{ entry_id: entryId, position: 1, name: new Uint8Array([0, 255]) }]);
+    expect(await rowsOf('food_fragment')).toEqual([[]]);
+    // A later edit, and a deletion with its undo, keep it too.
+    await service().setMultiplier('i1', 2);
+    await service().deleteEntry(entryId);
+    expect(await rowsOf('food_item')).toEqual([[]]);
+    await offers.at(-1)?.undo();
+    expect(await skipped(owner)).toBe(2);
+  });
+
+  test('undoing Confirm brings back every item and fragment as stored, and so does doing both again', async () => {
+    await damagedReview();
+    const food = service();
+    const before = await rowsOf('food_item', 'food_fragment');
+    for (const round of [0, 1]) {
+      await food.confirm('d1', 0);
+      await offers[round].undo();
+      expect(await rowsOf('food_item', 'food_fragment')).toEqual(before);
+      expect(await rowsOf('food_entry')).toEqual([[]]);
+    }
+    expect(await skipped(draftOwner)).toBe(2);
+  });
+
+  test('undoing Discard brings everything back; only a finished Discard deletes it', async () => {
+    await damagedReview();
+    const food = service();
+    const before = await rowsOf('food_item', 'food_fragment');
+    await food.discard('d1');
+    await offers[0].undo();
+    expect(await rowsOf('food_item', 'food_fragment')).toEqual(before);
+    await food.discard('d1');
+    await offers[1].finalize?.();
+    expect(await rowsOf('food_item', 'food_fragment', 'food_draft')).toEqual([[], [], []]);
   });
 });
 
