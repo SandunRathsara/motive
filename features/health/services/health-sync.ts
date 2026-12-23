@@ -74,7 +74,7 @@ export function createHealthSync(deps: HealthSyncDependencies) {
   };
   const refused = (trigger: 'open' | 'refresh'): HealthSyncResult & { error: { kind: 'stopped' | 'writesBlocked' } } => ({ trigger, types: [], error: { kind: stopped ? 'stopped' : 'writesBlocked' } });
   const service = {
-    isAvailable: () => deps.adapter.isAvailable(),
+    isAvailable: () => fromHealthKit(deps.adapter.isAvailable(), healthKitTimeoutMs),
     deleteHistory(type: HealthSignalType): Promise<HealthDeleteHistoryResult> {
       return enqueue(async () => {
         try {

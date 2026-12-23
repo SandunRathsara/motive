@@ -381,6 +381,17 @@ test('a HealthKit that never answers fails the open refresh after 15 s, once for
   expect(await sync.sync('refresh')).toMatchObject({ types: expect.arrayContaining([expect.objectContaining({ type: 'bodyMass', addedCount: 1, errors: [] })]) });
 });
 
+test('an availability check HealthKit never answers fails after 15 s instead of hanging', async () => {
+  adapter.isAvailable = () => new Promise<never>(() => {});
+  const limits: (() => void)[] = [];
+  const timer = jest.spyOn(global, 'setTimeout').mockImplementation(((work: () => void, ms?: number) => { if (ms === 15_000) limits.push(work); return 0; }) as unknown as typeof setTimeout);
+  const pending = createHealthSync({ adapter, connection: db, now: () => now }).isAvailable();
+  timer.mockRestore();
+  expect(limits).toHaveLength(1);
+  limits[0]!();
+  await expect(pending).rejects.toThrow('healthKitTimeout');
+});
+
 test.each(['a read', 'the permission request'])('delete-all is not held up when HealthKit never answers %s', async (waitingFor) => {
   adapter.authorizationRequested = true;
   let entered!: () => void;
