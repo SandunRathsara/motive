@@ -39,7 +39,9 @@ test.each([
   'Aim for 2,000 kcal instead.', 'Try a kcal target of 1900.', 'Raise protein to 160 g.', 'Raise your protein to 160.', 'Train 5 sessions per week.',
   'Go to eight workouts a week.', 'This is Plan Change #4.', 'See Plan Change 7.', 'Eat two thousand calories.', 'Eat 2k calories.',
   'Your protein is low. Aim for 160 g a day.', 'Cut your calories by 400 a day.', 'Set your calories to two thousand.', 'Aim for a hundred and sixty grams of protein.',
-  'Go up to 5 sessions.', 'Train 5 days weekly.',
+  'Go up to 5 sessions.', 'Train 5 days weekly.', 'Raise your target to 6 a week.', 'Train twelve sessions a week.',
+  'Add thirty grams of protein.', 'Add ten grams of protein.', 'Cut fifty calories a day.', 'Cut seventy-five calories a day.',
+  'Your calories are high. Keep it simple. Drop to 900.', 'Your calories are high. Drop by 200.',
 ])('a number the request did not contain fails: %s', (answer) => { expect(check(answer)).toEqual({ kind: 'fallback', reason: 'invalidAnswer' }); });
 
 // Figures the device can confirm from the record: differences, meal totals, portions and past session counts.
@@ -56,7 +58,8 @@ test.each([
   'You ate 1,640 kcal, 560 kcal below your 2,200 kcal target.', 'Protein was 120 g, 8 g short of your 128 g floor.', 'You logged 120 g protein, 56 g carbs and 50 g fat.',
   'You logged calories on 5 of the last 7 days.', 'Log your intake for 3 more days.', 'Chicken breast, 200 g, has 60 g protein.', 'Lunch came to 590 kcal and 65 g of protein.',
   'You completed 5 sessions last week against a target of 4.', 'You finished 6 workouts in the last 14 days.', 'You have 3 sessions left this week.', 'Weigh in 5 times a week.',
-  'You did one session on 9 December.', 'Your weekly target is 4, with 2 days left.',
+  'You did one session on 9 December.', 'Your weekly target is 4, with 2 days left.', 'Chicken breast has sixty grams of protein.',
+  'Your target is 4 a week.', 'You ate 1,640 kcal. You slept 400 min. Rest for twenty minutes.',
 ])('a figure confirmed from the record passes: %s', (answer) => { expect(kindOf(answer)).toBe('answer'); });
 
 test.each([

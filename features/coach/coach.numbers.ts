@@ -23,6 +23,14 @@ export function normalizeAnswer(text: string): string {
   return text.normalize('NFKC').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[*_`]/g, '').toLowerCase();
 }
 
+const teens = ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const smallWords = Object.keys(words).join('|');
+const spelledSmall = new RegExp(String.raw`\b(${tens.join('|')})(?:[\s-]+(${smallWords})\b)?(?![a-z])|\b(${teens.join('|')})\b|\b(${smallWords})(?=\s*-?\s*(?:${kcalUnit}|(?:grams?|g)\b))`, 'g');
+/** "thirty grams" and "twelve sessions" as figures, so they are checked like any other. */
+const withFigures = (text: string) => text.replace(spelledSmall, (_phrase, ten?: string, unit?: string, teen?: string, small?: string) => String(
+  ten ? (tens.indexOf(ten) + 2) * 10 + (unit ? toNumber(unit) : 0) : teen ? teens.indexOf(teen) + 11 : toNumber(small ?? '')));
+
 function toNumber(token: string): number {
   if (token in words) return words[token as keyof typeof words];
   const value = Number(token.replace(/[ ,k]/g, ''));
@@ -63,14 +71,14 @@ function withoutGaps(sentence: string, allowed: AllowedNumbers): string {
 
 const isEnergy = (sentence: string) => new RegExp(`${kcalUnit}|\\bintake\\b`).test(sentence);
 
-/** `carried`: the sentence before was about energy, so "Your calories are high. Drop to 900." is checked. */
+/** `carried`: an earlier sentence was about energy, so "Your calories are high. Drop to 900." is checked. */
 function kcalNumbers(sentence: string, carried: boolean): number[] {
   const found: number[] = [];
   for (const match of sentence.matchAll(new RegExp(`(${joined(number)})\\s*-?\\s*${kcalUnit}`, 'g'))) found.push(...tokens(match[1]));
   // "cut your calories by 400" and "aim for 2,000 instead": a number with no other unit is an energy number here. Smaller
   // ones are dates, day counts and portions ("5 of the last 7 days"); 1,000 or more is energy in any sentence.
   const other = sentence.includes('protein');
-  const least = isEnergy(sentence) ? 50 : !other && /\b(?:target|eat|aim)/.test(sentence) ? 100 : !other && carried ? 300 : 1_000;
+  const least = isEnergy(sentence) ? 50 : !other && /\b(?:target|eat|aim)/.test(sentence) ? 100 : !other && carried ? (proposes.test(sentence) ? 100 : 300) : 1_000;
   for (const match of sentence.matchAll(new RegExp(joined(number), 'g'))) {
     if (!isElsewhere(sentence, match)) found.push(...tokens(match[0]).filter((value) => value >= least));
   }
@@ -133,7 +141,7 @@ function contradictsSessions(sentence: string, allowed: AllowedNumbers): boolean
   }
   // "Weigh in 3 times a week" is about logging, not training.
   if (!/weigh|\blog|track|meal|food|sleep/.test(sentence) || /session|workout|train|lift|gym/.test(sentence)) {
-    for (const match of sentence.matchAll(new RegExp(`(${joined(wordNumber)})\\s*-?\\s*(?:(?:training|full)\\s+)*(?:times|days?|x|×)\\s*${perWeek}`, 'g'))) {
+    for (const match of sentence.matchAll(new RegExp(`(${joined(wordNumber)})\\s*-?\\s*(?:(?:training|full)\\s+)*(?:(?:times|days?|x|×)\\s*${perWeek}|(?:\\/\\s*|(?:a|per|each|every)\\s+)week\\b)`, 'g'))) {
       if (!tokens(match[1], wordNumber).every(isRate)) return true;
     }
   }
@@ -198,9 +206,9 @@ export function allowedNumbers(context: CoachingContext): AllowedNumbers {
 
 /** True when the answer states a number the request did not contain. */
 export function contradictsContext(answer: string, context: CoachingContext): boolean {
-  const text = normalizeAnswer(answer);
+  const text = withFigures(normalizeAnswer(answer));
   const allowed = allowedNumbers(context);
-  // A spelled-out amount can't be checked against a figure, so it can't be trusted.
+  // An amount spelled out in hundreds or thousands isn't read as a figure, so it can't be trusted.
   const spelledOut = /\b(?:hundred|thousand)\b/, amount = new RegExp(`${kcalUnit}|\\b(?:intake|grams?|g|target|eat|aim)\\b|protein`);
   const parts = sentences(text);
   if (parts.some((sentence) => spelledOut.test(sentence) && amount.test(sentence))) return true;
@@ -210,7 +218,7 @@ export function contradictsContext(answer: string, context: CoachingContext): bo
   return parts.some((sentence) => {
     const carriedNutrient = nutrient, carriedEnergy = energy;
     nutrient = lastNutrient(sentence) ?? nutrient;
-    energy = isEnergy(sentence);
+    energy = energy || isEnergy(sentence);
     const checked = withoutGaps(sentence, allowed), describes = !proposes.test(sentence);
     return !kcalNumbers(checked, carriedEnergy).every((value) => isIn(allowed.kcal, value) || (describes && isIn(allowed.mealKcal, value)))
       || !proteinNumbers(checked, carriedNutrient, context.food).every((value) => isIn(allowed.proteinG, value) || (describes && isIn(allowed.mealProteinG, value)))
