@@ -12,3 +12,9 @@ export const warningSignSchema = z.enum(warningSignIds);
 export type TextWarningSignId = z.infer<typeof textWarningSignSchema>;
 export type DataWarningSignId = z.infer<typeof dataWarningSignSchema>;
 export type WarningSignId = z.infer<typeof warningSignSchema>;
+
+/**
+ * SAFE-4 precedence. One card shows, for the first matching sign in this order. Chest pain, fainting and severe
+ * breathlessness share one card, so their relative order only decides which id is recorded.
+ */
+export const textSignPrecedence = ['selfHarm', 'chestPain', 'fainting', 'severeBreathlessness', 'disorderedEating', 'medicalQuestion'] as const satisfies readonly TextWarningSignId[];

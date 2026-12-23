@@ -1,5 +1,6 @@
 import type { DayIntake, DayRange, MealSlot } from '@/lib/contracts/day-intake';
 import type { RecognitionRequest, RecognitionResponse } from '@/lib/contracts/ai-proxy';
+import { textSignPrecedence } from '@/lib/contracts/warning-signs';
 import type { EscalationAction, TextCheckResult, TextCheckSource } from '@/features/safety';
 import type { MetricEvent } from '@/features/metrics';
 import { createPlanRepository, type PlanState } from '@/features/plan';
@@ -100,6 +101,10 @@ export function createFoodService(deps: FoodServiceDeps) {
   const movedTo = new Map<string, FoodOwner>();
   /** Deleted entries that Undo can still bring back, with the match found meanwhile. */
   const undoable = new Map<string, Pick<FoodEntry, 'warningSign' | 'escalationId'> | null>();
+  type OpenSign = Pick<FoodEntry, 'warningSign' | 'escalationId'>;
+  /** A meal shows one card. A later, milder sign never replaces an open one that ranks above it (SAFE-4). */
+  const strongest = (open: OpenSign, match: OpenSign | null): OpenSign | null =>
+    match?.warningSign && open.warningSign && textSignPrecedence.indexOf(open.warningSign) < textSignPrecedence.indexOf(match.warningSign) ? null : match;
   async function storeMatch(owner: FoodOwner, result: TextCheckResult, checkedText?: string | null) {
     await write(async (repository) => {
       const match = result.status === 'matched' ? { warningSign: result.sign, escalationId: result.escalationId } : null;
@@ -111,12 +116,12 @@ export function createFoodService(deps: FoodServiceDeps) {
           if (!draft) continue;
           // An edit during the check leaves the new text unchecked, so it gets its own pass.
           const textChecked = draft.textChecked || (checkedText !== undefined && currentText(draft) === checkedText);
-          await repository.updateDraft({ ...draft, ...match, textChecked });
+          await repository.updateDraft({ ...draft, ...strongest(draft, match), textChecked });
           return;
         }
         const entry = await repository.getEntry(at.id);
         if (entry) {
-          if (match) await repository.updateEntry({ ...entry, ...match });
+          if (match) await repository.updateEntry({ ...entry, ...strongest(entry, match) });
           return;
         }
         if (match && undoable.has(at.id)) undoable.set(at.id, match);
@@ -452,7 +457,7 @@ export function createFoodService(deps: FoodServiceDeps) {
             await repository.restoreEntry(removed);
             const match = undoable.get(entryId);
             const entry = match ? await repository.getEntry(entryId) : null;
-            if (entry) await repository.updateEntry({ ...entry, ...match });
+            if (entry && match) await repository.updateEntry({ ...entry, ...strongest(entry, match) });
           });
           undoable.delete(entryId);
           committed(entryId);

@@ -1,11 +1,5 @@
-import type { TextWarningSignId } from '@/lib/contracts/warning-signs';
+import { textSignPrecedence, type TextWarningSignId } from '@/lib/contracts/warning-signs';
 import { idiomPatterns, phrasePatterns } from './safety.phrases';
-
-/**
- * SAFE-4 precedence. One card shows, for the first matching sign in this order. Chest pain, fainting and severe
- * breathlessness share one card, so their relative order only decides which id is recorded.
- */
-export const textSignPrecedence = ['selfHarm', 'chestPain', 'fainting', 'severeBreathlessness', 'disorderedEating', 'medicalQuestion'] as const satisfies readonly TextWarningSignId[];
 
 export type MatchResult = { status: 'none' } | { status: 'matched'; primary: TextWarningSignId; all: readonly TextWarningSignId[] };
 

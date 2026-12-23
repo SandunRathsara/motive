@@ -111,6 +111,20 @@ describe('safety (FOOD-12)', () => {
     expect(await repo().getDraft(id)).toMatchObject({ state: 'queued', warningSign: null, escalationId: null });
   });
 
+  test('a milder sign in an added sentence never replaces an open urgent card', async () => {
+    await reviewReady();
+    const food = service();
+    const add = async (sign: 'medicalQuestion' | 'chestPain', escalationId: string) => {
+      checkText.mockResolvedValueOnce({ status: 'matched', sign, escalationId, card });
+      await food.checkSentence({ kind: 'draft', id: 'd1' }, 'one more thing');
+    };
+    await add('medicalQuestion', 'esc-1');
+    await add('chestPain', 'esc-2');
+    expect(await repo().getDraft('d1')).toMatchObject({ warningSign: 'chestPain', escalationId: 'esc-2' });
+    await add('medicalQuestion', 'esc-3');
+    expect(await repo().getDraft('d1')).toMatchObject({ warningSign: 'chestPain', escalationId: 'esc-2' });
+  });
+
   describe('a sign found while the meal moves on ends up where the meal is', () => {
     const matched = { warningSign: 'chestPain', escalationId: 'esc-1' };
     const draft = { kind: 'draft', id: 'd1' } as const;
