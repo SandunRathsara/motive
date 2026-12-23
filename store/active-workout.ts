@@ -5,7 +5,7 @@ import type { SetTimer } from '@/features/workouts';
  * Client state that Today, the active session and the quick-add share (ARCHITECTURE §5): which session is
  * active, the rest deadline, the exercise the user chose and the set-timer anchors. Committed sets, sessions and
  * progression are never copied in (they stay in Query over the local record), and nothing is persisted:
- * after a crash the active session is found in the record, not here.
+ * after a crash the active session is found in the record, and a running rest is derived from its last set.
  */
 export interface ActiveWorkoutState {
   activeSessionId: string | null;
