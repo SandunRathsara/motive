@@ -5,7 +5,8 @@ import type { UndoOffer } from '@/features/workouts';
 /**
  * One-tap undo (TRN-3, UX-12). The owner clears the offer at its 5 s deadline, so this renders whatever
  * it is given. No dialog and no animation: nothing moves, which also satisfies Reduce Motion
- * (docs/REQUIREMENT.md §4). Each new offer is announced to VoiceOver ("Toasts and undo announced").
+ * (docs/REQUIREMENT.md §4). Each new offer is announced to VoiceOver ("Toasts and undo announced"), queued
+ * so it never cuts off a chat question.
  */
 export function UndoToast({ offer, errorText, className = '', onUndo }: {
   offer: Pick<UndoOffer, 'label' | 'accessibilityLabel' | 'deadlineMs'> | null;
@@ -18,7 +19,7 @@ export function UndoToast({ offer, errorText, className = '', onUndo }: {
   const label = offer?.label;
   const deadlineMs = offer?.deadlineMs;
   useEffect(() => {
-    if (label !== undefined) AccessibilityInfo.announceForAccessibility(`${label}. Undo available.`);
+    if (label !== undefined) AccessibilityInfo.announceForAccessibilityWithOptions(`${label}. Undo available.`, { queue: true });
   }, [label, deadlineMs]);
 
   if (!offer && !errorText) return null;

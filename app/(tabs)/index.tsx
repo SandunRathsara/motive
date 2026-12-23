@@ -11,7 +11,7 @@ export default function TodayRoute() {
   const trend = useTodayTrendLine();
   const plan = useTodayPlan();
   const training = useTodayTraining();
-  // Resume, or start the next template, then land on the session where the chip is one tap away.
+  // Resume, or start the next template, then land on the session where the Recommended Set is one tap away.
   const openSession = () => { void training.open().then((id) => { if (id) router.push({ pathname: '/session/[id]', params: { id } }); }); };
   return <TodayTemplate model={plan}
     onOpenSettings={() => router.push('/settings')}

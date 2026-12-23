@@ -16,7 +16,7 @@ export function Stepper({ label, unit, value, step, min = 0, max, disabled = fal
   max?: number;
   disabled?: boolean;
   onChange: (next: number) => void;
-  /** Long-press on the value; the owner opens direct entry. */
+  /** Tap or long-press on the value; the owner opens direct entry with the numeric keypad. */
   onDirectEntry: () => void;
 }) {
   const { symbol, spoken } = units[unit];
@@ -33,13 +33,13 @@ export function Stepper({ label, unit, value, step, min = 0, max, disabled = fal
     <View className="flex-row items-center gap-2">
       {button(-1, canDecrease)}
       <Pressable accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: spoken(value) }}
-        accessibilityHint="Swipe up or down to adjust. Long press to enter a value."
+        accessibilityHint="Swipe up or down to adjust. Double tap to type a value."
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate', label: `Enter ${noun}` }]}
         onAccessibilityAction={onAction} accessibilityState={{ disabled }} disabled={disabled}
-        onLongPress={onDirectEntry}
+        onPress={onDirectEntry} onLongPress={onDirectEntry}
         className="min-h-14 min-w-[44px] flex-1 items-center justify-center px-2">
         <Text className="font-display text-2xl text-text">{formatQuantity(value)}</Text>
-        <Text className="text-base text-muted">{symbol}</Text>
+        <Text className="text-base text-info">{symbol} · tap to type</Text>
       </Pressable>
       {button(1, canIncrease)}
     </View>

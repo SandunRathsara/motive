@@ -45,11 +45,13 @@ test('a step is clamped to the bounds', async () => {
   expect(onChange).toHaveBeenLastCalledWith(0);
 });
 
-test('long-pressing the value opens direct entry', async () => {
+test('tapping or long-pressing the value opens direct entry', async () => {
   const onDirectEntry = jest.fn();
   await render(<Stepper label="Load" unit="kg" value={80} step={2.5} onChange={jest.fn()} onDirectEntry={onDirectEntry} />);
   await fireEvent(screen.getByRole('adjustable', { name: 'Load' }), 'longPress');
   expect(onDirectEntry).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('adjustable', { name: 'Load' }));
+  expect(onDirectEntry).toHaveBeenCalledTimes(2);
 });
 
 test('the value is adjustable for VoiceOver with a spoken value', async () => {
@@ -72,7 +74,7 @@ test('the value is adjustable for VoiceOver with a spoken value', async () => {
 test('shows the formatted value with its unit', async () => {
   await render(<Stepper label="Load" unit="kg" value={82.5} step={2.5} onChange={jest.fn()} onDirectEntry={jest.fn()} />);
   expect(screen.getByText('82.5')).toBeOnTheScreen();
-  expect(screen.getByText('kg')).toBeOnTheScreen();
+  expect(screen.getByText('kg · tap to type')).toBeOnTheScreen();
 });
 
 test('disabled stepper ignores presses', async () => {
