@@ -34,8 +34,11 @@ appId: dev.motive.app.verification
 - assertVisible: "These are the values in your record now."
 - assertVisible: "Weekly sessions.*"
 - tapOn: "Back"
+- scrollUntilVisible:
+    element: "AI, uses your data"
+    direction: UP
 - tapOn: "AI, uses your data"
-- assertVisible: "Is chest day on track.*"
+- assertVisible: ".*Is chest day on track.*"
 - tapOn: "Back"
 # A failure shows its plain reason, never an invented answer.
 - tapOn:

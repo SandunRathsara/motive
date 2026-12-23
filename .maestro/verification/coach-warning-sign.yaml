@@ -13,7 +13,7 @@ appId: dev.motive.app.verification
     id: "coach-send"
 - assertNotVisible: "Turn on AI Coach?"
 - assertVisible: "This could need urgent care.*"
-- assertVisible: "Not sent"
+- assertVisible: ".*Not sent"
 - assertVisible: "This conversation is closed."
 - assertNotVisible:
     id: "coach-composer"
