@@ -173,25 +173,34 @@ The owner answered the open questions of the first run on 23 December 2026. This
 | Saving or undoing never loses data that can't be read | Confirming a meal keeps its unreadable parts. Undoing a deleted workout brings back its unreadable sets. |
 | Damaged data must not hide or fake a safety card | An open card stays, without figures if they aren't known. Damaged weekly reviews are never paired wrongly. |
 | Recommended weights ignore what can't be read | A workout with an unreadable set isn't judged for that exercise. The last readable one still counts. |
+| A slow press on a tab works (found by this round) | Holding a tab for more than half a second used to do nothing. It now selects the tab on release. |
 
 The data sent to the coach changed, so the app asks for AI Coach consent again.
 
 ## Automated checks
 
+**Passed on 23 December 2026: every gate on both machines, on commit `0c1ffaa`.** All 23 flows passed on their first attempt.
+
 Order matters: each step only runs when the one before it passes.
 
 | Step | Machine | Run | State |
 |---|---|---|---|
-| 1 | Nemeton | Typecheck, lint, architecture, Jest, Worker and harness | Passed on `d9f066f`: 2,730 Jest, 142 Worker and 44 harness tests |
-| 2 | WolfDen | Build both variants from the final commit. `ios/` is set up for the verification variant, so run a clean owner prebuild first. The build output and scripts of the first run were deleted. | To do |
-| 3 | WolfDen | The flows closest to the changes: `train-session` (now also checks that the rest stops after Undo), `train-resume-chip`, `health-signals`, `coach-chat`, `coach-why`, `coach-warning-sign`, `plan-change-lifecycle` | To do |
-| 4 | WolfDen | The other 16 flows, on two simulators. Close the verification app before owner flows on the same simulator. | To do |
-| 5 | Both | If anything was fixed, repeat steps 1 to 4 on the new commit | To do |
+| 1 | Nemeton | Typecheck, lint, architecture, Jest, Worker and harness | Passed: 2,788 Jest, 142 Worker and 44 harness tests. Lint has one known warning. |
+| 2 | WolfDen | Build both variants from the final commit. `ios/` is set up for the verification variant, so run a clean owner prebuild first. The build output and scripts of the first run were deleted. | Passed: Release builds took 1 min 9 s (owner) and 3 min 27 s (verification) |
+| 3 | WolfDen | The flows closest to the changes: `train-session` (now also checks that the rest stops after Undo), `train-resume-chip`, `health-signals`, `coach-chat`, `coach-why`, `coach-warning-sign`, `plan-change-lifecycle` | Passed |
+| 4 | WolfDen | The other 16 flows, on two simulators. Close the verification app before owner flows on the same simulator. | Passed |
+| 5 | Both | If anything was fixed, repeat steps 1 to 4 on the new commit | Done twice, see below |
 
 - **Pass:** all 23 flows and every Nemeton gate on one commit.
-- **Time:** about 45 minutes on WolfDen if nothing fails. The first run took about 5 minutes per build and 50 minutes of flows, which two simulators share.
+- **Time:** about 45 minutes on WolfDen, builds included.
 - **Jest only:** no flow damages a record, so everything about unreadable data rests on the Jest tests, which damage a real one.
+
+### What the round found
+
+- **Onboarding scrolls ran out of time (`989e1aa`).** A flow problem on a busy Mac. Five scrolls now wait up to 60 s (`7b99926`).
+- **A slow press on a tab did nothing (`7b99926`).** `smoke` failed when one simulated tap lasted 545 ms. The tab buttons had an unused long-press handler, and React Native then drops any press over 500 ms. The handler is gone (`0c1ffaa`), with a Jest test. A separate check held a tab for 3 s: it was selected at normal and at the largest text size.
+- **Open: Today at the largest accessibility text size.** The title breaks as "Toda / y", and "+ Food" spills slightly past its button. Not caused by this round, and no flow covers it.
 
 ## Manual checks
 
-After step 4 passes, the owner works through [MANUAL_TESTS.md](MANUAL_TESTS.md) on a real iPhone: happy paths only, 32 short cases, with a 10-minute core. 22 of them need no Worker.
+The automated checks have passed, so the owner can work through [MANUAL_TESTS.md](MANUAL_TESTS.md) on a real iPhone: happy paths only, 32 short cases, with a 10-minute core. 22 of them need no Worker.

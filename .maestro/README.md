@@ -11,6 +11,13 @@ Commit `d4c7e61` passed every gate on both machines, following `docs/TEST_PLAN.m
 - A crashed Maestro driver can hang without an error, so run long passes with a time limit per flow.
 - Device-only checks are listed in `docs/TEST_PLAN.md`.
 
+## Round 2 gate — 23 December 2026
+
+All 23 flows passed on their first attempt on `0c1ffaa` (two iPhone 17e simulators, iOS 27.2, text size `large`). Results and findings are in [TEST_PLAN.md](../docs/TEST_PLAN.md), "Round 2".
+
+- **Start flows after the builds finish.** On a busy Mac, centred scrolls ran past their 20 s default and one tap was stretched to 545 ms.
+- **Check a tap's length before calling a failure flaky.** React Native treats a press over 500 ms as a long press, and skips `onPress` if the control also has `onLongPress`. That is how `smoke` found the tab bar bug.
+
 ## Selector rules found by reading the source — 23 December 2026
 
 - A control behind a pinned bar still counts as fully visible, so `scrollUntilVisible` can stop there and the tap lands on the bar. `centerElement: true` does **not** clear it: in Maestro 2.12, `direction: DOWN` accepts any element whose centre is below about 30% of the screen, even one only 10% visible, so it can stop earlier than a plain scroll. Before tapping near a pinned bar, follow the scroll with an explicit `swipe` that starts above the bar (see `verification/food-photo.yaml` and `subflows/reveal-food-draft.yaml`). Unless the target ends the page, keep it short and give it a `duration` (`verification/plan-change-lifecycle.yaml` uses 25% of the screen over 1500 ms): the default 400 ms can fling the target off the top.
