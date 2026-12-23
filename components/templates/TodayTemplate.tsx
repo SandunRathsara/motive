@@ -4,13 +4,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { TodayPlanViewModel } from '@/features/plan';
 import { ActionButton } from '@/components/atoms/ActionButton';
 
-export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd }: {
+export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal, onEditProtein, trendLine, training, quickAdd, dataCards, recommendation, intake, nutritionStatus }: {
   model: TodayPlanViewModel;
   onOpenSettings: () => void;
   onOpenTargets: () => void;
   onEditKcal: () => void;
   onEditProtein: () => void;
   trendLine?: ReactNode;
+  /** Open data Escalation Cards (SAFE-6), above everything else. */
+  dataCards?: ReactNode;
+  /** The single pending Plan Change (TODAY-2); absent when nothing is pending. */
+  recommendation?: ReactNode;
+  /** Today's intake against the targets, or yesterday's summary on an empty day (TODAY-1, TODAY-6). */
+  intake?: ReactNode;
+  /** Under-Floor notice and rate-of-gain status (NUT-3, NUT-10). */
+  nutritionStatus?: ReactNode;
   /** The Start/Resume card (TODAY-1). */
   training?: ReactNode;
   /** The always-visible Set quick-add (TODAY-5), pinned under the scroll so it never leaves the thumb zone. */
@@ -31,6 +39,10 @@ export function TodayTemplate({ model, onOpenSettings, onOpenTargets, onEditKcal
           </View>
         </Pressable>
       </View>
+      {dataCards}
+      {recommendation}
+      {intake}
+      {nutritionStatus}
       {model.targets && <View className="gap-4 rounded-lg border border-line-soft bg-surface p-6">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">Your targets</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="kcal target" accessibilityValue={{ text: `${model.targets.kcalTarget.toLocaleString()} kcal${model.targets.kcalOrigin === 'startingEstimate' ? ', starting estimate' : ''}` }}

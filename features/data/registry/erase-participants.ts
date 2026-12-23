@@ -5,4 +5,9 @@ import { planEraseParticipant } from '@/features/plan';
 import { workoutsEraseParticipant } from '@/features/workouts';
 
 /** The record tree and Query caches are built in to the eraser. */
-export const eraseParticipants: readonly EraseParticipant[] = [metricsEraseParticipant, healthEraseParticipant, planEraseParticipant, workoutsEraseParticipant];
+export const eraseParticipants: readonly EraseParticipant[] = [
+  metricsEraseParticipant,
+  healthEraseParticipant,
+  planEraseParticipant,
+  workoutsEraseParticipant,
+];

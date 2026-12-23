@@ -1,3 +1,11 @@
+import { safetyMigration } from './migrations.d/v05-safety';
+import { planChangesMigration } from './migrations.d/v06-plan-changes';
+import { consentMigration } from './migrations.d/v07-consent';
+import { foodMigration } from './migrations.d/v08-food';
+import { nutritionReviewMigration } from './migrations.d/v09-nutrition-review';
+import { coachMigration } from './migrations.d/v10-coach';
+import { profileEditMigration } from './migrations.d/v11-profile-edit';
+
 export interface Migration { readonly version: number; readonly sql: string }
 
 /** Append only. recorded_at is UTC Unix epoch milliseconds (INTEGER). */
@@ -171,4 +179,4 @@ INSERT INTO gate_metric_v4 SELECT id, event_type, duration_ms, build, recorded_a
 DROP TABLE gate_metric;
 ALTER TABLE gate_metric_v4 RENAME TO gate_metric;
 CREATE INDEX gate_metric_recorded_at ON gate_metric(recorded_at);`,
-}];
+}, safetyMigration, planChangesMigration, consentMigration, foodMigration, nutritionReviewMigration, coachMigration, profileEditMigration];

@@ -9,3 +9,5 @@ export { planExportSection } from './services/export-section';
 export type { TodayPlanViewModel } from './plan.view-models';
 export { useTodayPlan } from './hooks/useTodayPlan';
 export { planEraseParticipant } from './services/erase-participant';
+export { registerPlanChangeKinds, submitReviewIn, notifyPlanChangesCommitted, getPlanChange, listPlanChanges, usePlanChange } from './plan-changes';
+export type { ExplainedPlanChange } from './plan-changes';

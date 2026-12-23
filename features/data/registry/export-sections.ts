@@ -6,7 +6,14 @@ import { exerciseLibraryExportSection, trainingLogExportSection } from '@/featur
 import { resolvedPlanExportSection } from '../services/plan-export-section';
 
 /** Later slices register their feature-owned sections here. */
-export const exportSections: readonly ExportSection[] = [gateMetricsExportSection, healthSignalsExportSection, profileExportSection, resolvedPlanExportSection, exerciseLibraryExportSection, trainingLogExportSection];
+export const exportSections: readonly ExportSection[] = [
+  gateMetricsExportSection,
+  healthSignalsExportSection,
+  profileExportSection,
+  resolvedPlanExportSection,
+  exerciseLibraryExportSection,
+  trainingLogExportSection,
+];
 
 /** Only migration bookkeeping may be excluded, with an explicit reason. */
 export const excludedTables: Readonly<Record<string, string>> = {};

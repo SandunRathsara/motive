@@ -32,6 +32,11 @@ Add folders when they first contain real code; do not scaffold empty speculative
   /profile                   Profile repository and schema
   /onboarding                Orchestration hooks and services only; no rules
   /health
+  /food                      Capture, drafts, recognition queue, entries, day intake
+  /safety                    Warning Sign matcher, catalogue, episodes, escalation record
+  /consent                   Append-only AI consents and current provider terms
+  /reviews                   On-open review runner; registers Plan Change kinds from workouts and nutrition
+  /verification              Verification-build scenario loader only
   /coach
 /store                       Truly global client state; one focused store per file
 /lib                         Cross-feature infrastructure and contracts
@@ -40,11 +45,14 @@ Add folders when they first contain real code; do not scaffold empty speculative
   /query                     Query client and shared query defaults
   /native                    Cross-feature native infrastructure only
   /contracts                 Shared DTO/domain contracts when genuinely shared
+    /ai-proxy                One contract for app, Worker and harness; relative imports, Zod only
   /utils                     Generic, domain-free utilities
   logger.ts                  One allowlisted logger (DATA-7)
   build.ts                   Build identity and variant configuration
 /modules                     Local Expo native modules; platform shims only
 /assets                      Images, fonts, and static resources
+/worker                      AI-1 Cloudflare Worker (own package.json); imports only lib/contracts
+/harness                     Benchmark and bake-off scripts for the owner's Mac; never bundled
 /scripts                     Repeatable architecture and maintenance checks
   /architecture              Checker implementation and violation fixtures
 /.maestro                    iOS simulator flows
@@ -105,6 +113,8 @@ Additional rules:
 
 - Cross-feature imports must use an explicitly exported public contract. If sharing becomes bidirectional, extract the shared contract to `/lib/contracts` rather than create a cycle.
 - Nutrition, workouts and onboarding use the `plan` public contract. The `plan` feature imports none of them ([Slice 4](https://github.com/SandunRathsara/motive/issues/22)).
+- Plan Change kinds plug in through `lib/contracts/plan-change.ts`. `features/reviews` registers the kinds exported by workouts and nutrition with `plan`, and is the only feature that imports all three.
+- Each migration lives in its own `lib/persistence/migrations.d/vNN-*.ts` file from v5 on; `migrations.ts` keeps the ordered list.
 - Workout progression rules must not import `features/health` (TRN-11). Workout linking (SIG-9) may use health's public contract ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)).
 - `lib/contracts/training-program.ts` owns the shared persisted program/template schemas used by plan and workouts; workouts retains bundled-content ownership and re-exports these schemas. `lib/contracts/stored-json.ts` validates JSON storage syntax before feature schemas validate its shape.
 - `lib/contracts/nutrition-inputs.ts` owns the shared Goal/preset and Profile input-bound constants consumed by nutrition, profile and plan. Nutrition re-exports them; plan never imports nutrition, and profile and nutrition do not depend on each other for input definitions.

@@ -6,3 +6,5 @@ export { createNutritionEdits, nutritionEdits, NutritionEditError } from './serv
 export { useEditGoal, useEditKcalTarget, useEditProteinFloor } from './hooks/useNutritionEdits';
 export { useNutritionTargetEditor } from './hooks/useNutritionTargetEditor';
 export type { NutritionTargetEditorModel } from './hooks/useNutritionTargetEditor';
+export { getNutritionCoachingContext } from './nutrition.coaching';
+export type { NutritionCoachingContext } from './nutrition.coaching';
