@@ -43,6 +43,14 @@ test('Today omits the chip on an unchanged day and missing record data is never 
   expect(model.retry).toHaveBeenCalled();
 });
 
+test('the plan and its history stay reachable on days without a chip (PLAN-8), and a pending change takes the slot (TODAY-2)', async () => {
+  actions.onOpenPlan.mockClear();
+  await render(<TodayTemplate model={{ ...model, chipLabel: null }} {...actions} recommendation={<Text>Recommendation</Text>} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Your plan' }));
+  expect(actions.onOpenPlan).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Recommendation')).toBeOnTheScreen();
+});
+
 test('Today renders the training card in the scroll and pins the quick-add outside it', async () => {
   await render(<TodayTemplate model={model} {...actions} training={<Text>Training card</Text>} quickAdd={<Text>Quick add</Text>} />);
   expect(screen.getByText('Training card')).toBeOnTheScreen();

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { runOpenReviews } from '@/features/reviews';
-import { parseRows, requireRecord, type SqlConnection, type SqlExecutor } from '@/lib/persistence';
+import { parseRows, requireRecord, type SqlConnection } from '@/lib/persistence';
 import { queryClient } from '@/lib/query/client';
 import { recordWritesAllowed } from '@/store/record-lifecycle';
 import { verificationScenarios } from '../verification.registry';
@@ -27,12 +27,11 @@ async function assertFreshRecord(tx: SqlConnection): Promise<void> {
 }
 
 /** Seeds one scenario in one transaction, then runs the due reviews as the next app open would. */
-export async function loadVerificationScenario(id: string, options: { connection?: SqlExecutor; now?: number } = {}): Promise<void> {
-  const now = options.now ?? Date.now();
+export async function loadVerificationScenario(id: string, now: number = Date.now()): Promise<void> {
   const scenario = verificationScenarios.find((candidate) => candidate.id === id);
   if (!scenario) throw new VerificationLoadError('unknownScenario');
   if (!recordWritesAllowed()) throw new VerificationLoadError('writesBlocked');
-  await (options.connection ?? requireRecord()).transaction(async (tx) => {
+  await requireRecord().transaction(async (tx) => {
     await assertFreshRecord(tx);
     await scenario.load(tx, now);
   });
