@@ -1,27 +1,32 @@
-import type { DataWarningSignId, TextWarningSignId, WarningSignId } from '@/lib/contracts/warning-signs';
-import { notBuilt } from '@/lib/contracts/not-built';
+/**
+ * Public safety contract (SAFE-1…SAFE-8). Text checks run on the device, offline and without consent, before any
+ * model or network call. The repository, rules and phrase lists stay private: escalation records never reach the
+ * Coaching Context (scripts/architecture enforces it for features/coach).
+ */
+import { safetyService } from './services/safety-service';
 
-// CONTRACT STUB (slice 8 replaces the bodies; signatures are pinned for slices 9, 10 and 11).
-export type EscalationAction = 'callEmergency' | 'callCrisis' | 'notWhatIMeant' | 'close' | 'dismiss';
-export interface EscalationCardViewModel {
-  sign: WarningSignId;
-  tier: 'urgent' | 'clinician';
-  text: string;
-  actions: readonly { id: EscalationAction; label: string }[];
-}
-export type TextCheckSource = 'chatMatcher' | 'foodText';
-export type TextCheckResult =
-  | { status: 'clear' }
-  /** `escalationId` is null when the record write failed; the card still shows (SAFE-8, story 21). */
-  | { status: 'matched'; sign: TextWarningSignId; escalationId: string | null; card: EscalationCardViewModel };
-export type DataSignCondition = { raised: false } | { raised: true; parameters: { floorKcal: number } | { deltaKg: number; deltaPct: number } };
+export type {
+  DataCardsViewModel, DataSignCondition, DataSignParameters, DialTarget, EscalationAction, EscalationCardViewModel, EscalationTier, OpenDataCard,
+  SafetyFixtureReport, SafetyGalleryItem, TextCheckResult, TextCheckSource, WeightSeedViewModel,
+} from './safety.types';
+export { SafetyError } from './safety.errors';
+export type { SafetyErrorCode } from './safety.errors';
 
-export const checkText = (_text: string, _source: TextCheckSource): Promise<TextCheckResult> => notBuilt('safety.checkText');
-/** Validates the model's id, records it with source `chatModel`, returns the fixed card. */
-export const recordModelEscalation = (_sign: unknown): Promise<{ escalationId: string | null; card: EscalationCardViewModel }> => notBuilt('safety.recordModelEscalation');
-export const markOverridden = (_escalationId: string): Promise<void> => notBuilt('safety.markOverridden');
-/** Runs the SAFE-6 episode state machine. */
-export const evaluateDataSign = (_sign: DataWarningSignId, _condition: DataSignCondition): Promise<void> => notBuilt('safety.evaluateDataSign');
+/** Matches text and records the one shown Warning Sign. A failed record write never hides the card. */
+export const checkText = safetyService.checkText;
+/** Validates the model's id, records it with source `chatModel`, returns the fixed card. Throws `invalidSign`. */
+export const recordModelEscalation = safetyService.recordModelEscalation;
+export const markOverridden = safetyService.markOverridden;
+/** Runs the SAFE-6 episode state machine in its own transaction: never call it from inside another one. */
+export const evaluateDataSign = safetyService.evaluateDataSign;
 /** Rebuilds a stored card, for a chat thread or draft reopened later. */
-export const escalationCard = (_sign: TextWarningSignId, _source: TextCheckSource | 'chatModel'): EscalationCardViewModel => notBuilt('safety.escalationCard');
-export const dial = (_target: 'emergency' | 'crisis'): Promise<void> => notBuilt('safety.dial');
+export const escalationCard = safetyService.escalationCard;
+export { dial } from './services/dialer';
+export { useEscalationCall } from './hooks/useEscalationCall';
+export { useDataCards } from './hooks/useDataCards';
+export { useWeightChangeWatch } from './hooks/useWeightChangeWatch';
+export { useSafetyFixtureReport } from './hooks/useSafetyFixtureReport';
+export { useSafetyGallery } from './hooks/useSafetyGallery';
+export { useWeightSeed } from './hooks/useWeightSeed';
+export { safetyExportSection } from './services/export-section';
+export { safetyEraseParticipant } from './services/erase-participant';

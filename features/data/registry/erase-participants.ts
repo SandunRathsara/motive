@@ -3,6 +3,7 @@ import { metricsEraseParticipant } from '@/features/metrics';
 import { healthEraseParticipant } from '@/features/health';
 import { planEraseParticipant } from '@/features/plan';
 import { workoutsEraseParticipant } from '@/features/workouts';
+import { safetyEraseParticipant } from '@/features/safety';
 
 /** The record tree and Query caches are built in to the eraser. */
 export const eraseParticipants: readonly EraseParticipant[] = [
@@ -10,4 +11,5 @@ export const eraseParticipants: readonly EraseParticipant[] = [
   healthEraseParticipant,
   planEraseParticipant,
   workoutsEraseParticipant,
+  safetyEraseParticipant,
 ];
