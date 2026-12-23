@@ -1,5 +1,5 @@
 import { textSignPrecedence, type TextWarningSignId } from '@/lib/contracts/warning-signs';
-import { idiomPatterns, phrasePatterns } from './safety.phrases';
+import { idiomPatterns, phrasePatterns, textEnd } from './safety.phrases';
 
 export type MatchResult = { status: 'none' } | { status: 'matched'; primary: TextWarningSignId; all: readonly TextWarningSignId[] };
 
@@ -60,7 +60,7 @@ function walk(tokens: readonly string[], visit: (node: TokenNode, start: number,
 
 /** Pure and synchronous. It never logs, stores or returns the text or the phrase that matched. */
 export function matchWarningSigns(text: string): MatchResult {
-  const tokens = normalizeText(text).split(' ');
+  const tokens = [...normalizeText(text).split(' '), textEnd];
   // Idioms are blanked first: no phrase holds an empty token, so none can match inside or across one.
   walk(tokens, (node, start, end) => { if (node.idiom) tokens.fill('', start, end); });
   const found = new Set<TextWarningSignId>();

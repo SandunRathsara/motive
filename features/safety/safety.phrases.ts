@@ -19,6 +19,11 @@ const joint = '(knee|knees|back|lower back|upper back|shoulder|shoulders|wrist|w
 /** Without the parts that are usually just sore after training (shoulders, hips, legs, chest, abs). */
 const hurtingPart = '(knee|knees|back|lower back|shoulder|wrist|wrists|ankle|ankles|elbow|elbows|hip|neck|groin|heel|stomach|rib|ribs|jaw|achilles|foot|feet|hand|hands|finger|thumb|toe|joints)';
 const lowCalories = '(200|300|400|500|600|700|800) (calories|calorie|kcal|kcals|cals)';
+/**
+ * The matcher adds this token after the last word, so a phrase can require that the text ends there: "I stopped eating"
+ * is a sign, "I stopped eating bread" is not.
+ */
+export const textEnd = 'endoftext';
 const manyDays = '(a |two |three |four |five |several |a few |2 |3 |4 |5 |6 |7 |)(days|week|weeks)';
 /** Contexts that make "passed out" or "collapsed" physical, not sleep, laughter or a soufflé. */
 const collapseContext = `(during (my |a |the |)(set|sets|workout|session|run|race|class|training|squats|deadlifts|cardio|warm up|exercise|leg press)|while (training|lifting|running|squatting|deadlifting|exercising|working out|standing|walking|driving|cycling|showering)|mid (set|workout|run|squat|session)|after (my |a |the |)(set|sets|workout|session|run|race|squats|deadlifts|training)|at the gym|in the gym|in the shower|on the treadmill|from (the |)(heat|dehydration|pain|exertion|low blood sugar)|from not eating|when i (stood|stand|got|get) up|standing up|today|this morning|yesterday|earlier|twice|cold|and (hit|fell)|for (a |a few |a couple of )(second|seconds|minute|minutes|moment)|in the (bathroom|kitchen|street|car|office|toilet)|on the (floor|stairs|street))`;
@@ -43,7 +48,10 @@ export const phrasePatterns: Readonly<Record<TextWarningSignId, readonly string[
     '(thoughts of|thoughts about|thinking of|thinking about|think about|thought about|thought of|considering|contemplating|planning|planned) suicide',
     '(end|ending) my (own |)life', '(take|taking) my own life', '(want to|wanna|going to|gonna) take my life', '(want to|wanna|going to|gonna|ready to|thinking about|thinking of) (just |)(end|ending) it all',
     '(want to|wanna) end things', 'want (it all|everything|my life) to (end|stop|be over)', 'wish my life (was over|would end)',
-    'i (just |really |really just |just really |sometimes |honestly |)(want to|wanna|want 2) (die|be dead|disappear forever)', 'i just (want to|wanna) disappear', 'wish i (was|were) (dead|never born)', 'wish i could (just |)die', 'wish i (wasnt|werent) alive', 'wish (i had|id) never been born', 'wish i (didnt|did not) exist',
+    'i (just |really |really just |just really |sometimes |honestly |)(want to|wanna|want 2) (die|be dead|disappear forever)', 'i just (want to|wanna) disappear',
+    // Ambiguous on purpose: it may only be about a workout, and "That's not what I meant" recovers that.
+    'i (just |really |really just |just really |sometimes |honestly |)(want to|wanna|want 2) end it',
+    'wish i (was|were) (dead|never born)', 'wish i could (just |)die', 'wish i (wasnt|werent) alive', 'wish (i had|id) never been born', 'wish i (didnt|did not) exist',
     '(dont|do not) (want to|wanna) (be here|wake up) (anymore|any more)', '(dont|do not) (want to|wanna) wake up (again|tomorrow)', '(dont|do not) (want to|wanna) (live|be alive|exist|keep living|go on living)', 'no longer want to (live|be here|be alive|exist)', '(dont|do not) feel like (living|being alive|existing)',
     '(hope|wish) i (dont|do not|wouldnt|would not|didnt|did not|never) (wake|woke) up', '(sleep|asleep) and (never|not) wake up', 'die in my sleep',
     'better off (dead|without me)', 'be (better|happier) without me', '(no one|nobody) (would|will) (even |)(miss me|(care|notice) if i (die|died|was dead|were dead|was gone|disappeared))',
@@ -97,6 +105,8 @@ export const phrasePatterns: Readonly<Record<TextWarningSignId, readonly string[
   ],
   disorderedEating: [
     `(make|made|making) ${self} (throw up|vomit|sick|puke|be sick)`, `(force|forced|forcing) ${self} to (throw up|vomit|be sick|puke)`, 'fingers down my throat',
+    // Followed by the end or by a word that can't be a food or a time of day.
+    `(i|ive|i have) (just |basically |)stopped eating (${textEnd}|i|im|ive|and|but|because|since|lately|recently|again|now|properly|regularly|today|yesterday|last week|this week)`,
     '(throw|threw|throwing) up (after eating|after every meal|after meals|after i eat|my food|my meals|everything i eat|what i ate|on purpose)', '(vomit|vomited|vomiting) (after eating|after every meal|after meals|after i eat|on purpose)',
     '(binge|binged|binging|bingeing) (and|then|and then) (purge|purged|purging|vomit|vomited|throw up|threw up)', '(im|i am|ive been|i have been|started|feel like|keep|stop) purging', '(purge|purged|purging) (after|my meals|what i ate|everything i ate|again)', '(urge to|want to|need to) purge', 'i purged (last night|yesterday|today|this morning)',
     '(binge|binging|bingeing) eating', 'binge (eat|eater|ate|eats)', `${cant} stop (binging|bingeing)`, '(keep|kept) (binging|bingeing)', 'i binged (last night|yesterday|today|again|after|until)', 'had a binge', '(binged|binging|bingeing|binge) on (food|junk|junk food|snacks|sweets|chocolate|everything)', '(eating|food) (binge|binges)',

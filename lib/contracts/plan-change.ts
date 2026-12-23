@@ -75,6 +75,11 @@ export interface PlanChangeKindDefinition<Snapshot = unknown> {
   canApply?(tx: SqlConnection, change: PlanChangeRecord<Snapshot>, now: number): Promise<boolean>;
   /** False hides Revert early, for example once a Deload has ended. Defaults to true. */
   canRevert?(tx: SqlConnection, change: PlanChangeRecord<Snapshot>, now: number): Promise<boolean>;
+  /**
+   * The value Revert restores for the kind's own field, when current data no longer allows the earlier one: a kcal
+   * target stops at the floor (PLAN-8, NUT-8). Runs only when `canRevert` holds. Defaults to `value`.
+   */
+  revertTo?(tx: SqlConnection, value: number, now: number): Promise<number>;
 }
 
 export type PlanChangeReviewOutcome =

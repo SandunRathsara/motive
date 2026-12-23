@@ -72,7 +72,7 @@ export async function declinePlanChangeIn(tx: SqlConnection, number: number, now
   return null; // No Plan Version.
 }
 
-/** PLAN-8: restores only what the change wrote, keeping other changes made since. */
+/** PLAN-8: restores only what the change wrote, keeping other changes made since. A kcal target never lands under the floor. */
 export async function revertPlanChangeIn(tx: SqlConnection, number: number, now: number): Promise<PlanAppendResult> {
   assertPlanWritesAllowed();
   const before = await loadLifecycle(tx);
@@ -83,6 +83,11 @@ export async function revertPlanChangeIn(tx: SqlConnection, number: number, now:
   await saveLifecycle(tx, before, transition(before, { type: 'revert', number }, now), now);
   const restored: PlanChanges = {};
   for (const [field, diff] of Object.entries(versionOfChange(versions, number)!.diff)) Object.assign(restored, { [field]: diff.from });
+  if (restored.kcalTarget !== undefined) {
+    const kcalTarget = await definitionOf(change).revertTo?.(tx, restored.kcalTarget, now) ?? restored.kcalTarget;
+    // A target held at the floor is no longer the starting estimate or the user's own number.
+    if (kcalTarget !== restored.kcalTarget) Object.assign(restored, { kcalTarget, kcalOrigin: 'planChange' });
+  }
   const result = await appendVersionIn(tx, { source: 'Revert', sourceRef: number }, restored, now);
   if (!result.version) throw new PlanStoreError('invalidState');
   return result;

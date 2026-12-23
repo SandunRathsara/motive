@@ -193,7 +193,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Proposes target − 1 when completed sessions fell short of the target in each of the last 3 closed weeks, and target + 1 when they exceeded it in each of the last 3.
     - The target stays within 1–6 and moves by one per Plan Change. Templates and rotation order are unchanged.
     - The rule isn't evaluated until the Training Program has existed for 3 full weeks: 3 closed Monday–Sunday weeks that started on or after Plan v1. Program edits don't restart the count.
-    - Each past week is judged against the target in effect when it started, and must also miss today's target in the same direction, so a target that was just moved to match those weeks isn't moved again.
+    - Each past week is judged against the target in effect when it started, and must also miss today's target in the same direction, so a target that was just moved to match those weeks isn't moved again (confirmed by the owner, 2026-12-23).
     - Its Evidence Snapshot holds the 3 weeks' completed and target counts, how many full weeks the program has existed, and the proposed target.
   - **Deload:**
     - Proposed when at least half of the program's exercises with 3 or more sessions of history have Stalled within the last 14 days. Exercises are Template Exercises (TRN-5), and Stalls up to the last applied Deload don't count again.
@@ -291,7 +291,7 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
   - There are no confidence grades and no static-formula fallback. Insufficient means no change.
   - The estimate is visible in the Expenditure detail, opened from the kcal target on Today.
 - **NUT-7** **Weekly nutrition review:**
-  - **Cadence:** every 7 days from the start of the current target version. A review runs on the device at the first foreground open on or after its due date, after the Health refresh on open has been attempted, and works offline. Skipped reviews aren't replayed.
+  - **Cadence:** every 7 days from the start of the current target version. A review runs on the device at the first foreground open on or after its due date, after the Health refresh on open has been attempted, and works offline. Skipped reviews aren't replayed. A review never runs sooner than 7 days after the previous one ran, so a late review moves the next one back and two reviews never judge nearly the same days (owner decision, 2026-12-23).
   - **Window:** the trailing 21 closed days, ending yesterday. It may span target versions.
   - **Minimum evidence:**
     - at least 14 Logged Days;
@@ -434,6 +434,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
 - **PLAN-8** **Revert:**
   - Available for 7 days after Apply, or until a later Plan Version changes the same field, whichever comes first.
   - It restores only the fields that Plan Change changed, keeps other changes made since, and creates a *Revert of #n* version. No reason is asked for.
+  - Reverting a kcal increase never sets a target below today's floor (NUT-8). If the floor has risen above the earlier target, Revert stops at the floor; if it has reached the increased target, Revert isn't offered (owner decision, 2026-12-23).
   - Reverting a Deload ends it early. Deload sessions already done stay excluded from progression history.
 - **PLAN-9** **Suppression:** Not now and Revert suppress the **same kind and direction** (up or down; Deload has no direction) for 14 days.
   - Reviews still run and estimates still update.
@@ -493,6 +494,7 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - **Sources:** coach chat and food text.
   - **The on-device phrase matcher runs first,** offline and without any consent. The model's `escalation` field can only add a Warning Sign, never clear an on-device match. When the model sets it, the generated answer is discarded. Recognition has no escalation field.
   - Phrase lists stay tight ("chest pain", never "chest"). A fixture set of true and false positives ("chest day", "nearly passed out laughing") is an acceptance test.
+  - Two unclear phrases count as signs, accepting some false alarms: "I want to end it", and "I stopped eating" when nothing after it names a food or a time ("I stopped eating bread" doesn't count) (owner decision, 2026-12-23).
   - A few listed idioms that can't carry a sign ("nearly passed out laughing", "medicine ball") are cut out before matching, so the plain phrase ("I nearly passed out") still counts.
 - **SAFE-4** **A matched message isn't sent.** It is stored locally and the **Escalation Card** shows.
   - Text cards offer **That's not what I meant**, which sends the message; the model's escalation check still applies. In chat it reopens the thread, and the card stays, marked as overridden. It isn't offered offline, and without AI Coach consent it asks for consent first.

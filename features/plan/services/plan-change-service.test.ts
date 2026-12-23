@@ -93,6 +93,28 @@ test('protein carries its basis weight both ways, and a Deload is plan state wit
   expect((await plan()).snapshot).toMatchObject({ weeklySessionTarget: 2, deload: { changeNumber: 2, sessions: 4, appliedAt: now } });
 });
 
+test('Revert of a kcal change stops where the kind says, and the result is no longer the starting estimate', async () => {
+  let floorKcal = 2000;
+  registerPlanChangeKinds([kind('kcal', 'kcalTarget', { revertTo: async (_tx, value) => Math.max(value, floorKcal) })]);
+  current = { kcal: fires('up', 2250, 2450) };
+  await review('kcal');
+  await service().apply(1);
+  current = {};
+  floorKcal = 2300;
+  await service().revert(1);
+  expect(await plan()).toMatchObject({ number: 3, source: 'Revert', sourceRef: 1, snapshot: { kcalTarget: 2300, kcalOrigin: 'planChange' } });
+});
+
+test('Revert of a kcal change restores the earlier target and its origin when nothing holds it', async () => {
+  registerPlanChangeKinds([kind('kcal', 'kcalTarget', { revertTo: async (_tx, value) => Math.max(value, 2000) })]);
+  current = { kcal: fires('up', 2250, 2450) };
+  await review('kcal');
+  await service().apply(1);
+  current = {};
+  await service().revert(1);
+  expect((await plan()).snapshot).toMatchObject({ kcalTarget: 2250, kcalOrigin: 'startingEstimate' });
+});
+
 test('a user edit supersedes by field, in the same transaction, and offers the slot to a held kind', async () => {
   current = { kcal: fires('down', 2250, 2150), frequency: fires('down', 4, 3) };
   expect(await review('kcal', 'frequency')).toEqual([{ kind: 'kcal', outcome: 'proposed', number: 1 }, { kind: 'frequency', outcome: 'held', number: null }]);

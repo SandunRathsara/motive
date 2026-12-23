@@ -65,6 +65,15 @@ async function evaluateWith<Snapshot>(
   }
 }
 
+/** The floor as whole kcal, from the current profile and latest Trend Weight (NUT-8). */
+async function floorKcalIn(tx: SqlConnection, now: number): Promise<number> {
+  const { profile } = await createProfileRepository(tx, () => now).read();
+  if (!profile) throw new NutritionReviewError('invalidRecord');
+  const today = dayKey(now);
+  const { latestKnownTrendWeight: weight } = await getWeightEvidenceIn(tx, { startDay: today, endDay: today }, { now });
+  return Math.ceil(calculateCalorieFloor(profile, weight.known ? weight.value : profile.weightKg).kcal);
+}
+
 export const kcalKind: PlanChangeKindDefinition<KcalSnapshot> = {
   id: 'kcal', snapshotSchema: kcalSnapshotSchema,
   fields: ['kcalTarget'], supersededByFields: ['kcalTarget', 'goal', 'ratePreset'],
@@ -87,6 +96,16 @@ export const kcalKind: PlanChangeKindDefinition<KcalSnapshot> = {
     if (!context || change.after === null || change.after < context.floor.kcal) return false;
     return !(change.direction === 'down' && context.underFloor.raised);
   },
+  /** Undoing an increase has nowhere to go once the floor has reached it. An unreadable profile hides Revert, not the screen. */
+  async canRevert(tx, change, now) {
+    if (change.direction !== 'up' || change.after === null) return true;
+    try { return await floorKcalIn(tx, now) < change.after; }
+    catch (error) {
+      if (error instanceof NutritionReviewError) return false;
+      throw error;
+    }
+  },
+  revertTo: async (tx, value, now) => Math.max(value, await floorKcalIn(tx, now)),
   explain: explainKcalChange,
 };
 
@@ -101,12 +120,8 @@ export const proteinKind: PlanChangeKindDefinition<ProteinSnapshot> = {
 
 /** ONB-5, NUT-8: a Profile edit can raise the floor above a pending kcal proposal, which must then not be applied. Runs in the edit's transaction. */
 export async function withdrawKcalBelowFloorIn(tx: SqlConnection, now: number): Promise<void> {
-  const { profile } = await createProfileRepository(tx, () => now).read();
-  if (!profile) throw new NutritionReviewError('invalidRecord');
-  const today = dayKey(now);
-  const { latestKnownTrendWeight: weight } = await getWeightEvidenceIn(tx, { startDay: today, endDay: today }, { now });
-  const floor = calculateCalorieFloor(profile, weight.known ? weight.value : profile.weightKg);
-  await withdrawPendingIn(tx, 'kcal', ({ after }) => after !== null && after < floor.kcal, now);
+  const floorKcal = await floorKcalIn(tx, now);
+  await withdrawPendingIn(tx, 'kcal', ({ after }) => after !== null && after < floorKcal, now);
 }
 
 /** `never` is the element type `registerPlanChangeKinds` takes for a mixed list of kinds. */

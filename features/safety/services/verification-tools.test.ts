@@ -7,7 +7,7 @@ import { createSafetyService } from './safety-service';
 import { runSafetyFixtures, safetyGalleryItems } from './verification-tools';
 
 test('the runner passes with the shipped region and fails without one', () => {
-  expect(runSafetyFixtures()).toMatchObject({ passed: true, failures: [], regionProblems: [], fixtureSummary: `${safetyFixtures.length} of ${safetyFixtures.length} fixtures passed (set 2)` });
+  expect(runSafetyFixtures()).toMatchObject({ passed: true, failures: [], regionProblems: [], fixtureSummary: `${safetyFixtures.length} of ${safetyFixtures.length} fixtures passed (set 3)` });
   expect(runSafetyFixtures(null)).toMatchObject({ passed: false, failures: [], regionProblems: ['Region not set'], regionSummary: null });
 });
 

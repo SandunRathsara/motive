@@ -122,6 +122,7 @@ export const dampEstimate = (previousKcal: number, rawKcal: number) => previousK
 /**
  * The next day a review may run; due when it is not after today. Due days fall every 7 days from the day the
  * current nutrition targets started, from day 14 of the starting plan. Only the current period counts, so a missed review is never replayed.
+ * A review that ran late moves the next one back: two reviews are always at least 7 days apart, so they never judge nearly the same days.
  */
 export function nextReviewDay({ today, startedDay, targetStartDay, lastReviewDay }: {
   today: string; startedDay: string; targetStartDay: string; lastReviewDay: string | null;
@@ -132,7 +133,8 @@ export function nextReviewDay({ today, startedDay, targetStartDay, lastReviewDay
   if (lastReviewDay !== null && lastReviewDay >= due) due = shiftDay(due, cadenceDays);
   const first = shiftDay(startedDay, firstReviewDay);
   while (due < first) due = shiftDay(due, cadenceDays);
-  return due;
+  const earliest = lastReviewDay === null ? due : shiftDay(lastReviewDay, cadenceDays);
+  return earliest > due ? earliest : due;
 }
 
 // ── Under-Floor Signal (NUT-10) ───────────────────────────────────────────────

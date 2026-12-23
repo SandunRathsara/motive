@@ -184,6 +184,28 @@ test('a waiting kcal change cannot be applied under a floor that has risen, or a
   expect(await canApply({ after: 2350, direction: 'up' })).toBe(true);
 });
 
+test('undoing a kcal increase stops at a floor that has risen, and is hidden once the floor reaches the increased target', async () => {
+  await seed('nutrition-kcal-decrease');
+  await createNutritionReview(db).runIfDue(now);
+  const evaluation = await db.transaction((tx) => kcalKind.evaluate(tx, now));
+  if (evaluation.status !== 'candidate') throw new Error('expected a kcal candidate');
+  const canRevert = (direction: 'up' | 'down', after: number) => db.transaction((tx) => kcalKind.canRevert!(tx, {
+    ...evaluation.candidate, number: 1, kind: 'kcal', state: 'applied', createdAt: now, resolvedAt: now, appliedAt: now, supersededBy: null, direction, after,
+  }, now));
+  const revertTo = (value: number) => db.transaction((tx) => kcalKind.revertTo!(tx, value, now));
+  expect(await revertTo(1800)).toBe(1800);
+  expect(await canRevert('up', 1850)).toBe(true);
+  // 200 cm raises the floor from 1,755 to 1,880.
+  await createProfileRepository(db).update({ sex: 'male', heightCm: 200, activityLevel: 1.5 });
+  const held = await revertTo(1800);
+  expect(held).toBeGreaterThan(1850);
+  expect(held).toBeLessThan(1900);
+  expect(await revertTo(2200)).toBe(2200);
+  expect(await canRevert('up', 1850)).toBe(false);
+  expect(await canRevert('up', 2000)).toBe(true);
+  expect(await canRevert('down', 1850)).toBe(true);
+});
+
 test('marking a day changes the evidence, undo restores it, and a blocked write is refused', async () => {
   await seed('nutrition-kcal-decrease');
   const reads = createNutritionReads({ connection: db, now: () => now });

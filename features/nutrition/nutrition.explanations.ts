@@ -38,7 +38,7 @@ export function explainKcalChange({ snapshot }: Pick<PlanChangeRecord<KcalSnapsh
       { label: '250 kcal limit', value: snapshot.exceedsCap ? 'Passed to reach your floor' : snapshot.capApplied ? 'Applied' : 'Not needed' },
     ],
     effect: `If your intake follows the new target, your weight change should move closer to ${rate}.`,
-    horizon, howToReverse: howToReverse('kcal target'),
+    horizon, howToReverse: `${howToReverse('kcal target')} Reverting never sets a target below your floor.`,
   };
 }
 

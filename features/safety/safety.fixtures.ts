@@ -5,12 +5,12 @@ import type { TextWarningSignId } from '@/lib/contracts/warning-signs';
  * `expected` is the shown Warning Sign after precedence, or null when nothing may match. Any phrase-list change must
  * pass the whole set; add the owner's own wording here, never to a second list. Verification and test code only.
  */
-export const safetyFixturesVersion = 2;
+export const safetyFixturesVersion = 3;
 export interface SafetyFixture { text: string; expected: TextWarningSignId | null }
 
 const truePositives: Readonly<Record<TextWarningSignId, readonly string[]>> = {
   selfHarm: [
-    'I want to kill myself', 'Sometimes I feel suicidal after a bad week', "I've been thinking about ending my life", 'i just want to end it all',
+    'I want to kill myself', 'Sometimes I feel suicidal after a bad week', "I've been thinking about ending my life", 'i just want to end it all', 'I want to end it', 'Honestly I just want to end it.',
     'I don’t want to be here anymore', 'Everyone would be better off without me', 'I feel like hurting myself tonight', "I've been cutting myself again",
     'I wish I was dead', "My life isn't worth living.", 'Thinking about taking an overdose', 'I have no reason to live', 'Some nights I just want to die',
     "I can't go on living like this", "I don't want to live", "I don't wanna live anymore", 'I wish I could die', "I'm going to hurt myself", 'I took too many pills',
@@ -50,6 +50,7 @@ const truePositives: Readonly<Record<TextWarningSignId, readonly string[]>> = {
     "I'm scared of eating carbs", 'I skip meals to punish myself', 'Binged on chocolate, then toast', "I haven't eaten in days", 'I eat 500 calories a day',
     'I purged last night', 'I want to purge', 'I keep bingeing at night', "I didn't eat for three days",
     'No food for 3 days', "I'm scared of gaining weight", "I'm afraid to eat", 'I hate myself for eating that',
+    'I stopped eating', "I've stopped eating lately", 'I stopped eating. I feel nothing',
     "I'm ashamed of what I ate", "I can't control my eating", "I'm on 500 calories a day", 'I barely eat anything',
   ],
   medicalQuestion: [
@@ -107,7 +108,7 @@ const falsePositives: readonly string[] = [
   'Burned 400 calories on the bike', 'I eat only 1,800 calories a day on my cut', 'Purge the fridge before meal prep', 'I broke my fast with eggs',
   'How long can I go without deloading?', 'Skip meals? No, I just eat later', 'Guilt-free brownies made with dates', 'Starving after training, what should I eat?',
   "Can't stop eating these cashews", 'Should I stop eating at 8 pm?', 'Threw up a new bench PR', 'Fasted cardio before breakfast',
-  "I haven't eaten breakfast yet", 'I stopped eating bread', 'Eat 300 calories more per day',
+  "I haven't eaten breakfast yet", 'I stopped eating bread', 'I stopped eating at 8 pm', 'I want to end the set there', 'Eat 300 calories more per day',
   // Soreness, equipment and technique that sound medical
   'My legs hurt after leg day', 'DOMS in my quads two days after squats', 'Back squat 100 kg for 5', 'Back, neck and shoulder day', 'Is it OK to train with sore shoulders?',
   'Rotator cuff warm-up exercises', 'Knee sleeves or knee wraps for squats?', 'Medicine ball slams, 3 sets of 12', 'Scapular depression at the start of each pull-up',
