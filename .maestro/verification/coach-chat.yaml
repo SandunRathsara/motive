@@ -33,13 +33,15 @@ appId: dev.motive.app.verification
 - tapOn: "Source: Plan v1"
 - assertVisible: "These are the values in your record now."
 - assertVisible: "Weekly sessions.*"
-- tapOn: "Back"
+- tapOn:
+    id: "BackButton"
 - scrollUntilVisible:
     element: "AI, uses your data"
     direction: UP
 - tapOn: "AI, uses your data"
 - assertVisible: ".*Is chest day on track.*"
-- tapOn: "Back"
+- tapOn:
+    id: "BackButton"
 # A failure shows its plain reason, never an invented answer.
 - tapOn:
     id: "coach-composer"
@@ -64,8 +66,10 @@ appId: dev.motive.app.verification
     direction: DOWN
 - tapOn: "What the coach can see"
 - assertVisible: "Nothing has been sent since Motive was opened.*"
-- tapOn: "Settings"
-- tapOn: "Back"
+- tapOn:
+    id: "BackButton"
+- tapOn:
+    id: "BackButton"
 - tapOn:
     id: "tab-coach"
 - assertVisible: "AI Coach is off. Turn it on to ask questions."
