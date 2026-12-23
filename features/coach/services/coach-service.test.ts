@@ -161,6 +161,14 @@ test.each(['background', 'revoked'] as const)('%s aborts the request, and a late
   expect(lastSent() === null).toBe(reason === 'revoked');
 });
 
+test.each(['background', 'revoked'] as const)('%s before the request exists sends nothing', async (reason) => {
+  const { world, service, messages, interrupt } = await setup();
+  const result = service.send({ threadId: 't', planChangeNumber: null, text: 'How am I doing?', onCommitted: () => interrupt(reason) });
+  expect(await result).toEqual({ status: 'stopped' });
+  expect(world.ask).not.toHaveBeenCalled();
+  expect(await messages()).toMatchObject([{ sendState: 'notSentFailed' }, { kind: 'fallback', reason: 'interrupted' }]);
+});
+
 test('the deadline falls back', async () => {
   const { world, send, messages } = await setup({ deadlineMs: 50 });
   world.ask.mockImplementation(pending().ask);

@@ -86,22 +86,26 @@ export function createCoachService(deps: CoachServiceDependencies) {
   let flight: Flight | null = null;
   let running: Promise<SendResult> | null = null;
   let unwatch: (() => void) | null = null;
+  /** A stop that lands before the request exists; `ask` applies it. */
+  let interrupted: StopReason | null = null;
 
   const watch = () => {
     unwatch ??= deps.watchInterruptions((reason) => {
       if (reason === 'revoked') deps.lastContext.clear();
+      interrupted = reason;
       flight?.stop(reason);
     });
   };
   const gate = async (): Promise<BlockedReason | null> => {
-    // Watching starts before the consent check, so a revocation can't slip in between.
-    watch();
     if (await deps.consentStatus() !== 'granted') return 'consentRequired';
     return await deps.isOnline() ? null : 'offline';
   };
   /** One request at a time across every thread. */
   const exclusively = (work: () => Promise<SendResult>): Promise<SendResult> => {
     if (running) return Promise.resolve(blocked('busy'));
+    // Watching starts before the consent check, so a revocation can't slip in between.
+    watch();
+    interrupted = null;
     const run = work().catch(() => blocked('notSaved')).finally(() => { running = null; });
     running = run;
     return run;
@@ -141,6 +145,7 @@ export function createCoachService(deps: CoachServiceDependencies) {
   async function ask(question: Question, planChangeNumber: number | null): Promise<SendResult> {
     const current = createFlight(question.threadId);
     flight = current;
+    if (interrupted) current.stop(interrupted);
     const timer = setTimeout(() => current.stop('deadline'), deps.deadlineMs ?? coachDeadlineMs);
     let handedOver = false;
     let sendState: SendState = 'sent';
@@ -193,8 +198,8 @@ export function createCoachService(deps: CoachServiceDependencies) {
     const message = { id: deps.newId(), threadId: question.threadId, createdAt: deps.now() };
     await deps.transaction(async (repository) => {
       await repository.setSendState(question.id, sendState);
-      // The escalated thread already ends with its card.
-      if (current.stopped === 'escalated') return;
+      // A thread a Warning Sign has closed already ends with its card.
+      if ((await repository.getThread(question.threadId))?.closedAt !== null) return;
       if (outcome.kind === 'answer') {
         await repository.appendMessage({ ...message, kind: 'answer', text: outcome.text, citations: outcome.citations, insufficientData: outcome.insufficientData });
       } else {
@@ -214,7 +219,7 @@ export function createCoachService(deps: CoachServiceDependencies) {
       await deps.transaction(async (repository) => {
         const createdAt = deps.now();
         await repository.setSendState(question.id, 'sent');
-        if (current.stopped === 'escalated') return;
+        if ((await repository.getThread(question.threadId))?.closedAt !== null) return;
         await repository.appendMessage({
           kind: 'escalation', id: deps.newId(), threadId: question.threadId, text: recorded.card.text, createdAt,
           sign, source: 'chatModel', escalationId: recorded.escalationId, overridden: false,
@@ -250,7 +255,7 @@ export function createCoachService(deps: CoachServiceDependencies) {
     },
 
     /** "That's not what I meant": records the override, reopens the thread and sends; the model's check still applies (SAFE-4, D6). */
-    override: (cardId: string): Promise<SendResult> => exclusively(async () => {
+    override: (cardId: string, onCommitted?: () => void): Promise<SendResult> => exclusively(async () => {
       const card = await deps.repository.getMessage(cardId);
       if (card?.kind !== 'escalation' || card.overridden) return blocked('closed');
       const thread = await deps.repository.getThread(card.threadId);
@@ -266,12 +271,14 @@ export function createCoachService(deps: CoachServiceDependencies) {
         await repository.setClosedByEscalation(thread.id, null);
         await repository.setSendState(question.id, 'sending');
       });
+      onCommitted?.();
       deps.onChanged();
       return ask(question, thread.planChangeNumber);
     }),
 
     /** Delete-all: stops the request and waits until nothing more can be written, then drops the watcher. */
     async shutDown(): Promise<void> {
+      interrupted = 'erased';
       flight?.stop('erased');
       await running;
       unwatch?.();

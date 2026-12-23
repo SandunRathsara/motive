@@ -55,6 +55,8 @@ test('a deleted source marks only its own chip, and an interrupted question neve
     { statusText: 'No answer arrived' }, { citations: [{ available: false }, { available: true }] },
   ]);
   expect(items({ messages, sending: true })[0]).toMatchObject({ statusText: 'Sending…' });
+  const newer: CoachMessage = { ...base, kind: 'owner', id: 'q2', position: 9, text: 'And now?', sendState: 'sending' };
+  expect(items({ messages: [...messages, newer], sending: true })[0]).not.toMatchObject({ statusText: 'Sending…' });
 });
 
 test('the pending Plan Change comes first, then the newest', () => {

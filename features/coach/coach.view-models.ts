@@ -47,9 +47,11 @@ export function buildItems(input: {
 }): CoachItemViewModel[] {
   const { access, readOnly } = input;
   const lastId = input.messages.at(-1)?.id;
+  // Only the newest question can be on its way; an older one was interrupted.
+  const lastQuestionId = input.messages.filter((message) => message.kind === 'owner').at(-1)?.id;
   return input.messages.map((message): CoachItemViewModel => {
     switch (message.kind) {
-      case 'owner': return { kind: 'question', id: message.id, text: message.text, statusText: questionStatus(message.sendState, input.sending) };
+      case 'owner': return { kind: 'question', id: message.id, text: message.text, statusText: questionStatus(message.sendState, input.sending && message.id === lastQuestionId) };
       case 'answer': return {
         kind: 'answer', id: message.id, text: message.text, insufficientData: message.insufficientData,
         citations: message.citations.map((citation) => ({
@@ -78,9 +80,9 @@ export function buildItems(input: {
   });
 }
 
-/** A Warning Sign card that could not be saved is still shown (SAFE-8); without a stored message there is nothing to override. */
-export const unsavedCardItem = (card: EscalationCardViewModel): CoachItemViewModel =>
-  ({ kind: 'escalation', id: 'unsaved', card: usableCard(card, false, true), noteText: 'This couldn’t be saved to your conversation.' });
+/** A card the record couldn't store or read back still shows (SAFE-8); without its stored message there is nothing to override. */
+export const heldCardItem = ({ card, saved }: { card: EscalationCardViewModel; saved: boolean }): CoachItemViewModel =>
+  ({ kind: 'escalation', id: 'held', card: usableCard(card, false, true), noteText: saved ? null : 'This couldn’t be saved to your conversation.' });
 
 /** Why nothing was sent. `committed` separates a lost answer from a question that never left. */
 export function blockedText(reason: BlockedReason, committed: boolean): string {

@@ -13,7 +13,8 @@ export function useCoachTab() {
   const latestId = latest.data?.id ?? null;
   const threadId = latestId === null || latestId === fresh.id || latestId === fresh.replaces ? fresh.id : latestId;
   const conversation = useCoachConversation({ threadId });
-  const model: CoachConversationViewModel = latest.isPending ? { status: 'loading' }
-    : latest.isError ? { status: 'error', retry: () => { void latest.refetch(); } } : conversation.model;
+  // A failed refetch keeps the thread on screen: it may end with an Escalation Card.
+  const model: CoachConversationViewModel = latest.data !== undefined ? conversation.model
+    : latest.isPending ? { status: 'loading' } : { status: 'error', retry: () => { void latest.refetch(); } };
   return { ...conversation, model, threadId, newThread: () => setFresh({ id: createCoachId(), replaces: latestId }) };
 }

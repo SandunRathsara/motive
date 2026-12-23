@@ -12,7 +12,8 @@ export function CoachTemplate({ threadId, onOpenContext, onOpenThreads, ...conve
   onOpenContext: () => void;
   onOpenThreads: () => void;
 }) {
-  const started = conversation.model.status === 'ready' && conversation.model.items.length > 0;
+  // Not while a question is on its way: a card it brings back must land in the thread on screen.
+  const started = conversation.model.status === 'ready' && conversation.model.items.length > 0 && !conversation.model.sending;
   return (
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-bg">
       <CoachConversation key={threadId} {...conversation} onCardClosed={conversation.onNewThread} header={

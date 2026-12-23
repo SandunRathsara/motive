@@ -78,7 +78,7 @@ test('a card that could not be saved is still the last item, without the overrid
   if (model.status !== 'ready') throw new Error('not ready');
   expect(model.closed).toBe(true);
   expect(model.items.at(-1)).toMatchObject({ kind: 'escalation', card: { text: 'Fixed card', actions: [{ id: 'close' }] } });
-  await act(async () => { expect(await result.current.act('close', 'unsaved')).toBe('closed'); });
+  await act(async () => { expect(await result.current.act('close', 'held')).toBe('closed'); });
   expect(result.current.model).toMatchObject({ closed: false });
 });
 
@@ -91,7 +91,38 @@ test('card actions: calls go through safety and a failed call says so; the overr
   expect(result.current.noticeText).toMatch(/Phone app/);
   jest.mocked(coachService.override).mockResolvedValueOnce({ status: 'blocked', reason: 'consentRequired' });
   await act(async () => { expect(await result.current.act('notWhatIMeant', 'c')).toBe('consentNeeded'); });
-  expect(coachService.override).toHaveBeenCalledWith('c');
+  expect(coachService.override).toHaveBeenCalledWith('c', expect.any(Function));
+});
+
+test.each([true, false])('a card (saved: %s) stays on screen when the thread can’t be read back', async (saved) => {
+  const { result, client } = await setup(() => useCoachConversation({ threadId: 't' }));
+  await waitFor(() => expect(result.current.model.status).toBe('ready'));
+  jest.mocked(coachService.send).mockResolvedValueOnce({ status: 'escalated', card: mockCard, saved });
+  await act(async () => { await result.current.send('chest pain'); });
+  jest.mocked(coachRepository.listMessages).mockRejectedValue(new Error('unreadable'));
+  await act(async () => { await client.invalidateQueries({ queryKey: coachKeys.thread('t') }); });
+  await waitFor(() => expect(client.getQueryState(coachKeys.thread('t'))?.status).toBe('error'));
+  const { model } = result.current;
+  if (model.status !== 'ready') throw new Error('card hidden');
+  expect(model.closed).toBe(true);
+  expect(model.items.at(-1)).toMatchObject({ kind: 'escalation', card: { text: 'Fixed card' } });
+});
+
+test('an earlier request finishing never removes an unsaved card', async () => {
+  let finish!: () => void;
+  jest.mocked(coachService.send).mockImplementationOnce((input: SendInput) => {
+    input.onCommitted?.();
+    return new Promise((resolve) => { finish = () => resolve({ status: 'blocked', reason: 'notSaved' }); });
+  });
+  const { result } = await setup(() => useCoachConversation({ threadId: 't' }));
+  await waitFor(() => expect(result.current.model.status).toBe('ready'));
+  await act(async () => { await result.current.send('Why?'); });
+  jest.mocked(coachService.send).mockResolvedValueOnce({ status: 'escalated', card: mockCard, saved: false });
+  await act(async () => { await result.current.send('chest pain'); });
+  await act(async () => { finish(); });
+  const { model } = result.current;
+  if (model.status !== 'ready') throw new Error('card hidden');
+  expect(model.items.at(-1)).toMatchObject({ kind: 'escalation', card: { text: 'Fixed card' } });
 });
 
 test('the tab shows the newest thread; New thread opens an empty one until something newer exists', async () => {
