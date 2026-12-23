@@ -15,6 +15,10 @@ export function useCoachTab() {
   const conversation = useCoachConversation({ threadId });
   // A failed refetch keeps the thread on screen: it may end with an Escalation Card.
   const model: CoachConversationViewModel = latest.data !== undefined ? conversation.model
-    : latest.isPending ? { status: 'loading' } : { status: 'error', retry: () => { void latest.refetch(); } };
+    : latest.isPending ? { status: 'loading' } : { status: 'error', retry: () => {
+      void latest.refetch();
+      // The same failure usually hit the thread's own read; one tap recovers both.
+      if (conversation.model.status === 'error') conversation.model.retry();
+    } };
   return { ...conversation, model, threadId, newThread: () => setFresh({ id: createCoachId(), replaces: latestId }) };
 }

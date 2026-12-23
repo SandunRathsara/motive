@@ -73,7 +73,8 @@ export function CoachConversation({ header, readOnly = false, keyboardOffset = 0
         {ready && <>
           {overview && explaining && <CoachOverview model={overview} access={access} onTurnOn={() => setAsking(true)} />}
           {ready.anchor && <PlanChangeExplanationCard change={ready.anchor} />}
-          {empty && access.state === 'ready' && <Text className="text-lg text-muted">
+          {empty && readOnly && !ready.skippedText && <Text className="text-lg text-muted">This conversation couldn’t be found.</Text>}
+          {empty && !readOnly && access.state === 'ready' && <Text className="text-lg text-muted">
             Ask why something changed or what your data says. The coach explains; it can’t change your plan.
           </Text>}
           {ready.skippedText && <Text className="text-base text-muted">{ready.skippedText}</Text>}

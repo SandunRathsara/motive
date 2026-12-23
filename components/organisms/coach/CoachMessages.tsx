@@ -5,12 +5,11 @@ import { CitationChips } from './CitationChips';
 import { CoachEscalation } from './CoachEscalation';
 import { PlanChangeExplanationCard } from './PlanChangeExplanationCard';
 
-/** What VoiceOver hears when a reply lands; the owner's own message needs no echo. */
+/** What VoiceOver hears when a reply lands; the owner's own message needs no echo, and an Escalation Card announces itself. */
 function announcement(item: CoachItemViewModel | undefined): string | null {
   switch (item?.kind) {
     case 'answer': return item.text;
     case 'fallback': return item.insufficientText ? `${item.reasonText} ${item.insufficientText}` : item.reasonText;
-    case 'escalation': return item.card.text;
     default: return null;
   }
 }
