@@ -118,7 +118,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - the next Session Template in the rotation with a one-tap **Start** in the bottom third, or **Resume** for an active session;
   - at most **one coaching recommendation slot**;
   - at most **one trend line** (SIG-10);
-  - the current Plan Version chip only on the version's creation day ("Plan v3 · changed today"; Plan v1 shows "Plan v1");
+  - the current Plan Version chip only on the version's creation day ("Plan v3 · changed today"; Plan v1 shows "Plan v1"). It opens the Plan screen, as does a small **Plan** link beside the targets on every day;
   - the Under-Floor notice (NUT-10) and any data Escalation Card (SAFE-6).
 - **TODAY-2** A pending Plan Change always takes the recommendation slot. With no pending Plan Change, the slot is hidden.
 - **TODAY-3** There is **no readiness word and no score.** Values tied to today show "not yet available" until their sample arrives (SIG-8), never as an error.
@@ -181,10 +181,14 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - **Frequency Change:**
     - Proposes target − 1 when completed sessions fell short of the target in each of the last 3 closed weeks, and target + 1 when they exceeded it in each of the last 3.
     - The target stays within 1–6 and moves by one per Plan Change. Templates and rotation order are unchanged.
-    - The rule isn't evaluated until the Training Program has existed for 3 full weeks.
+    - The rule isn't evaluated until the Training Program has existed for 3 full weeks: 3 closed Monday–Sunday weeks that started on or after Plan v1. Program edits don't restart the count.
+    - Each past week is judged against the target in effect when it started, and must also miss today's target in the same direction, so a target that was just moved to match those weeks isn't moved again.
+    - Its Evidence Snapshot holds the 3 weeks' completed and target counts, how many full weeks the program has existed, and the proposed target.
   - **Deload:**
-    - Proposed when at least half of the program's exercises with 3 or more sessions of history have Stalled within the last 14 days.
-    - The next N sessions (N = the weekly target) keep the same recommended loads and halve working sets per exercise, rounded up.
+    - Proposed when at least half of the program's exercises with 3 or more sessions of history have Stalled within the last 14 days. Exercises are Template Exercises (TRN-5), and Stalls up to the last applied Deload don't count again.
+    - The next N sessions (N = the weekly target) keep the same recommended loads and halve working sets per exercise, rounded up. N is fixed when the Deload is proposed; editing the weekly target later doesn't change it.
+    - It ends by itself after N completed Deload sessions, without a new Plan Version, or on Revert. Sessions left are counted from the completed ones, so deleting one while the Deload runs gives it back. An ended Deload doesn't restart and can't be reverted.
+    - Its Evidence Snapshot holds the eligible and Stalled counts, the reason and date of each Stall, N, and sleep, HRV and resting HR (7 days against the Signal Baseline, with coverage) labelled "not used in the decision".
     - Progression and Stall counting pause. Deload sessions are excluded from later progression history, and progression afterwards resumes from the pre-Deload loads.
     - There are no scheduled, periodic or user-started deloads.
   - Motive never swaps exercises, adds sets or changes rep ranges automatically.
@@ -192,7 +196,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
 - **TRN-12** The user's own edits to the Training Program or its templates take effect immediately as a Plan Version with the source *Your edit* (PLAN-5). They are not Plan Changes. Each Save in the program editor creates one Plan Version, with none if nothing changed.
 - **TRN-13** All of training works offline.
 
-_Decided in: [Training adaptation and readiness rules](https://github.com/SandunRathsara/motive/issues/11); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23)._
+_Decided in: [Training adaptation and readiness rules](https://github.com/SandunRathsara/motive/issues/11); [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23); [Slice 6: Plan Changes and training reviews](https://github.com/SandunRathsara/motive/issues/24)._
 
 ### 5.4 Food capture (FOOD)
 
@@ -373,7 +377,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
   Nothing else proposes. The user changes targets or the Training Program by editing them directly.
 - **PLAN-2** **Anatomy:** a proposal states what changes (fixed before and after values), why (its **Evidence Snapshot**), the expected effect with a time horizon, and how to reverse it. Each Plan Change has its own number (#n).
 - **PLAN-3** **States:** Proposed → Applied | Declined | Superseded, and Applied → Reverted.
-  - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the weekly target for a Frequency Change.
+  - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the weekly target for a Frequency Change. A Revert that changes the same field does the same. No user edit supersedes a pending Deload, only the next training review.
   - A Goal change withdraws any pending nutrition proposal.
   - Proposals never expire with time and can't be edited in place.
 - **PLAN-4** **Actions:**
@@ -384,6 +388,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
 - **PLAN-5** **One pending change:**
   - Strictly one pending Plan Change across both domains.
   - When several are due, the priority is **kcal target > Deload > Frequency Change > protein floor**.
+  - The priority orders candidates that are due together or held. A new candidate never displaces the pending one.
   - Held candidates aren't frozen. When the slot frees, the next one is re-evaluated against current data and shown only if its rule still fires and it isn't suppressed.
   - kcal and protein are never bundled.
 - **PLAN-6** **Plan Versions:**
@@ -414,7 +419,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
   - If the user wants a different value, it points to editing it in Settings, and it never offers its own number to apply.
   - Prose that contradicts the Plan Change's numbers fails validation, and the deterministic explanation is shown instead (AI-1).
 
-_Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23)._
+_Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/issues/12); [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); [Slice 5: Training logging](https://github.com/SandunRathsara/motive/issues/23); [Slice 6: Plan Changes and training reviews](https://github.com/SandunRathsara/motive/issues/24)._
 
 ### 5.8 AI Coach (COACH)
 
@@ -527,7 +532,7 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 | S10 | Signals | Trust the data; opens from Settings > Health Signals | Connect Apple Health while notRequested, per-signal sparklines and baselines, per-type status, last sync, pull-to-refresh |
 | S11 | Signal detail | Provenance; the Today trend line opens its signal | Samples with source, time, user-entered label; delete this signal's history |
 | S12 | Coach | Ask why | Thread, citation chips, AI label, What the coach can see, Escalation Cards, new thread |
-| S13 | Plan | See and change the plan | Proposed section, current Plan Version, history with diffs and Evidence Snapshots |
+| S13 | Plan | See and change the plan; opens from Today's Plan Version chip and Plan link | Proposed section, current Plan Version, history with diffs and Evidence Snapshots, Revert; Why? opens the explanation of one Plan Change |
 | S14 | Settings | Control | Targets, Goal, program, consents, Health Signals (S10), export, delete, Phase 1 report, About |
 | S15 | Onboarding | Set up | ONB-1 inputs, starting estimate |
 | S16 | Recovery | Protect the record | DATA-6 options |
@@ -538,7 +543,8 @@ The entities below are indicative. Exact schemas are defined by each slice spec 
 
 - **Profile:** sex, age, height, activity level, onboarding weight and its origin (typed / Health, with sample time).
 - **Plan Version:** number, created at, source (*Starting plan* / *Plan Change #n* / *Your edit* / *Revert of #n*), changed fields from → to. The current nutrition targets (Goal, rate preset, kcal target, protein floor) and Training Program are the latest version's state.
-- **Plan Change:** number, kind (kcal / protein / Frequency Change / Deload), direction, state, before and after values, Evidence Snapshot, created at and resolved at.
+- **Plan Change:** number, kind (kcal / protein / Frequency Change / Deload), direction, state, before and after values, Evidence Snapshot, created, resolved and applied at, supersede cause. A suppression is derived from a declined or reverted change, and a held candidate is stored by kind only.
+- **Training review:** week, ran at, outcome per kind. **Deload state** is part of the plan (change number, N, applied at); a completion row marks one that ran all its sessions.
 - **Nutrition review:** date, raw and smoothed Expenditure Estimate or insufficiency with its shortfall, and whether the Under-Floor Signal was raised.
 - **Exercise** (built-in library): name, muscle group, equipment, bodyweight flag.
 - **Training Program / Session Template / Template Exercise:** rotation order; working-set count, rep range, load increment and optional rest override on each Template Exercise; progression cache per Template Exercise (Recommended Sets, Stall counters, source session IDs), rebuildable from history.

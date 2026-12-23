@@ -28,7 +28,7 @@ Add folders when they first contain real code; do not scaffold empty speculative
     nutrition.types.ts       Domain types inferred or shared by the feature
     nutrition.utils.ts       Pure calculations
   /workouts
-  /plan                      Plan state schema and append-only Plan Version store
+  /plan                      Plan state, append-only Plan Versions and the Plan Change lifecycle
   /profile                   Profile repository and schema
   /onboarding                Orchestration hooks and services only; no rules
   /health
@@ -114,6 +114,8 @@ Additional rules:
 - Cross-feature imports must use an explicitly exported public contract. If sharing becomes bidirectional, extract the shared contract to `/lib/contracts` rather than create a cycle.
 - Nutrition, workouts and onboarding use the `plan` public contract. The `plan` feature imports none of them ([Slice 4](https://github.com/SandunRathsara/motive/issues/22)).
 - Plan Change kinds plug in through `lib/contracts/plan-change.ts`. `features/reviews` registers the kinds exported by workouts and nutrition with `plan`, and is the only feature that imports all three.
+- `lib/contracts/deload.ts` owns the Deload state: `plan` stores it in the Plan Version, `workouts` prescribes from it. `plan` supersedes proposals and restores fields by the fields each kind declares, never by naming a kind.
+- Verification fixtures live in `features/<domain>/verification.ts` and are listed in `features/verification/verification.registry.ts`. They may import each other across features. App code reaches them only through `features/verification/verification.gate.ts`, behind the literal build-variant test (BUILD-1); the architecture check rejects every other path.
 - Each migration lives in its own `lib/persistence/migrations.d/vNN-*.ts` file from v5 on; `migrations.ts` keeps the ordered list.
 - Workout progression rules must not import `features/health` (TRN-11). Workout linking (SIG-9) may use health's public contract ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)).
 - `lib/contracts/training-program.ts` owns the shared persisted program/template schemas used by plan and workouts; workouts retains bundled-content ownership and re-exports these schemas. `lib/contracts/stored-json.ts` validates JSON storage syntax before feature schemas validate its shape.
@@ -183,7 +185,7 @@ Errors cross boundaries as typed domain errors. UI maps them to calm, actionable
 | Pure unit | Nutrition calculations, training progression, source precedence, DTO mapping, schemas, and store actions |
 | Component | Important atoms/molecules and organism states with React Native Testing Library |
 | Feature integration | Hook + Query + mocked service behavior, including errors and invalidation |
-| Architecture | Forbidden imports, inline styles, misplaced stores, and provider/native leakage |
+| Architecture | Forbidden imports, inline styles, misplaced stores, provider/native leakage, and fixture code outside its gate |
 | Maestro | Critical daily loop and other high-value user flows after the harness exists |
 | Real iOS device | HealthKit permissions, native sync, entitlement behavior, background/native edge cases |
 
