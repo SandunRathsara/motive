@@ -30,6 +30,9 @@ jest.mock('./features/workouts/services/workout-service', () => ({
     readProgram: async () => ({ versionNumber: 1, state: { weeklySessionTarget: 3, trainingProgram: { rotation: [] } } }),
   },
 }));
+// Food screens are covered by their own tests; here Today only needs its food slot to exist.
+jest.mock('./features/food/hooks/useFoodQueue', () => ({ useFoodQueue: jest.fn() }));
+jest.mock('./features/food/hooks/useTodayIntake', () => ({ useTodayIntake: () => ({ status: 'loading' }) }));
 jest.mock('@/features/data', () => ({
   useEraseLifecycle: () => ({
     phase: jest.requireActual<typeof import('./store/record-lifecycle')>('./store/record-lifecycle').useRecordLifecycle((state) => state.phase),

@@ -36,6 +36,9 @@ jest.mock('@/features/plan', () => ({
   useTodayPlan: () => ({ status: 'ready', dateLabel: 'Monday 9 November', targets: null, chipLabel: null, retry: jest.fn() }),
   useCurrentPlan: () => ({ isPending: false, data: { status: 'absent' }, refetch: jest.fn() }),
 }));
+// Food screens are covered by their own tests; here Today only needs its food slot to exist.
+jest.mock('./features/food/hooks/useFoodQueue', () => ({ useFoodQueue: jest.fn() }));
+jest.mock('./features/food/hooks/useTodayIntake', () => ({ useTodayIntake: () => ({ status: 'loading' }) }));
 jest.mock('@/features/data', () => ({
   useEraseLifecycle: () => ({ phase: 'ready', paused: null, retry: jest.fn() }),
   useDataExport: () => ({ step: 'idle', begin: jest.fn() }),

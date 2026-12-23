@@ -12,6 +12,7 @@ import { healthSignalTypes, signalTitles, useHealthSyncOnOpen } from '@/features
 import { useEraseLifecycle } from '@/features/data';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import { useOnboardingGate } from '@/features/onboarding';
+import { useFoodQueue } from '@/features/food';
 
 export default function RootLayout() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function RootLayout() {
   const resetPending = useRef(false);
   useUncleanExitTracking(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
   useHealthSyncOnOpen(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
+  useFoodQueue(gate.status === 'ready' && (lifecycle.phase === 'ready' || lifecycle.phase === 'exporting'));
 
   useEffect(() => {
     // Also cover launch-resumed erases, which deliberately don't bump the generation.
@@ -55,6 +57,8 @@ export default function RootLayout() {
     <Stack.Screen name="session/[id]/summary" options={{ title: 'Summary' }} />
     <Stack.Screen name="program" options={{ title: 'Training Program' }} />
     <Stack.Screen name="history/[exerciseId]" options={{ title: 'Exercise history' }} />
+    <Stack.Screen name="food/add" options={{ title: 'Add food' }} />
+    <Stack.Screen name="food/[kind]/[id]" options={{ title: 'Meal' }} />
     <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
     <Stack.Screen name="settings/profile" options={{ title: 'Profile' }} />
     <Stack.Screen name="settings/target" options={{ title: 'Edit targets' }} />

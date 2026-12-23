@@ -4,6 +4,8 @@ import { useDataExport, useDeleteAllData, useEraseLifecycle, useFaultInjection }
 import { useCurrentPlan } from '@/features/plan';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { SettingsRow } from '@/components/molecules/SettingsRow';
+import { ConsentSettings } from '@/components/organisms/ConsentSettings';
+import { useConsent } from '@/features/consent';
 import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
 
@@ -15,12 +17,14 @@ export default function SettingsRoute() {
   const verification = useFaultInjection();
   const plan = useCurrentPlan();
   const training = useTrainingSettings();
+  const foodConsent = useConsent('foodRecognition');
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
     training={<TrainingSettings model={training.model} onOpenProgram={() => router.push('/program')} />}
     profile={{ onOpen: () => router.push('/settings/profile') }}
     aiAndConsents={<>
+      <ConsentSettings model={foodConsent} />
       <SettingsRow label="AI proxy" navigation onPress={() => router.push('/settings/proxy')} />
     </>}
     data={{ exportModel, deleteModel, busy: lifecycle.phase !== 'ready',
