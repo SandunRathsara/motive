@@ -10,6 +10,9 @@ The session screen is now a chat, and the `train-*` flows and their subflows wer
 ## Verification-variant flows
 
 `verification/` holds flows for `dev.motive.app.verification`. `maestro test .maestro` doesn't enter subfolders, so run them separately on a build made with `APP_VARIANT` and `EXPO_PUBLIC_APP_VARIANT` both `verification`: `maestro test .maestro/verification`. `plan-change-lifecycle` covers a fixture's card, Why?, Apply, the chip, the Plan screen, Revert and Not now. It has not been run yet.
+## Slice 8 safety flow (not run yet)
+
+`verification/safety.yaml` needs the verification build (`dev.motive.app.verification`). It sits in a subfolder so `npm run test:e2e` against the owner app skips it; run it with `maestro test .maestro/verification/safety.yaml`. It covers the fixture runner, and the seeded weight card through dismiss, relaunch, clear and raise again. The Call buttons, VoiceOver and the 200% text size need a real iPhone.
 
 ## Session UX fix — 14 November 2026
 

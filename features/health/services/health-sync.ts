@@ -95,6 +95,8 @@ export function createHealthSync(deps: HealthSyncDependencies) {
     },
     isClear: (): boolean => stopped && inFlight === undefined && connecting === undefined && listeners.size === 0,
     refreshOnOpenAttempted: () => openAttempted,
+    /** Resolves when the work queued so far, a multi-page sync included, has finished. */
+    whenIdle: (): Promise<void> => tail.then(() => undefined),
     sync: (trigger: 'open' | 'refresh'): Promise<HealthSyncResult> => start(trigger),
   };
   function start(trigger: 'open' | 'refresh', authorize = false): Promise<HealthSyncResult> {

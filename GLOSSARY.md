@@ -128,6 +128,10 @@ _Avoid_: red flag, safety alert, risk
 The fixed, non-generated card shown for a Warning Sign. It points to emergency services or a clinician and ends coaching on that topic.
 _Avoid_: warning popup, safety message
 
+**Data Warning Episode**:
+The span from a data-based Warning Sign becoming true until it clears. Its Escalation Card shows once per episode, and dismissing it lasts for that episode.
+_Avoid_: alert, incident
+
 **Active Input Time**:
 The time the user spends actively entering an entry, excluding any wait for recognition.
 _Avoid_: logging time, capture time

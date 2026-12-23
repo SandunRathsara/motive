@@ -20,9 +20,17 @@
     "features/workouts/workouts.progression.ts": "import type { Goal } from '@/features/goals'; export const rule = (goal: Goal) => goal;",
     "features/verification/verification.gate.ts": "export const loader = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? (require('./services/verification-loader') as typeof import('./services/verification-loader')) : null;",
     "features/verification/services/verification-loader.ts": "import { scenarios } from '../verification.registry'; export const load = () => scenarios;",
-    "features/verification/verification.registry.ts": "import { seeds } from '@/features/workouts/verification'; export const scenarios = seeds;",
+    "features/verification/verification.registry.ts": "import { seeds } from '@/features/workouts/verification'; import { safetyScenarios } from '@/features/safety/verification'; export const scenarios = [...seeds, ...safetyScenarios];",
     "features/workouts/verification.ts": "import { backdate } from '@/features/plan/verification'; export const seeds = [backdate];",
-    "features/plan/verification.ts": "export const backdate = 1;"
+    "features/plan/verification.ts": "export const backdate = 1;",
+    "features/safety/index.ts": "import { logEvent } from '@/lib/logger'; export const checkText = () => logEvent('record_failure', { errorCode: 'writeFailed', count: 1 }); export type EscalationAction = 'close';",
+    "features/safety/safety.fixtures.ts": "export const fixtures = [];",
+    "features/safety/safety.matcher.test.ts": "import { fixtures } from './safety.fixtures';",
+    "features/safety/services/verification-tools.ts": "import { fixtures } from '../safety.fixtures';",
+    "features/safety/services/load-verification-tools.ts": "export const tools: typeof import('./verification-tools') | null = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? require('./verification-tools') : null;",
+    "features/health/verification.ts": "export const createHealthRepository = () => {};",
+    "features/safety/verification.ts": "import { createHealthRepository } from '@/features/health/verification'; export const safetyScenarios = [];",
+    "features/coach/services/send.ts": "import { checkText, type EscalationAction } from '@/features/safety';"
   },
   "violations": [
     { "path": "app/private.ts", "source": "import { useHealth } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },
@@ -99,6 +107,19 @@
     { "path": "features/verification/verification.gate.ts", "source": "const loader = isVerification ? require('./services/verification-loader') : null;", "rule": "verification-gate" },
     { "path": "features/verification/verification.gate.ts", "source": "const loader = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? null : require('./services/verification-loader');", "rule": "verification-gate" },
     { "path": "features/workouts/index.ts", "source": "export { seeds } from './verification';", "rule": "verification-gate" },
-    { "path": "app/settings/index.tsx", "source": "import { scenarios } from '@/features/verification/verification.registry';", "rule": "verification-gate" }
+    { "path": "app/settings/index.tsx", "source": "import { scenarios } from '@/features/verification/verification.registry';", "rule": "verification-gate" },
+    { "path": "features/coach/context.ts", "source": "import { safetyExportSection } from '@/features/safety';", "rule": "coach-safety" },
+    { "path": "features/coach/context.ts", "source": "import * as safety from '@/features/safety';", "rule": "coach-safety" },
+    { "path": "features/coach/context.ts", "source": "export { useDataCards } from '@/features/safety';", "rule": "coach-safety" },
+    { "path": "features/coach/context.ts", "source": "import { createSafetyRepository } from '@/features/safety/services/safety-repository';", "rule": "import-boundary" },
+    { "path": "features/coach/context.ts", "source": "import { exportSections } from '@/features/data';", "rule": "coach-safety" },
+    { "path": "features/coach/context.ts", "source": "import { createHealthRepository } from '@/features/health/verification';", "rule": "import-boundary" },
+    { "path": "features/safety/index.ts", "source": "export { createSafetyRepository } from './services/safety-repository';", "rule": "safety-records" },
+    { "path": "features/safety/hooks/useReport.ts", "source": "import { runSafetyFixtures } from '../services/verification-tools';", "rule": "verification-only" },
+    { "path": "features/safety/index.ts", "source": "export { safetyScenarios } from './verification';", "rule": "verification-only" },
+    { "path": "features/safety/services/load-verification-tools.ts", "source": "export const tools = require('./verification-tools');", "rule": "verification-only" },
+    { "path": "features/safety/services/load-verification-tools.ts", "source": "import { isVerification } from '@/lib/build'; export const tools = isVerification ? require('./verification-tools') : null;", "rule": "verification-only" },
+    { "path": "features/safety/services/record.ts", "source": "logEvent('record_failure', { ids: [id] });", "rule": "safety-logging" },
+    { "path": "features/safety/services/record.ts", "source": "logEvent('record_failure', fields);", "rule": "safety-logging" }
   ]
 }

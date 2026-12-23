@@ -146,6 +146,12 @@ Open gates requiring a record before implementation:
   - **Atomicity:** a review, its estimate and its submitted Plan Changes commit in one transaction. Every read in it goes through that connection, including `getWeightEvidenceIn` from `features/health`. The sustained Under-Floor sign is evaluated after the commit and rebuilt from the stored reviews on every open.
   - **Export:** `nutrition` v1 covers marks, reviews and the estimate. Evidence Snapshots belong to the Plan Change section.
   - **Erase:** the `nutrition` participant waits for a running review.
+- **Amendment (23 December 2026, safety):** from [Slice 8](https://github.com/SandunRathsara/motive/issues/26).
+  - **Migration v5:** adds `escalation` and `data_warning_episode`. A partial unique index allows one open episode per data Warning Sign. No message text or back-reference is stored.
+  - **Export and erase:** the `safety` section v1 covers both tables. The `safety` participant waits for a running weight evaluation and drains the write queue.
+  - **Weight rule:** runs on open, on return to the foreground and after every body-mass commit, once the running Health sync is idle (`whenIdle`), so a partial import can't raise a card.
+  - **Calls:** `tel:` URLs through React Native `Linking`, behind `features/safety/services/dialer.ts`. No new dependency.
+  - **Verification build:** fixtures, card gallery and weight seeder load through a `require` behind an inlined `EXPO_PUBLIC_APP_VARIANT` check, so owner bundles leave them out.
 
 ### HK-1: HealthKit read scope and provenance
 

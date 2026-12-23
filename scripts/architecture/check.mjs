@@ -30,6 +30,16 @@ const FIXTURE_MODULE = /^features\/(?:verification\/(?:verification\.registry|se
 const FIXTURE_GATE = 'features/verification/verification.gate.ts';
 const VARIANT_TEST = "process.env.EXPO_PUBLIC_APP_VARIANT === 'verification'";
 
+// docs/ARCHITECTURE.md §4 (SAFE-8): what the coach may use from safety. Records, episodes and the export stay out of
+// the Coaching Context because nothing that reads them is on this list.
+const COACH_SAFETY_CONTRACT = new Set([
+  'checkText', 'recordModelEscalation', 'markOverridden', 'escalationCard', 'dial', 'useEscalationCall', 'SafetyError', 'SafetyErrorCode',
+  'EscalationCardViewModel', 'EscalationAction', 'EscalationTier', 'TextCheckResult', 'TextCheckSource', 'DialTarget',
+]);
+// docs/ARCHITECTURE.md §4 (§10b): safety fixtures and seeds never reach an owner bundle.
+const SAFETY_VERIFICATION_MODULE = /^features\/safety\/(?:safety\.fixtures|safety\.seed|verification|services\/verification-tools)(?:\.ts)?$/;
+const SAFETY_VERIFICATION_LOADER = 'features/safety/services/load-verification-tools.ts';
+
 function filesIn(directory) {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).flatMap((entry) => {
@@ -103,9 +113,24 @@ export function checkArchitecture(root = process.cwd()) {
       }
       // docs/ARCHITECTURE.md §4, BUILD-1: no path in an owner build reaches the fixture loader.
       const fixtureTarget = FIXTURE_MODULE.test(target ?? '');
-      const fixtureImporter = FIXTURE_MODULE.test(relative) || (layer === 'features' && /\.test\.ts$/.test(relative));
+      const fixtureImporter = FIXTURE_MODULE.test(relative) || SAFETY_VERIFICATION_MODULE.test(relative) || (layer === 'features' && /\.test\.ts$/.test(relative));
       if (fixtureTarget && !fixtureImporter && !(relative === FIXTURE_GATE && (typeOnly || behindVariantTest(node, source)))) {
         add(node, 'verification-gate', `Fixture module '${specifier}' is reachable only from ${FIXTURE_GATE}, behind the variant test.`, 4);
+      }
+      if (relative.startsWith('features/coach/') && /^features\/safety(?:\/index\.ts)?$/.test(target ?? '') && names.some((name) => !COACH_SAFETY_CONTRACT.has(name))) {
+        add(node, 'coach-safety', `The coach may use only the safety text contract from '${specifier}' (SAFE-8).`, 4);
+      }
+      // The export registry reads every record, escalations included.
+      if (relative.startsWith('features/coach/') && /^features\/data(?:\/index\.ts)?$/.test(target ?? '') && names.some((name) => ['*', 'exportSections'].includes(name))) {
+        add(node, 'coach-safety', `The coach can't use the export registry from '${specifier}': it holds escalation records (SAFE-8).`, 4);
+      }
+      if (relative === 'features/safety/index.ts' && /^features\/safety\/services\/safety-repository(?:\.ts)?$/.test(target ?? '')) {
+        add(node, 'safety-records', 'The safety repository is private: keep it out of the public index (SAFE-8).', 4);
+      }
+      if (SAFETY_VERIFICATION_MODULE.test(target ?? '') && !typeOnly && !SAFETY_VERIFICATION_MODULE.test(relative)
+        && !/^features\/safety\/.*\.test\.ts$/.test(relative) && !relative.startsWith('features/verification/')
+        && !(relative === SAFETY_VERIFICATION_LOADER && ts.isConditionalExpression(node.parent) && node.parent.whenTrue === node && node.parent.condition.getText(source) === VARIANT_TEST)) {
+        add(node, 'verification-only', `Load '${specifier}' only through ${SAFETY_VERIFICATION_LOADER}, behind the inlined variant check.`, 4);
       }
       // docs/ARCHITECTURE.md §4: enforce the importer/dependency table, including type-only contracts.
       let forbidden = false;
@@ -182,6 +207,11 @@ export function checkArchitecture(root = process.cwd()) {
       }
       if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) && PROVIDER_HOST.test(node.text)) {
         add(node, 'provider-host', 'Only the AI-1 Worker may call a model provider or FoodData Central.', 4);
+      }
+      // docs/ARCHITECTURE.md §4 (DATA-7): a safety log line carries an error code or a count, never an id or text.
+      if (relative.startsWith('features/safety/') && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'logEvent' && node.arguments[1]
+        && !(ts.isObjectLiteralExpression(node.arguments[1]) && node.arguments[1].properties.every((property) => ts.isPropertyAssignment(property) && ['errorCode', 'count'].includes(property.name.getText(source))))) {
+        add(node, 'safety-logging', 'Safety logs carry only errorCode or count.', 4);
       }
       // docs/ARCHITECTURE.md §2, §4: catch JSX syntax as well as JSX file extensions.
       if (layer === 'features' && !/\.[jt]sx$/.test(file) && (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node))) add(node, 'feature-jsx', 'Features must not contain JSX.', 4);

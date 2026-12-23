@@ -9,6 +9,7 @@ import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
 import { VerificationScenarios } from '@/components/organisms/VerificationScenarios';
 import { useVerificationScenarios } from '@/features/verification';
+import { useWeightSeed } from '@/features/safety';
 
 export default function SettingsRoute() {
   const router = useRouter();
@@ -20,6 +21,7 @@ export default function SettingsRoute() {
   const training = useTrainingSettings();
   const { estimateReviewed } = useNutritionStatus();
   const scenarios = useVerificationScenarios();
+  const seed = useWeightSeed();
   return <SettingsTemplate
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending} estimateReviewed={estimateReviewed}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
@@ -35,5 +37,6 @@ export default function SettingsRoute() {
     health={{ onOpen: () => router.push('/settings/signals') }}
     verification={verification.available ? verification : undefined}
     scenarios={scenarios && <VerificationScenarios model={scenarios} disabled={lifecycle.phase !== 'ready'} />}
+    safetyVerification={seed ? { seed, onOpenFixtures: () => router.push('/settings/safety-fixtures'), onOpenGallery: () => router.push('/settings/safety-gallery') } : undefined}
   />;
 }
