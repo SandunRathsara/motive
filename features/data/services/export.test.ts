@@ -68,15 +68,15 @@ test('shares one validated snapshot with canonical metrics and local-date filena
   expect(await service().export()).toEqual({ ok: true, skippedCount: 0, skippedRowCounts: emptyCounts });
   expect(exportEnvelopeSchema.safeParse(captured).success).toBe(true);
   expect(captured).toEqual({
-    format: 'motive-personal-health-record', formatVersion: 1, schemaVersion: 4,
+    format: 'motive-personal-health-record', formatVersion: 1, schemaVersion: 11,
     exportedAt: '2026-11-08T01:30:00.000+05:30', build,
     canonicalUnits: { bodyMass: 'kg', length: 'cm', foodMass: 'g', volume: 'ml', energy: 'kcal', duration: 's', timestamp: 'ISO-8601 with offset' },
     sections: { gateMetrics: { version: 1, owner: 'metrics', records: [{
       id: '11111111-1111-4111-8111-111111111111', eventType: 'set_logging', durationS: 1.25, build: '1.0.0+1', recordedAt: '2026-11-08T00:00:00.000+05:30',
     }] }, healthSignals: { version: 1, owner: 'health', records: [] },
-    profile: { version: 1, owner: 'profile', records: [] }, plan: { version: 1, owner: 'plan', records: [] },
+    profile: { version: 1, owner: 'profile', records: [] }, plan: { version: 2, owner: 'plan', records: [] },
     exerciseLibrary: { version: 1, owner: 'workouts', records: exerciseLibrary.map((exercise) => ({ ...exercise, libraryVersion: exerciseLibraryVersion })).sort((a, b) => a.id.localeCompare(b.id)) },
-    trainingLog: { version: 1, owner: 'workouts', records: [] } },
+    trainingLog: { version: 2, owner: 'workouts', records: [] } },
     skippedRowCounts: emptyCounts,
   });
   expect(share.share).toHaveBeenCalledWith({ uri: join(root, 'export-staging/motive-export-2026-11-08.json'), mimeType: 'application/json', uti: 'public.json', dialogTitle: 'Export Motive data' });
@@ -109,7 +109,7 @@ test('the export describes Profile provenance, the starting estimate and version
   ];
   const original = { rotation: [{ id: 'full-body', name: 'Full Body', exercises }] };
   const edited = { rotation: [{ id: 'full-body', name: 'Full Body A', exercises }] };
-  expect(envelope.sections.plan).toMatchObject({ version: 1, owner: 'plan', records: [
+  expect(envelope.sections.plan).toMatchObject({ version: 2, owner: 'plan', records: [
     { kind: 'startingEstimate', valueKcal: 2670, createdAt: '2026-11-08T00:30:00.000+05:30' },
     { kind: 'planVersion', number: 2, source: 'Your edit', sourceRef: null, createdAt: '2026-11-08T00:30:01.000+05:30', snapshot: { trainingProgram: edited }, diff: { trainingProgram: { from: original, to: edited } } },
     { kind: 'planVersion', number: 1, source: 'Starting plan', sourceRef: null, snapshot: { kcalTarget: 2250, proteinFloorG: 144, trainingProgram: original }, diff: { trainingProgram: { from: null, to: original } } },
@@ -219,7 +219,7 @@ test('all sections and schema version share one snapshot while a queued relation
   ];
   expect((await service({ sections }).export()).ok).toBe(true);
   await queuedWrite;
-  expect(captured).toMatchObject({ schemaVersion: 4, sections: {
+  expect(captured).toMatchObject({ schemaVersion: 11, sections: {
     before: { records: [{ id: '11111111-1111-4111-8111-111111111111', build: '1.0.0+1' }] },
     after: { records: [{ id: '11111111-1111-4111-8111-111111111111', build: '1.0.0+1' }] },
   } });

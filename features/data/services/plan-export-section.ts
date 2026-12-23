@@ -12,7 +12,7 @@ export const resolvedPlanExportSection: ExportSection = {
     const records: unknown[] = [];
     let skippedCount = plan.skippedCount;
     for (const record of plan.records) {
-      if (record.kind === 'startingEstimate') { records.push(record); continue; }
+      if (record.kind !== 'planVersion') { records.push(record); continue; }
       let unresolved = false;
       const resolveProgram = (program: TrainingProgram) => ({
         ...program,

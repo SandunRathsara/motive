@@ -12,9 +12,11 @@ export function assertPlanWritesAllowed() {
 export function planDiff(previous: PlanState | null, next: PlanState): PlanDiff {
   const diff: PlanDiff = {};
   for (const field of planFieldSchema.options) {
-    if (!previous || JSON.stringify(previous[field]) !== JSON.stringify(next[field])) {
-      Object.assign(diff, { [field]: { from: previous?.[field] ?? null, to: next[field] } });
-    }
+    const from = previous?.[field] ?? null;
+    const to = next[field] ?? null;
+    // Plan v1 records every field, null rate preset included, except a Deload: a plan never starts with one.
+    const isStartingField = !previous && field !== 'deload';
+    if (isStartingField || JSON.stringify(from) !== JSON.stringify(to)) Object.assign(diff, { [field]: { from, to } });
   }
   return diff;
 }

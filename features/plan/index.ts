@@ -11,3 +11,8 @@ export { useTodayPlan } from './hooks/useTodayPlan';
 export { planEraseParticipant } from './services/erase-participant';
 export { registerPlanChangeKinds, submitReviewIn, notifyPlanChangesCommitted, getPlanChange, listPlanChanges, usePlanChange } from './plan-changes';
 export type { ExplainedPlanChange } from './plan-changes';
+export { usePlanChangeDetail, usePlanChangeActions, usePlanScreen, useRecommendation } from './hooks/usePlanChange';
+export type { PlanChangeActions } from './hooks/usePlanChange';
+export type {
+  PlanChangeDetailContent, PlanChangeDetailViewModel, PlanScreenContent, PlanScreenViewModel, PlanVersionRowViewModel, RecommendationViewModel,
+} from './plan-changes.view-models';
