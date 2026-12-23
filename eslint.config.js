@@ -2,7 +2,7 @@ const { defineConfig } = require('eslint/config');
 const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
-  { ignores: ['dist/**', '.expo/**', '.agents/**', '.claude/**'] },
+  { ignores: ['dist/**', '.expo/**', '.agents/**', '.claude/**', 'worker/**', 'harness/**'] },
   {
     rules: {
       'no-console': 'error',
