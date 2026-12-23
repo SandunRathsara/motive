@@ -7,8 +7,6 @@ import { useCurrentPlan } from '@/features/plan';
 import { useNutritionStatus } from '@/features/nutrition';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { SettingsRow } from '@/components/molecules/SettingsRow';
-import { ConsentSettings } from '@/components/organisms/ConsentSettings';
-import { useConsent } from '@/features/consent';
 import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
 import { VerificationScenarios } from '@/components/organisms/VerificationScenarios';
