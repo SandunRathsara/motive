@@ -61,8 +61,11 @@ test('first session: no Recommended Set, load must be set first, reps start at t
   });
   await render(<ExerciseCard model={model} {...h} />);
   const first = screen.getByRole('button', { name: 'Load not set, 6 reps' });
-  expect(first).toBeDisabled();
-  expect(screen.getByText('Set a load')).toBeOnTheScreen();
+  expect(screen.getByText('Enter weight')).toBeOnTheScreen();
+  // Tapping the chip types the first load instead of stepping up from 0; it never logs a set without one.
+  await fireEvent.press(first);
+  expect(h.onDirectEntry).toHaveBeenCalledWith('k:0', 'load');
+  expect(h.onLogChip).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Increase load by 2.5 kilograms' }));
   expect(h.onAdjust).toHaveBeenCalledWith('k:0', { loadKg: 2.5 });
 });
@@ -80,7 +83,7 @@ test('steppers belong to the next unlogged set and adjust the draft by the incre
 test('card steppers step aside while the set sheet is open', async () => {
   await render(<ExerciseCard model={card()} steppers={false} {...handlers()} />);
   expect(screen.queryByRole('adjustable', { name: 'Load' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Edit Set 2' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Set 2 details' })).toBeOnTheScreen();
 });
 
 test('long-press on a stepper value asks for direct entry', async () => {
@@ -107,9 +110,9 @@ test('bodyweight exercises take reps only: no load stepper, reps-only chip', asy
 test('every chip has an Edit control that opens the set sheet, saved or not', async () => {
   const h = handlers();
   await render(<ExerciseCard model={card()} {...h} />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 1 details' }));
   expect(h.onOpenSheet).toHaveBeenCalledWith('full-body-back-squat:0');
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 2 details' }));
   expect(h.onOpenSheet).toHaveBeenLastCalledWith('full-body-back-squat:1');
 });
 

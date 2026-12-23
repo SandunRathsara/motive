@@ -72,7 +72,7 @@ export function SetSheet({ model, initialEntry = null, errorText, onSave, onDele
   );
 
   return (
-    <View className="rounded-t-lg border border-line bg-surface">
+    <View className="shrink rounded-t-lg border border-line bg-surface">
       <View className="flex-row items-center gap-3 px-4 pt-4">
         <Text accessibilityRole="header" className="flex-1 text-xl font-semibold text-text">{model.title}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}
@@ -80,7 +80,7 @@ export function SetSheet({ model, initialEntry = null, errorText, onSave, onDele
           <Text className="text-base text-muted">Close</Text>
         </Pressable>
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" className="max-h-80" contentContainerClassName="gap-4 p-4">
+      <ScrollView keyboardShouldPersistTaps="handled" className="max-h-80 shrink" contentContainerClassName="gap-4 p-4">
         {!model.bodyweight && (entry?.field === 'load' ? entryRow('load') : (
           <Stepper label="Load" unit="kg" value={loadKg ?? 0} step={model.incrementKg} min={0}
             onChange={setLoadKg} onDirectEntry={() => openEntry('load')} />

@@ -4,6 +4,8 @@ import type { ActiveSessionViewModel } from '@/features/workouts';
 import { actions as makeActions, content, sheetModel } from '@/components/organisms/__fixtures__/session';
 import { ActiveSessionTemplate } from './ActiveSessionTemplate';
 
+jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
+
 beforeEach(() => { jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {}); });
 afterEach(() => { jest.restoreAllMocks(); });
 

@@ -144,8 +144,10 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - The main value is the **Recommended Set**; last session's actual set is secondary text ("last 80 × 9").
   - One tap logs the chip as shown. A toast offers one-tap undo for 5 s, for a set log, a set delete and a session delete. There is no confirmation dialog.
   - Steppers adjust load by the exercise's increment and reps by ±1, before or after saving (after saving, it's an edit). A long-press opens direct entry.
-  - On an exercise's first session there is no Recommended Set. Reps start at the bottom of the range. The first load is set with the steppers or a long-press, and later sets copy it.
+  - On an exercise's first session there is no Recommended Set. Reps start at the bottom of the range. The first load is set with the steppers, a long-press, or a tap on the chip (which opens numeric load entry), and later sets copy it.
   - Bodyweight exercises take reps only.
+  - The current exercise's name stays visible while its sets scroll. The next prescribed set is shown as the primary **Log set** button; per-set editing is a secondary **Details** action.
+  - Logging an exercise's final prescribed working set expands the next unfinished exercise. An extra set stays available on the finished exercise but is never the primary action.
 - **TRN-4** **Set types:** only **working** and **warmup**.
   - Warmups are optional, get no recommendation, and are excluded from volume and progression.
   - Extra working sets beyond the prescribed count add to volume but are ignored by progression.

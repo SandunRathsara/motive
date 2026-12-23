@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import type { ActiveSessionActions, ActiveSessionContent, ChipDraft, SetSheetViewModel } from '@/features/workouts';
-import { ExerciseCard, type DirectEntryField } from './ExerciseCard';
+import { ExerciseCard, ExerciseCardHeader, type DirectEntryField } from './ExerciseCard';
 import { SetSheet, type SetSheetValues } from './SetSheet';
 
 type SheetState = { chipKey: string; entry: DirectEntryField | null };
@@ -41,10 +41,12 @@ export function ActiveSession({ content, actions, sheet, errorText, onOpenHistor
     if (model.setId && await actions.deleteSet(model.setId)) setSheetState(null);
   };
   // The docked panel shrinks when the rest bar or undo toast appears; follow the next chip so it is never hidden below the fold.
+  // The first scroll can land before there is room to scroll, so repeat it whenever the panel itself resizes.
   const dock = useRef<ScrollViewInstance>(null);
-  const followFocus = (y: number) => dock.current?.scrollTo({ y, animated: false });
-  const card = (exercise: ActiveSessionContent['exercises'][number]) => (
-    <ExerciseCard key={exercise.templateExerciseId} model={exercise} steppers={sheetModel === null} onFocusLayout={exercise.expanded ? followFocus : undefined}
+  const focusY = useRef(0);
+  const followFocus = (y: number) => { focusY.current = y; dock.current?.scrollTo({ y, animated: false }); };
+  const card = (exercise: ActiveSessionContent['exercises'][number], docked = false) => (
+    <ExerciseCard key={exercise.templateExerciseId} model={exercise} steppers={sheetModel === null} docked={docked} onFocusLayout={exercise.expanded ? followFocus : undefined}
       onOpenHistory={onOpenHistory} onToggle={toggle} onLogChip={(key) => { void actions.logChip(key); }}
       onAdjust={adjust} onOpenSheet={(chipKey) => setSheetState({ chipKey, entry: null })}
       onDirectEntry={(chipKey, entry) => setSheetState({ chipKey, entry })} />
@@ -53,13 +55,16 @@ export function ActiveSession({ content, actions, sheet, errorText, onOpenHistor
   return (
     <View testID="active-session" onTouchStart={() => actions.touch()} className="flex-1">
       <ScrollView className="flex-1" contentContainerClassName="gap-3 px-4 py-3">
-        {others.map(card)}
+        {others.map((exercise) => card(exercise))}
       </ScrollView>
       {current && (
-        <ScrollView ref={dock} testID="current-exercise" keyboardShouldPersistTaps="handled" className="max-h-[55%] grow-0"
-          contentContainerClassName="px-4 pb-3">
-          {card(current)}
-        </ScrollView>
+        <View testID="current-exercise" className="mx-4 mb-3 max-h-[55%] shrink overflow-hidden rounded-lg border border-accent bg-surface">
+          <ExerciseCardHeader model={current} onToggle={toggle} />
+          <ScrollView ref={dock} testID="current-exercise-sets" keyboardShouldPersistTaps="handled" className="shrink grow-0"
+            onLayout={() => followFocus(focusY.current)}>
+            {card(current, true)}
+          </ScrollView>
+        </View>
       )}
       {errorText && !sheetModel && <Text accessibilityRole="alert" className="px-4 pb-2 text-base text-danger">{errorText}</Text>}
       {sheetModel && (

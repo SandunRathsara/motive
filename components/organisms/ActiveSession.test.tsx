@@ -1,5 +1,5 @@
 import { ScrollView, type ScrollViewInstance } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { ActiveSession } from './ActiveSession';
 import { actions as makeActions, card, chip, content, sheetModel } from './__fixtures__/session';
 
@@ -60,6 +60,28 @@ test('the docked exercise scrolls to the next chip, so it stays in view and one 
   await fireEvent(screen.getByRole('button', { name: 'Back Squat history' }), 'layout', layout(64));
   await fireEvent(screen.getByTestId('next-set-chip'), 'layout', layout(120));
   expect(scrollTo).toHaveBeenLastCalledWith({ y: 184, animated: false });
+  // The rest bar then shrinks the panel (found on the simulator: the first scroll had no room yet). It scrolls again.
+  scrollTo.mockClear();
+  await fireEvent(screen.getByTestId('current-exercise-sets'), 'layout', layout(0));
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 184, animated: false });
+});
+
+test('the panel follows the next set when it changes, even with no new layout event (log, undo, re-log)', async () => {
+  const at = (set2Saved: boolean) => content({ exercises: [card({ chips: [
+    chip({ setId: 'set-1', saveState: 'saved', accessibilityLabel: '80 kilograms, 9 reps, recommended, saved' }),
+    chip({ key: 'full-body-back-squat:1', label: 'Set 2', ...(set2Saved ? { setId: 'set-2', saveState: 'saved' as const } : {}) }),
+    chip({ key: 'full-body-back-squat:2', label: 'Set 3' }),
+  ] })] });
+  const view = await render(<ActiveSession content={at(false)} actions={makeActions()} sheet={() => null} onOpenHistory={jest.fn()} />);
+  const scrollTo = jest.mocked((ScrollView as unknown as { prototype: ScrollViewInstance }).prototype.scrollTo);
+  await fireEvent(screen.getByRole('button', { name: 'Back Squat history' }), 'layout', layout(64));
+  await fireEvent(screen.getByTestId('set-chip-full-body-back-squat:2'), 'layout', layout(200));
+  await fireEvent(screen.getByTestId('next-set-chip'), 'layout', layout(120));
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 184, animated: false });
+  await view.rerender(<ActiveSession content={at(true)} actions={makeActions()} sheet={() => null} onOpenHistory={jest.fn()} />);
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 264, animated: false });
+  await view.rerender(<ActiveSession content={at(false)} actions={makeActions()} sheet={() => null} onOpenHistory={jest.fn()} />);
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 184, animated: false });
 });
 
 test('any touch on the session is reported so the set timer can start after rest', async () => {
@@ -73,7 +95,7 @@ test('Edit opens the set sheet without blocking the session behind it', async ()
   const { element, sheetFor, actions } = setup();
   await render(element);
   expect(screen.queryByRole('header', { name: 'Back Squat · Set 2' })).toBeNull();
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 2 details' }));
   expect(sheetFor).toHaveBeenCalledWith('full-body-back-squat:1');
   expect(screen.getByRole('header', { name: 'Back Squat · Set 2' })).toBeOnTheScreen();
   // Still interactive behind the sheet: a chip logs while it is open.
@@ -85,7 +107,7 @@ test('Edit opens the set sheet without blocking the session behind it', async ()
 test('logging from the sheet commits one set with the sheet values, then closes it', async () => {
   const { element, actions } = setup();
   await render(element);
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 2 details' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Increase load by 2.5 kilograms' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Log set' }));
   expect(actions.logSet).toHaveBeenCalledTimes(1);
@@ -97,13 +119,13 @@ test('editing a saved set from the sheet is one edit, and deleting it is one tap
   const saved = { setId: 'set-1', isSaved: true, canDelete: true, chipKey: 'full-body-back-squat:0', title: 'Back Squat · Set 1' };
   const { element, actions } = setup({}, saved);
   await render(element);
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 1 details' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Increase reps by 1 rep' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Increase reps by 1 rep' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
   expect(actions.editSet).toHaveBeenCalledTimes(1);
   expect(actions.editSet).toHaveBeenCalledWith('set-1', { loadKg: 80, reps: 11, type: 'working' });
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 1' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 1 details' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Delete set' }));
   expect(actions.deleteSet).toHaveBeenCalledWith('set-1');
   expect(screen.queryByRole('header', { name: 'Back Squat · Set 1' })).toBeNull();
@@ -112,7 +134,7 @@ test('editing a saved set from the sheet is one edit, and deleting it is one tap
 test('a failed commit keeps the sheet open and says nothing was saved', async () => {
   const actions = makeActions({ logSet: jest.fn(async () => false) });
   await render(<ActiveSession content={content()} actions={actions} sheet={() => sheetModel()} errorText="Not saved. Nothing was changed. Try again." />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 2 details' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Log set' }));
   expect(screen.getByRole('header', { name: 'Back Squat · Set 2' })).toBeOnTheScreen();
   expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Nothing was changed. Try again.');
@@ -128,7 +150,7 @@ test('a long-press on a card stepper opens the sheet straight into direct entry'
 test('expanding another exercise closes the sheet', async () => {
   const { element } = setup();
   await render(element);
-  await fireEvent.press(screen.getByRole('button', { name: 'Edit Set 2' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Set 2 details' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Bench Press, 3 × 6–10, 0 of 3 sets' }));
   expect(screen.queryByRole('header', { name: 'Back Squat · Set 2' })).toBeNull();
 });
@@ -141,5 +163,24 @@ test('the screen has no modal and shows a first-session chip that needs a load',
   const { element } = setup({ exercises: [first] });
   const { toJSON } = await render(element);
   expect(JSON.stringify(toJSON())).not.toContain('"Modal"');
-  expect(screen.getByRole('button', { name: 'Load not set, 6 reps' })).toBeDisabled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Load not set, 6 reps' }));
+  expect(screen.getByLabelText('Load in kilograms')).toBeOnTheScreen();
+});
+
+test('the docked exercise name sits outside the scrolling sets, so it is always visible', async () => {
+  const { element } = setup();
+  await render(element);
+  const name = { name: 'Back Squat, 3 × 6–10, 1 of 3 sets' };
+  expect(within(screen.getByTestId('current-exercise')).getByRole('button', name)).toBeOnTheScreen();
+  expect(within(screen.getByTestId('current-exercise-sets')).queryByRole('button', name)).toBeNull();
+  expect(within(screen.getByTestId('current-exercise-sets')).getByText('Set 2')).toBeOnTheScreen();
+});
+
+test('the next set is an explicit Log set button; editing a set is a small Details action', async () => {
+  const { element } = setup();
+  await render(element);
+  expect(screen.getByTestId('next-set-chip')).toHaveTextContent(/Log set/);
+  expect(screen.getAllByText('Log set')).toHaveLength(1);
+  expect(screen.queryByText('Edit')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Set 1 details' })).toBeOnTheScreen();
 });

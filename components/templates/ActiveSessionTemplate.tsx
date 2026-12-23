@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, Text, View } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ActiveSessionActions, ActiveSessionViewModel, SetSheetViewModel } from '@/features/workouts';
 import { ActionButton } from '@/components/atoms/ActionButton';
@@ -30,6 +31,7 @@ export function ActiveSessionTemplate({ model, actions, sheet, errorText, undo, 
   onDeleteSession: () => void;
   onOpenHistory?: (exerciseId: string) => void;
 }) {
+  const headerHeight = useHeaderHeight();
   return (
     <SafeAreaView edges={['bottom', 'left', 'right']} className="flex-1 bg-bg">
       {model.status === 'loading' ? (
@@ -56,7 +58,10 @@ export function ActiveSessionTemplate({ model, actions, sheet, errorText, undo, 
               </Pressable>
             </View>
           </View>
-          <ActiveSession content={model} actions={actions} sheet={sheet} errorText={errorText} onOpenHistory={onOpenHistory} />
+          {/* Direct entry's numeric keyboard must not cover the set sheet; the bottom controls may sit under it. */}
+          <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} className="flex-1">
+            <ActiveSession content={model} actions={actions} sheet={sheet} errorText={errorText} onOpenHistory={onOpenHistory} />
+          </KeyboardAvoidingView>
           <View className="gap-2 border-t border-line-soft px-4 pb-2 pt-3">
             <UndoToast offer={undo.offer} errorText={undo.errorText} onUndo={undo.onUndo} />
             {model.active && model.rest && (
