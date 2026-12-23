@@ -5,12 +5,13 @@ appId: dev.motive.app
 - assertVisible: "About you"
 - tapOn: "Male"
 # The Continue bar is pinned over the form's lower end, and a control behind it still counts as visible: centre
-# controls before tapping them. Pick activity before opening the numeric keyboard: iOS may expose obscured radios.
+# controls before tapping them. One that can't reach the centre is accepted after a few swipes, which take over 20 s on a busy Mac. Pick activity before opening the numeric keyboard: iOS may expose obscured radios.
 - scrollUntilVisible:
     element:
       text: "On my feet part of the day"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "On my feet part of the day"
 - scrollUntilVisible:
     element:
@@ -18,6 +19,7 @@ appId: dev.motive.app
       index: 1
     direction: UP
     centerElement: true
+    timeout: 60000
 # iOS exposes the visible label and the labelled TextInput; use the input (second match).
 - tapOn:
     text: 'Age \(years\)'
@@ -29,6 +31,7 @@ appId: dev.motive.app
       index: 1
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     text: 'Height \(cm\)'
     index: 1
@@ -39,6 +42,7 @@ appId: dev.motive.app
       index: 1
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn:
     text: 'Weight \(kg\)'
     index: 1
@@ -51,6 +55,7 @@ appId: dev.motive.app
       text: "More sessions"
     direction: DOWN
     centerElement: true
+    timeout: 60000
 - tapOn: "More sessions"
 - tapOn: "Continue"
 - assertVisible: "Your starting plan"
