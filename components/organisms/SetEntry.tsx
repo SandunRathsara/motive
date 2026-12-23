@@ -62,7 +62,7 @@ export function SetEntry<T extends DockTile>({ form, tiles, busy = false, onSave
   if (typing) {
     const copy = fieldCopy[typing.field];
     return (
-      <View className="gap-2">
+      <ScrollView keyboardShouldPersistTaps="handled" className="shrink grow-0" contentContainerClassName="gap-2">
         <Text className="text-base text-muted">{copy.label}</Text>
         <View className="flex-row flex-wrap items-center gap-2">
           <TextInput accessibilityLabel={copy.label} autoFocus keyboardType={copy.keyboardType} value={typing.text} selectTextOnFocus
@@ -78,14 +78,15 @@ export function SetEntry<T extends DockTile>({ form, tiles, busy = false, onSave
           </Pressable>
         </View>
         {typing.error && <Text accessibilityRole="alert" className="text-base text-danger">{copy.error}</Text>}
-      </View>
+      </ScrollView>
     );
   }
 
   return (
     <View className="shrink gap-3">
-      <Text accessibilityRole="header" className="text-lg font-semibold text-text">{form.title}</Text>
+      {/* Everything but the button scrolls, so large text never pushes it off the screen. */}
       <ScrollView keyboardShouldPersistTaps="handled" className="shrink grow-0" contentContainerClassName="gap-3">
+        <Text accessibilityRole="header" className="text-lg font-semibold text-text">{form.title}</Text>
         {!form.bodyweight && (
           <Stepper label="Weight" unit="kg" value={loadKg ?? 0} step={form.incrementKg} min={0} disabled={busy}
             onChange={setLoadKg} onDirectEntry={() => startTyping('load')} />
@@ -99,9 +100,9 @@ export function SetEntry<T extends DockTile>({ form, tiles, busy = false, onSave
           ))}
         </View>
         {saved && <ActionButton label="Delete set" variant="destructive" disabled={busy} onPress={onDelete} />}
+        {needsLoad && <Text className="text-base text-muted">Set a weight first</Text>}
       </ScrollView>
-      {needsLoad && <Text className="text-base text-muted">Set a weight first</Text>}
-      <ActionButton testID="primary-tile" label={busy ? 'Saving…' : saved ? 'Save changes' : 'Log set'} disabled={busy || needsLoad}
+      <ActionButton testID="primary-tile" pinned label={busy ? 'Saving…' : saved ? 'Save changes' : 'Log set'} disabled={busy || needsLoad}
         onPress={() => onSave({ loadKg: form.bodyweight ? null : loadKg, reps, type })} />
     </View>
   );

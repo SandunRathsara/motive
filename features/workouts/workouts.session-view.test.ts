@@ -1,5 +1,6 @@
-import { buildActiveSession } from './workouts.session-view';
-import { detail, entry, exerciseView, history, pushUp, squat } from './workouts.test-kit';
+import type { SetEntry } from './workouts.schemas';
+import { buildActiveSession, runningRest, type RestState } from './workouts.session-view';
+import { detail, entry, exerciseView, history, pushUp, session, squat, t0 } from './workouts.test-kit';
 
 test('an exercise carries its prescription, recommendation and last session', () => {
   const view = exerciseView(buildActiveSession(detail({ squatHistory: [history([[80, 8], [80, 8], [80, 7]])] }), null), 'sq');
@@ -46,4 +47,22 @@ test('the rest override rides on the exercise', () => {
   custom.exercises[0].templateExercise = { ...squat, restOverrideSeconds: 150 };
   expect(exerciseView(buildActiveSession(custom, null), 'sq').restSeconds).toBe(150);
   expect(exerciseView(buildActiveSession(detail(), null), 'sq').restSeconds).toBe(90);
+});
+
+describe('the rest after a relaunch (TRN-3)', () => {
+  const { prescription } = session({ prescription: { templateName: 'Full Body', exercises: [squat, { ...pushUp, restOverrideSeconds: 150 }] } });
+  const at = (seconds: number) => t0 + seconds * 1000;
+  const squatSet = { ...entry('a', squat, 0, 80, 8), committedAt: at(0) };
+  const pushUpSet = { ...entry('p', pushUp, 0, null, 10), committedAt: at(60) };
+
+  test.each<[string, SetEntry[], number, RestState | null]>([
+    ['the default rest', [squatSet], 30, { deadlineMs: at(90), durationSeconds: 90 }],
+    ['the latest set decides, with its own rest', [pushUpSet, squatSet], 100, { deadlineMs: at(210), durationSeconds: 150 }],
+    ['an edit does not move it', [{ ...squatSet, editedAt: at(80) }], 85, { deadlineMs: at(90), durationSeconds: 90 }],
+    ['one that ran out is gone', [squatSet], 90, null],
+    ['a clock set back since then', [squatSet], -3_600, null],
+    ['nothing logged', [], 0, null],
+  ])('%s', (_name, sets, seconds, expected) => {
+    expect(runningRest(prescription, sets, at(seconds))).toEqual(expected);
+  });
 });

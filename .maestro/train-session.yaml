@@ -44,6 +44,15 @@ appId: dev.motive.app
 - tapOn:
     id: "tile-add-set"
 - assertVisible: "Which exercise?"
+# Five exercises and Back would be six choices, so the last two are behind More exercises (UX-11).
+- tapOn:
+    id: "tile-more"
+- assertVisible: "Or one of these?"
+- assertVisible:
+    id: "tile-full-body-dumbbell-shoulder-press"
+- tapOn:
+    id: "tile-back"
+- assertVisible: "Which exercise?"
 - tapOn:
     id: "tile-full-body-bench-press"
 - repeat:

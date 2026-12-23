@@ -17,7 +17,7 @@ export function ExerciseHistory({ content, onOpenSession }: { content: ExerciseH
           {content.sessions.map((session) => (
             <Pressable key={session.sessionId} accessibilityRole="button" accessibilityHint="Opens the session"
               accessibilityLabel={[session.templateName, session.dateText, session.setsText, session.warmupText, session.deload && 'Deload session'].filter(Boolean).join(', ')}
-              onPress={() => onOpenSession(session.sessionId)} className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3">
+              onPress={() => onOpenSession(session.sessionId)} className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3 active:opacity-70">
               <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
                 <Text className="text-lg text-text">{session.templateName}</Text>
                 <Text className="text-base text-muted">{session.dateText}</Text>

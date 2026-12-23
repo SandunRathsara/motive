@@ -12,7 +12,7 @@ function TemplateRow({ template, disabled, onPress }: { template: TemplateCardVi
     <Pressable accessibilityRole="button" accessibilityLabel={label}
       accessibilityHint={disabled ? undefined : 'Starts a session with this template'}
       accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      className={`min-h-14 min-w-[44px] gap-1 rounded-md border px-4 py-3 ${template.isNext ? 'border-accent bg-surface' : 'border-line-soft bg-surface'}`}>
+      className={`min-h-14 min-w-[44px] gap-1 rounded-md border px-4 py-3 active:opacity-70 ${template.isNext ? 'border-accent bg-surface' : 'border-line-soft bg-surface'}`}>
       <Text className="text-lg text-text">{template.name}</Text>
       <Text className="text-base text-muted">{template.summaryText}</Text>
       <Text className="text-base text-muted">{template.lastDoneText}</Text>
@@ -57,12 +57,12 @@ export function TrainingWeek({ content, busy = false, onStartTemplate, onOpenSes
         <Text accessibilityRole="header" className={sectionTitle}>Recent sessions</Text>
         {content.recentSessions.length === 0
           ? <Text className="text-base text-muted">No sessions yet. Your first one will appear here.</Text>
-          : <ShowMoreList limit={5} noun="sessions">
+          : <ShowMoreList limit={5} step={10} noun="sessions">
             {content.recentSessions.map((session) => (
               <Pressable key={session.sessionId} accessibilityRole="button"
                 accessibilityLabel={[session.templateName, session.dateText, session.summaryText, session.statusText, ...(session.deload ? ['Deload session'] : [])].join(', ')}
                 accessibilityHint="Opens the session" onPress={() => onOpenSession(session.sessionId)}
-                className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3">
+                className="min-h-14 min-w-[44px] gap-1 rounded-md bg-surface px-4 py-3 active:opacity-70">
                 <View className="flex-row flex-wrap items-baseline justify-between gap-x-3">
                   <Text className="text-lg text-text">{session.templateName}</Text>
                   <Text className="text-base text-muted">{session.dateText}</Text>

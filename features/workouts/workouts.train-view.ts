@@ -51,6 +51,7 @@ export interface TrainingWeekContent {
   active: { sessionId: string; templateName: string; detail: string } | null;
   next: { templateId: string; templateName: string } | null;
   templates: TemplateCardViewModel[];
+  /** Every session, newest first; the screen shows the latest ones and loads older ones on request (TRN-9). */
   recentSessions: RecentSessionViewModel[];
   otherActivity: OtherActivityViewModel[];
 }
@@ -72,7 +73,7 @@ export interface OverviewInput {
 
 const volumeOf = (sets: readonly SetEntry[]) => sets.reduce((sum, set) => (set.type === 'working' && set.loadKg !== null ? sum + set.loadKg * set.reps : sum), 0);
 
-export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = deviceOffset, recentLimit = 10): TrainingWeekContent {
+export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = deviceOffset): TrainingWeekContent {
   const { target, completedThisWeek } = { target: input.weeklySessionTarget, completedThisWeek: input.completedThisWeek };
   const workoutById = new Map(input.linking.workouts.map((workout) => [workout.id, workout]));
   const linkBySession = new Map(input.linking.links.map((link) => [link.sessionId, link.workoutId]));
@@ -89,7 +90,7 @@ export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = dev
       lastDoneText: done === undefined ? 'Not done yet' : `Last done ${formatDate(done, offsetAt)}`,
     };
   });
-  const recentSessions = input.sessions.slice(0, recentLimit).map((session): RecentSessionViewModel => {
+  const recentSessions = input.sessions.map((session): RecentSessionViewModel => {
     const working = session.sets.filter((set) => set.type === 'working').length;
     const volume = volumeOf(session.sets);
     const linkedId = linkBySession.get(session.id);

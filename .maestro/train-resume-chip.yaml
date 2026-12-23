@@ -41,6 +41,9 @@ appId: dev.motive.app
     id: "inputView"
 - tapOn:
     id: "quick-add-set"
+# The rest after the last set survives the relaunch (TRN-3); it runs 90 s from that set.
+- assertVisible:
+    id: "rest-line"
 - assertVisible:
     id: "primary-tile"
     text: "Log 20 kilograms for 7 reps"

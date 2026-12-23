@@ -22,7 +22,7 @@ function SmallButton({ label, onPress, disabled = false, destructive = false, te
 }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      className={`min-h-12 min-w-[44px] items-center justify-center rounded-md border px-4 py-2 ${destructive ? 'border-danger' : 'border-line'} bg-surface-2`}>
+      className={`min-h-12 min-w-[44px] items-center justify-center rounded-md border px-4 py-2 active:opacity-70 ${destructive ? 'border-danger' : 'border-line'} bg-surface-2`}>
       <Text className={`text-base ${disabled ? 'text-muted' : destructive ? 'text-danger' : 'text-text'}`}>{text ?? label}</Text>
     </Pressable>
   );
@@ -49,7 +49,7 @@ function ExercisePicker({ library, onPick, onClose }: {
           {matches.map((entry) => (
             <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`Add ${entry.name}`}
               accessibilityHint={`${entry.muscleGroup}, ${entry.bodyweight ? 'bodyweight' : entry.equipment}`}
-              onPress={() => onPick(entry)} className="min-h-14 min-w-[44px] justify-center rounded-md bg-surface px-4 py-2">
+              onPress={() => onPick(entry)} className="min-h-14 min-w-[44px] justify-center rounded-md bg-surface px-4 py-2 active:opacity-70">
               <Text className="text-lg text-text">{entry.name}</Text>
               <Text className="text-base text-muted">{entry.muscleGroup} · {entry.bodyweight ? 'bodyweight' : entry.equipment}</Text>
             </Pressable>
@@ -75,7 +75,7 @@ function ExerciseEditor({ exercise, entry, expanded, first, last, defaultRestSec
   return (
     <View className="gap-3 rounded-md border border-line-soft bg-surface p-3">
       <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${summary}`} accessibilityState={{ expanded }} onPress={onToggle}
-        className="min-h-12 min-w-[44px] justify-center">
+        className="min-h-12 min-w-[44px] justify-center active:opacity-70">
         <Text className="text-lg text-text">{name}</Text>
         <Text className="text-base text-muted">{summary}</Text>
       </Pressable>
@@ -185,7 +185,7 @@ export function ProgramEditor({ model, defaultRestSeconds, tools, saving = false
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
                   accessibilityLabel={`${label}, ${noun(template.exercises.length, 'exercise')}, ${noun(sets, 'set')}${flagged ? ', needs attention' : ''}`}
                   onPress={() => { setExpandedTemplateId(expanded ? null : template.id); setPickerTemplateId(null); setExpandedExerciseId(null); }}
-                  className="min-h-14 min-w-[44px] justify-center gap-1">
+                  className="min-h-14 min-w-[44px] justify-center gap-1 active:opacity-70">
                   <Text className="text-xl text-text">{templateIndex + 1}. {label}</Text>
                   <Text className="text-base text-muted">{noun(template.exercises.length, 'exercise')} · {noun(sets, 'set')}</Text>
                   {flagged && !expanded && <Text className="text-base text-danger">Needs attention</Text>}

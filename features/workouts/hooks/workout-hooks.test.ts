@@ -185,6 +185,26 @@ describe('useActiveSession', () => {
     expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ durationMs: 3_000 }));
   });
 
+  test('after a relaunch the rest picks up from the last set; skipping it then sticks (TRN-3)', async () => {
+    const last = { ...set(0, 80, 9), committedAt: Date.now() - 30_000 };
+    service.readSession.mockResolvedValue(detail([last]));
+    const { result } = await open();
+    expect(useActiveWorkout.getState()).toMatchObject({ restDeadline: last.committedAt + 90_000, restSeconds: 90 });
+    expect(result.current.model).toMatchObject({ rest: { deadlineMs: last.committedAt + 90_000, durationSeconds: 90 } });
+    await act(() => result.current.actions.skipRest());
+    service.readSession.mockResolvedValue(detail([{ ...last, reps: 8, editedAt: Date.now() }]));
+    await act(async () => { await client.invalidateQueries({ queryKey: workoutKeys.all }); });
+    await waitFor(() => expect(result.current.model).toMatchObject({ exercises: [{ sets: [{ reps: 8 }] }] }));
+    expect(useActiveWorkout.getState().restDeadline).toBeNull();
+  });
+
+  test('opening a finished session starts no rest, however recent its last set', async () => {
+    const recent = detail([set(0, 80, 9)]);
+    service.readSession.mockResolvedValue({ ...recent, session: { ...recent.session, endedAt: Date.now(), completed: true } });
+    await open();
+    expect(useActiveWorkout.getState()).toMatchObject({ activeSessionId: null, restDeadline: null });
+  });
+
   test('adding a set to a finished session commits it with undo, and leaves another active session alone (TRN-9)', async () => {
     const finished = detail([set(0, 80, 9)]);
     service.readSession.mockResolvedValue({ ...finished, session: { ...finished.session, endedAt: t0 + 3_600_000, completed: true } });

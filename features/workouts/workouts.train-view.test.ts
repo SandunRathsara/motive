@@ -33,6 +33,15 @@ describe('Train (S2)', () => {
     expect(content.otherActivity).toEqual([{ id: 'w2', title: 'Running', timeText: 'Tue 10 Nov, 07:30', durationText: '30 min' }]);
   });
 
+  test('every session stays reachable, however many there are (TRN-9)', () => {
+    const sessions = Array.from({ length: 25 }, (_, index) => finished(`s${index}`, t0 - index * 86_400_000, []));
+    const content = buildTrainingWeek({
+      now: t0, program: { rotation: [fullBody] }, weeklySessionTarget: 3, completedThisWeek: 0, sessions, active: null, next: fullBody,
+      linking: { links: [], otherActivity: [], workouts: [] },
+    }, utc);
+    expect(content.recentSessions.map((item) => item.sessionId)).toEqual(sessions.map((item) => item.id));
+  });
+
   test('an active session is offered for Resume and the bar caps at the target', () => {
     const active = { ...session(), sets: [entry('a', squat, 0, 80, 8)] };
     const content = buildTrainingWeek({

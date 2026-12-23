@@ -76,3 +76,9 @@ test('has no animation to reduce: progress is stepped segments updated by text-o
   await advance(45_000);
   expect(screen.getAllByTestId('rest-segment-filled', { hidden: true })).toHaveLength(5);
 });
+
+test('its pinned text is capped, backed by the Large Content Viewer', async () => {
+  await render(<RestBar deadlineMs={clock + 90_000} {...props()} />);
+  for (const text of ['1:30', '+30 s', 'Skip']) expect(screen.getByText(text)).toHaveProp('maxFontSizeMultiplier', 1.5);
+  expect(screen.getByRole('button', { name: 'Skip rest' })).toHaveProp('accessibilityLargeContentTitle', 'Skip');
+});

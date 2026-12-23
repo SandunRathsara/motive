@@ -88,3 +88,13 @@ test('keeps each decision point to five choices or fewer', async () => {
   expect(screen.getByRole('button', { name: 'Show all 7 templates' })).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: /^T6,/ })).toBeNull();
 });
+
+test('older sessions load ten at a time and open like the latest ones (TRN-9)', async () => {
+  const h = handlers();
+  const recentSessions = Array.from({ length: 12 }, (_, index) => ({ ...base.recentSessions[1], sessionId: `s${index}`, dateText: `Day ${index}` }));
+  await render(<TrainingWeek content={{ ...base, recentSessions }} {...h} />);
+  expect(screen.queryByText('Day 11')).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'Show older sessions' }));
+  await fireEvent.press(screen.getByRole('button', { name: /Day 11/ }));
+  expect(h.onOpenSession).toHaveBeenCalledWith('s11');
+});
