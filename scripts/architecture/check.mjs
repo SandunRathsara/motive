@@ -21,6 +21,9 @@ const HEALTHKIT = /healthkit|^react-native-health(?:\/|$)/i;
 const PROGRESSION_MODULE = /^features\/workouts\/workouts\.progression(?:\.[\w-]+)*\.ts$/;
 // docs/ARCHITECTURE.md §4; slice 2 (DATA-4): one native share adapter, behind the data feature's services.
 const SHARE_ADAPTER = 'features/data/services/share.ts';
+// docs/ARCHITECTURE.md §4; slice 11 (D5): the scripted coach has one importer, which must not import it statically.
+const SCRIPTED_COACH = /^features\/coach\/services\/scripted-coaching(?:\.ts)?$/;
+const COACH_COMPOSITION = 'features/coach/services/coaching.ts';
 // TECH_STACK §6 AI-1: only the Worker talks to a model provider or FoodData Central, so their hosts never appear in the app.
 const PROVIDER_HOST = /\b(?:api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.nal\.usda\.gov)\b/i;
 // TECH_STACK §6 AI-1: one validated wrapper reaches the signing key.
@@ -88,6 +91,10 @@ export function checkArchitecture(root = process.cwd()) {
       // rules cannot import features/health, including type-only and deep imports. Linking may (SIG-9).
       if (PROGRESSION_MODULE.test(relative) && (target === 'features/health' || (target ?? '').startsWith('features/health/'))) {
         add(node, 'progression-health', `Progression rules cannot import '${specifier}' (TRN-11).`, 4);
+      }
+      if (SCRIPTED_COACH.test(target ?? '') && relative !== 'features/coach/services/coaching.test.ts'
+        && (relative !== COACH_COMPOSITION || (!typeOnly && !ts.isCallExpression(node)))) {
+        add(node, 'scripted-coach', `The scripted coach is reachable only from ${COACH_COMPOSITION}, by a require behind the variant test.`, 4);
       }
       // docs/ARCHITECTURE.md §4: enforce the importer/dependency table, including type-only contracts.
       let forbidden = false;

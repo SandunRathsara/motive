@@ -17,9 +17,13 @@
     "lib/logger.ts": "console.info('safe-code'); console['warn']('safe-code');",
     "lib/native/proxy-key.ts": "import { requireNativeModule } from 'expo'; requireNativeModule('MotiveProxyKey'); // https://api.anthropic.com is only a comment",
     "features/workouts/workouts.linking.ts": "import type { HealthWorkout } from '@/features/health'; export type Linkable = Pick<HealthWorkout, 'id'>;",
-    "features/workouts/workouts.progression.ts": "import type { Goal } from '@/features/goals'; export const rule = (goal: Goal) => goal;"
+    "features/workouts/workouts.progression.ts": "import type { Goal } from '@/features/goals'; export const rule = (goal: Goal) => goal;",
+    "features/coach/services/coaching.ts": "export const service = process.env.EXPO_PUBLIC_APP_VARIANT === 'verification' ? (require('./scripted-coaching') as typeof import('./scripted-coaching')).scripted : null;"
   },
   "violations": [
+    { "path": "features/coach/services/coaching.ts", "source": "import { scripted } from './scripted-coaching';", "rule": "scripted-coach" },
+    { "path": "features/coach/services/coach.ts", "source": "const { scripted } = require('./scripted-coaching');", "rule": "scripted-coach" },
+    { "path": "features/coach/index.ts", "source": "export { scripted } from './services/scripted-coaching';", "rule": "scripted-coach" },
     { "path": "app/private.ts", "source": "import { useHealth } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },
     { "path": "app/contract.ts", "source": "import type { Health } from '@/features/health/health.types';", "rule": "import-boundary" },
     { "path": "components/PrivateType.ts", "source": "import type { Health } from '@/features/health/hooks/useHealth';", "rule": "import-boundary" },
