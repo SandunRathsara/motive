@@ -17,8 +17,12 @@ appId: dev.motive.app
     element:
       id: "today-training-action"
     direction: DOWN
-    centerElement: true
     timeout: 40000
+# The card ends the page: go to the end, clear of Today's pinned quick-adds.
+- swipe:
+    start: "50%,45%"
+    end: "50%,20%"
+    duration: 1500
 - tapOn:
     id: "today-training-action"
 - assertVisible:
