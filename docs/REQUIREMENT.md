@@ -348,6 +348,7 @@ _Decided in: [Nutrition adaptation rules](https://github.com/SandunRathsara/moti
   - No write types are requested and there is no `NSHealthUpdateUsageDescription`.
   - A type is added only when a Phase 1 rule consumes it, through a new decision record.
 - **SIG-2** **Sync:** foreground only, on app open and pull-to-refresh, with no background delivery.
+  - If Apple Health doesn't answer a read within 15 seconds, that refresh counts as attempted and failed, so reviews and safety cards still run. Delete-all never waits for Apple Health.
   - Health access is requested from **Connect Apple Health** on S10, shown while the state is `notRequested`. Slice 4 may add an onboarding step.
   - The first sync backfills 90 days for all five types. After that, anchored queries fetch only changes, and deletions remove the cached copy.
   - Normalized samples are cached in the Personal Health Record, so evidence cites stable local sample IDs.

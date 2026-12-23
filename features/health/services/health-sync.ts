@@ -13,6 +13,10 @@ export interface HealthSyncDependencies {
   pageLimit?: number;
 }
 
+/** HealthKit normally answers well within a second. Reviews and data safety cards wait for the open refresh, so it can't wait forever. */
+const healthKitTimeoutMs = 15_000;
+const timedOut = 'healthKitTimeout';
+
 export interface HealthTypeSyncResult {
   type: HealthSignalType;
   /** Null when no validated persisted or newly observed state is available. */
@@ -41,6 +45,19 @@ export function createHealthSync(deps: HealthSyncDependencies) {
     return result;
   };
   let stopped = false;
+  let abandonReads!: () => void;
+  const readsAbandoned = new Promise<never>((_, reject) => { abandonReads = () => reject(new Error('healthSyncInterrupted')); });
+  readsAbandoned.catch(() => undefined);
+  /**
+   * Waits for HealthKit, but not past a stop or, when given, `limitMs`. A late answer is dropped. Only HealthKit is abandoned:
+   * record writes are never raced, so stopping still waits for them.
+   */
+  async function fromHealthKit<T>(answer: Promise<T>, limitMs?: number): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limits: Promise<never>[] = [readsAbandoned];
+    if (limitMs !== undefined) limits.push(new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(timedOut)), limitMs); }));
+    try { return await Promise.race([answer, ...limits]); } finally { clearTimeout(timer); }
+  }
   let openAttempted = Promise.resolve();
   function trackOpen(trigger: 'open' | 'refresh', pending: Promise<HealthSyncResult>): Promise<HealthSyncResult> {
     if (trigger === 'open') openAttempted = pending.then(() => undefined, () => undefined);
@@ -86,6 +103,7 @@ export function createHealthSync(deps: HealthSyncDependencies) {
     connect: (): Promise<HealthSyncResult> => start('refresh', true),
     async stopIngestion(): Promise<void> {
       stopped = true;
+      abandonReads();
       await Promise.all([tail, inFlight, connecting]);
     },
     /** Erased instances stay stopped. The app must create/register a new instance after reopening. */
@@ -124,10 +142,21 @@ export function createHealthSync(deps: HealthSyncDependencies) {
     const db = connection();
     const repository = createHealthRepository(db);
     const results: HealthTypeSyncResult[] = [];
-    const available = await deps.adapter.isAvailable();
+    let responding = true;
+    /** After one read times out the rest of this run fails at once, so five types can't each wait. */
+    const read = async <T>(ask: () => Promise<T>): Promise<T> => {
+      if (!responding) throw new Error(timedOut);
+      try { return await fromHealthKit(ask(), healthKitTimeoutMs); }
+      catch (error) {
+        if (error instanceof Error && error.message === timedOut) responding = false;
+        throw error;
+      }
+    };
+    const available = await read(() => deps.adapter.isAvailable());
     guard();
     if (authorize && available) {
-      await deps.adapter.requestReadAuthorization();
+      // No limit: this waits for the user's answer to the permission sheet.
+      await fromHealthKit(deps.adapter.requestReadAuthorization());
       guard();
     }
     for (const type of healthSignalTypes) {
@@ -151,7 +180,7 @@ export function createHealthSync(deps: HealthSyncDependencies) {
           result.errors.push({ kind: 'unavailable' });
           logEvent('health_sync_failed', { errorCode: 'healthUnavailable' });
           // 'unknown' is not evidence of a previous request: do not fetch it (HK-1).
-        } else if (await deps.adapter.requestStatus(type) === 'unnecessary') {
+        } else if (await read(() => deps.adapter.requestStatus(type)) === 'unnecessary') {
           guard();
           const queriedAt = now();
           availability = { type, ...times, state: 'requested', readState: null, lastQueryAt: queriedAt };
@@ -164,7 +193,7 @@ export function createHealthSync(deps: HealthSyncDependencies) {
           let hasMore: boolean;
           do {
             guard();
-            const page = await deps.adapter.anchoredFetch(type, { anchor, startMs: backfillStartMs, limit: deps.pageLimit ?? 500 });
+            const page = await read(() => deps.adapter.anchoredFetch(type, { anchor, startMs: backfillStartMs, limit: deps.pageLimit ?? 500 }));
             guard();
             const samples: HealthSampleDto[] = [];
             let skipped = 0;

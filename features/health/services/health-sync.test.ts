@@ -349,7 +349,55 @@ test('concurrent open and refresh requests share one run and one result', async 
   expect((await repository.listSamples('bodyMass')).rows).toHaveLength(1);
 });
 
-test('stopIngestion drains an in-flight native fetch, discards its page and refuses future syncs', async () => {
+test('a HealthKit that never answers fails the open refresh after 15 s, once for all types, and the next sync works', async () => {
+  adapter.authorizationRequested = true;
+  adapter.addSample(weight(1));
+  const fetch = adapter.anchoredFetch.bind(adapter);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const asked = jest.fn();
+  adapter.anchoredFetch = async (type, input) => { asked(type); await gate; return fetch(type, input); };
+  const limits: (() => void)[] = [];
+  const timer = jest.spyOn(global, 'setTimeout').mockImplementation(((work: () => void, ms?: number) => { if (ms === 15_000) limits.push(work); return 0; }) as unknown as typeof setTimeout);
+  const sync = createHealthSync({ adapter, connection: db, now: () => now });
+  const pending = sync.sync('open');
+  let attempted = false;
+  void sync.refreshOnOpenAttempted().then(() => { attempted = true; });
+  while (!asked.mock.calls.length) await Promise.resolve();
+  expect(attempted).toBe(false);
+  limits.at(-1)!();
+  const result = await pending;
+  await sync.refreshOnOpenAttempted();
+  timer.mockRestore();
+  expect(attempted).toBe(true);
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(result.types).toHaveLength(5);
+  expect(result.types.every((row) => row.errors.some((error) => error.kind === 'queryFailed'))).toBe(true);
+  // The late page is dropped, not written.
+  release();
+  await sync.whenIdle();
+  expect((await repository.listSamples()).rows).toEqual([]);
+  adapter.anchoredFetch = fetch;
+  expect(await sync.sync('refresh')).toMatchObject({ types: expect.arrayContaining([expect.objectContaining({ type: 'bodyMass', addedCount: 1, errors: [] })]) });
+});
+
+test.each(['a read', 'the permission request'])('delete-all is not held up when HealthKit never answers %s', async (waitingFor) => {
+  adapter.authorizationRequested = true;
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => { entered = resolve; });
+  const never = () => { entered(); return new Promise<never>(() => {}); };
+  if (waitingFor === 'a read') adapter.anchoredFetch = never; else adapter.requestReadAuthorization = never;
+  const sync = createHealthSync({ adapter, connection: db, now: () => now });
+  setActiveHealthSync(sync);
+  const pending = waitingFor === 'a read' ? sync.sync('open') : sync.connect();
+  await started;
+  await healthEraseParticipant.quiesce();
+  expect(await pending).toMatchObject({ error: { kind: 'stopped' } });
+  await healthEraseParticipant.reset();
+  expect(await healthEraseParticipant.isClear()).toBe(true);
+});
+
+test('stopIngestion ends a sync waiting on a native fetch, discards its page and refuses future syncs', async () => {
   adapter.authorizationRequested = true;
   adapter.addSample(weight(1));
   let entered!: () => void;
@@ -492,7 +540,7 @@ test('deleting a signal history while reads are off keeps its reset anchor until
   expect((await repository.listSamples('bodyMass')).rows.map((sample) => sample.uuid)).toEqual([uuid(1)]);
 });
 
-test('stopIngestion also drains authorization in flight and connect failures return typed results', async () => {
+test('stopIngestion also ends authorization in flight and connect failures return typed results', async () => {
   adapter.requestReadAuthorization = async () => { throw new Error('private authorization failure'); };
   const failed = createHealthSync({ adapter, connection: db, now: () => now });
   await expect(failed.connect()).resolves.toMatchObject({ types: [], error: { kind: 'queryFailed' } });
