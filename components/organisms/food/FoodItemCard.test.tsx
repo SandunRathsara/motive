@@ -74,7 +74,7 @@ test('offline, alternatives still swap while Clarify is blocked with its reason 
   await openDetails();
   expect(screen.getByText('Butter · 14 g')).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Use Brown rice' }));
-  expect(actions.swapItem).toHaveBeenCalledWith('rice', 0);
+  expect(actions.swapItem).toHaveBeenCalledWith('rice', 0, 'Brown rice');
   await fireEvent.changeText(screen.getByTestId('food-clarify'), 'wild rice');
   expect(screen.getByText('Needs a connection.')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Clarify' })).toBeDisabled();

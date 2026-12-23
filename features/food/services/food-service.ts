@@ -177,6 +177,7 @@ export function createFoodService(deps: FoodServiceDeps) {
       if (!found) throw new FoodError('notFound');
       const next = edit(found.item);
       if (!next) throw new FoodError('invalidState');
+      if (next === found.item) return; // Nothing to change, so no correction to count.
       await countEdit(repository, found.owner);
       await repository.updateItem(next);
     });
@@ -320,7 +321,9 @@ export function createFoodService(deps: FoodServiceDeps) {
 
     setMultiplier: (itemId: string, multiplier: number) => editItem(itemId, (item) => withMultiplier(item, multiplier)),
     setExactAmount: (itemId: string, amount: number | null) => editItem(itemId, (item) => withExactAmount(item, amount)),
-    swapItem: (itemId: string, index: number) => editItem(itemId, (item) => withAlternative(item, index)),
+    /** `name` is the alternative as shown. A second tap on it finds the swap done, and must not swap back. */
+    swapItem: (itemId: string, index: number, name: string) => editItem(itemId, (item) =>
+      item.name === name && item.alternatives[index]?.name !== name ? item : withAlternative(item, index)),
     async removeItem(itemId: string) {
       await write(async (repository) => {
         const found = await repository.getItem(itemId);

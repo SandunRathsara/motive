@@ -102,7 +102,8 @@ export interface FoodReviewActions {
   setMultiplier(itemId: string, multiplier: number): void;
   /** Null clears the exact amount and returns to the multiplier. */
   setExactAmount(itemId: string, amount: number | null): void;
-  swapItem(itemId: string, alternativeIndex: number): void;
+  /** `name` is the alternative as shown, so a second tap can't swap it back. */
+  swapItem(itemId: string, alternativeIndex: number, name: string): void;
   clarifyItem(itemId: string, text: string): Promise<boolean>;
   removeItem(itemId: string): void;
   addItem(text: string): Promise<boolean>;

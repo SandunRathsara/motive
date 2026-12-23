@@ -67,7 +67,7 @@ export function useFoodReview(kind: FoodOwner['kind'], id: string) {
   const actions: FoodReviewActions = {
     setMultiplier: (itemId, multiplier) => run(() => foodService.setMultiplier(itemId, multiplier)),
     setExactAmount: (itemId, amount) => run(() => foodService.setExactAmount(itemId, amount)),
-    swapItem: (itemId, index) => run(() => foodService.swapItem(itemId, index)),
+    swapItem: (itemId, index, name) => run(() => foodService.swapItem(itemId, index, name)),
     removeItem: (itemId) => run(() => foodService.removeItem(itemId)),
     dropFragment: (fragmentId) => run(() => foodService.dropFragment(id, fragmentId)),
     setSlot: (slot) => run(() => foodService.setSlot(owner, slot)),

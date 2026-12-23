@@ -19,6 +19,7 @@ import { createFoodRepository } from '../services/food-repository';
 import { recognition } from '../services/recognition';
 import { useFoodReview } from './useFoodReview';
 import { useFuelDay } from './useFuelDay';
+import { useTodayIntake } from './useTodayIntake';
 
 /**
  * The food hooks on the real composition root, query client and migrated SQLite record. Only the network
@@ -171,11 +172,23 @@ describe('review edits', () => {
     // Unknown kcal makes the total a lower bound, never a lower number (FOOD-4).
     expect(result.current.model).toMatchObject({ totals: { kcalText: '≥ 260 kcal', unknownText: '1 item unknown' }, confirm: { label: 'Confirm without 1 item' } });
     await act(async () => { result.current.actions.setExactAmount('i1', 100); });
-    await act(async () => { result.current.actions.swapItem('i1', 0); });
+    await act(async () => { result.current.actions.swapItem('i1', 0, 'Dal'); });
     await act(async () => { result.current.actions.dropFragment('f1'); });
     await waitFor(() => expect(result.current.model).toMatchObject({ items: [{ name: 'Dal', kcalText: '120 kcal' }, { kcalText: '—' }], confirm: { label: 'Confirm' } }));
     await act(async () => { result.current.actions.removeItem('i2'); });
     await waitFor(() => expect(result.current.model).toMatchObject({ totals: { kcalText: '120 kcal', unknownText: null } }));
+  });
+
+  test('a double tap on an alternative swaps once; choosing the first food again swaps back', async () => {
+    const dal = { name: 'Dal', source: { fdcId: 2, description: 'Dal', dataType: 'Survey (FNDDS)' as const, publicationVersion: '2024-10-31', per100g: { kcal: 120, proteinG: 8, carbsG: 20, fatG: 1 }, gramsPerMl: null } };
+    await seedDraft({}, [foodItem({ alternatives: [dal] })]);
+    const { result } = await openReview('draft', 'd1');
+    await act(async () => { result.current.actions.swapItem('i1', 0, 'Dal'); result.current.actions.swapItem('i1', 0, 'Dal'); });
+    await waitFor(() => expect(result.current.model).toMatchObject({ items: [{ name: 'Dal' }] }));
+    expect(result.current.errorText).toBeNull();
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 1 }, items: [{ name: 'Dal', revision: 1 }] });
+    await act(async () => { result.current.actions.swapItem('i1', 0, 'Rice'); });
+    await waitFor(() => expect(result.current.model).toMatchObject({ items: [{ name: 'Rice' }] }));
   });
 
   test('a double tap on Remove removes one item and reports no missing meal', async () => {
@@ -346,6 +359,18 @@ describe('recognition from the review', () => {
     await waitFor(() => expect(result.current.model).toMatchObject({ safetyCard: null }));
     await waitFor(() => expect(fuel.result.current.model).toMatchObject({ drafts: [{ safetyCard: null }] }));
   });
+});
+
+test('Today never shows the old totals after a refresh that cannot read the record; Retry recovers', async () => {
+  await seedEntry();
+  const { result } = await renderHook(() => useTodayIntake(), { wrapper });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  failReads();
+  await act(async () => { await queryClient.invalidateQueries(); });
+  await waitFor(() => expect(result.current.status).toBe('error'));
+  restoreReads();
+  await act(async () => { if (result.current.status === 'error') result.current.retry(); });
+  await waitFor(() => expect(result.current.status).toBe('ready'));
 });
 
 describe('useFuelDay', () => {

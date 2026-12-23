@@ -94,7 +94,7 @@ export function FoodItemCard({ item, sentenceBlockedText, actions }: {
           <Text className="text-base font-semibold text-text">Pick another match</Text>
           {item.alternatives.map((alternative) => <Pressable key={alternative.index} testID={`food-alternative-${alternative.index}`} accessibilityRole="button"
             accessibilityLabel={`Use ${alternative.name}`} accessibilityValue={{ text: alternative.detail }} accessibilityHint={`Replaces ${item.name}`}
-            onPress={() => actions.swapItem(item.id, alternative.index)}
+            onPress={() => actions.swapItem(item.id, alternative.index, alternative.name)}
             className="min-h-14 min-w-[44px] justify-center gap-1 rounded-sm border border-line bg-surface-2 px-4 py-2 active:opacity-70">
             <Text className="text-base text-text">{alternative.name}</Text>
             <Text className="text-base text-muted">{alternative.detail}</Text>

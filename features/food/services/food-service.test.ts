@@ -533,7 +533,7 @@ describe('what the owner sees when something is missing or fails', () => {
     const none = recognized({ items: [] });
     expect(await food.commitClarification('i1', 0, none)).toBe(false);
     expect(await food.commitAddition({ kind: 'draft', id: 'd1' }, none)).toBe(false);
-    await expect(food.swapItem('i1', 0)).rejects.toMatchObject({ code: 'invalidState' });
+    await expect(food.swapItem('i1', 0, 'Dal')).rejects.toMatchObject({ code: 'invalidState' });
     expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 0 }, items: [{ id: 'i1', revision: 0 }] });
   });
 

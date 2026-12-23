@@ -12,6 +12,7 @@ export function useTodayIntake(): TodayIntakeViewModel {
   const today = dayKey(useNow());
   const query = useQuery({ queryKey: foodKeys.today(today), queryFn: () => foodService.readToday(today, shiftDay(today, -1)) });
   if (query.isPending) return { status: 'loading' };
-  if (!query.data) return { status: 'error', retry: () => { void query.refetch(); } };
+  // A failed refresh hides the last totals: they must not read as current.
+  if (query.isError || !query.data) return { status: 'error', retry: () => { void query.refetch(); } };
   return { status: 'ready', ...todayIntakeContent(query.data) };
 }
