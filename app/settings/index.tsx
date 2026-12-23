@@ -18,6 +18,7 @@ export default function SettingsRoute() {
     plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
     training={<TrainingSettings model={training.model} onOpenProgram={() => router.push('/program')} />}
+    profile={{ onOpen: () => router.push('/settings/profile') }}
     data={{ exportModel, deleteModel, busy: lifecycle.phase !== 'ready',
       exportPaused: verification.available && lifecycle.paused === 'afterStaging',
       onOpenReport: () => router.push('/settings/report') }}
