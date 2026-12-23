@@ -23,7 +23,7 @@ test('a shortfall lists only what is short', () => {
   expect(shortfallText({ loggedDays: 11, weighIns: 5, firstWeekWeighIns: 2, lastWeekWeighIns: 2 })).toBe('11 of 14 Logged Days, 5 of 8 weigh-ins');
   expect(shortfallText({ loggedDays: 14, weighIns: 8, firstWeekWeighIns: 1, lastWeekWeighIns: 2 })).toBe('1 of 2 weigh-ins in the first 7 days');
   expect(shortfallText(review)).toBeNull();
-  expect(excludedTexts({ ...excluded, noEntries: 2, pendingReview: 1 })).toEqual(['2 days with nothing logged', '1 day with a meal still to review']);
+  expect(excludedTexts({ ...excluded, noEntries: 2, pendingReview: 1 })).toEqual(['1 day with a meal still to review', '2 days with nothing logged']);
 });
 
 test('every no-change review states its reason', () => {

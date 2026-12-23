@@ -90,7 +90,9 @@ test('scores provider failures, but leaves an outage pending', async () => {
   const { client } = fakeClient((body, provider, count) => count === 1 ? { ok: false, error: 'timeout', answered: false, usage: null, latencyMs: 45_000 }
     : count === 2 ? { ok: false, error: 'fdcUnavailable', answered: true, usage: usage(provider), latencyMs: 10 } : success(body, provider, count));
   assert.equal(await run(client, log, ledger), 1);
-  assert.deepEqual(log.get('recognition/openai/m1/photo/1')?.outcome, { ok: false, error: 'timeout' });
+  const timedOut = log.get('recognition/openai/m1/photo/1');
+  assert.ok(timedOut?.type === 'recognition');
+  assert.deepEqual(timedOut.outcome, { ok: false, error: 'timeout' });
   assert.equal(log.get('recognition/anthropic/m1/photo/1'), undefined);
   assert.ok(ledger.spentUsd > worstCaseUsd.recognition, 'an unmeasured timeout keeps its full reservation');
 });
