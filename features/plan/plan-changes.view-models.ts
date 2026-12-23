@@ -67,7 +67,7 @@ export function planDiffLines(version: PlanVersion): string[] {
     return [version.number === 1 ? `${label} ${text(entry.to)}` : `${label} ${text(entry.from as T)} → ${text(entry.to)}`];
   };
   const deload = diff.deload
-    ? [version.source !== 'Revert' && diff.deload.to ? `Deload for the next ${sessions(diff.deload.to.sessions)}` : 'Deload ended early'] : [];
+    ? [version.source !== 'Revert' && diff.deload.to ? `Deload for the next ${diff.deload.to.sessions === 1 ? 'session' : sessions(diff.deload.to.sessions)}` : 'Deload ended early'] : [];
   return [
     ...change('Goal', diff.goal, goalLabel), ...change('Rate', diff.ratePreset, rate),
     ...change('kcal', diff.kcalTarget, number), ...change('Protein floor (g)', diff.proteinFloorG, number),
@@ -89,7 +89,7 @@ function stateText(change: PlanChangeRecord): string {
     case 'applied': return `Applied${resolved}`;
     case 'declined': return `Not now${resolved}`;
     case 'reverted': return `Reverted${resolved}`;
-    case 'superseded': return `${change.supersededBy === 'userEdit' ? 'Replaced by your edit' : 'Replaced by a newer review'}${resolved}`;
+    case 'superseded': return `${change.supersededBy === 'userEdit' ? 'Replaced by a change you made' : 'Replaced by a newer review'}${resolved}`;
   }
 }
 

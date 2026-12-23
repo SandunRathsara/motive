@@ -60,7 +60,7 @@ test('the Plan screen: proposed on top, diffs newest first, Revert only where al
     [2, 'Plan Change #1', ['Weekly sessions 4 → 3'], 1, 1],
     [1, 'Starting plan', expect.arrayContaining(['Weekly sessions 4', 'Starter Training Program']), null, null],
   ]);
-  expect(content.notApplied.map(({ number, stateText }) => [number, stateText.replace(/ on .*/, '')])).toEqual([[3, 'Replaced by your edit'], [2, 'Not now']]);
+  expect(content.notApplied.map(({ number, stateText }) => [number, stateText.replace(/ on .*/, '')])).toEqual([[3, 'Replaced by a change you made'], [2, 'Not now']]);
   expect(content.skippedText).toBe('1 Plan Change couldn’t be read and was skipped.');
 });
 

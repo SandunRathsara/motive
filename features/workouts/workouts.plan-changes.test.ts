@@ -40,5 +40,6 @@ test('Deload lists each Stall, and Health only as context where unknown is never
     { label: 'HRV', value: 'Last 7 days 42 ms (6 of 7 days). Baseline 48 ms (6 of 7 days).', context: true },
     { label: 'Resting heart rate', value: 'Last 7 days 58 bpm (6 of 7 days). Baseline 55 bpm (6 of 7 days).', context: true },
   ]);
+  expect(explainDeload(record({ ...deload, sessions: 1 }, { kind: 'deload', direction: null }))).toMatchObject({ title: 'Deload for your next session', horizon: expect.stringContaining('the next session you start') });
   expect(explainDeload(record({ ...deload, health: null }, { kind: 'deload', direction: null })).evidence).toHaveLength(2);
 });

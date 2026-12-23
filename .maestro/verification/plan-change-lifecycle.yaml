@@ -21,8 +21,12 @@ appId: dev.motive.app.verification
 - assertVisible: 'Weekly target 4 → 3 sessions'
 - tapOn:
     id: "plan-change-why"
-- assertVisible: "How to reverse it"
-- assertVisible: 'Your Training Program, 3 full weeks old'
+- scrollUntilVisible:
+    element: 'Your Training Program, 3 full weeks old'
+    direction: DOWN
+- scrollUntilVisible:
+    element: "How to reverse it"
+    direction: DOWN
 - tapOn:
     id: "plan-change-apply"
 - assertVisible:

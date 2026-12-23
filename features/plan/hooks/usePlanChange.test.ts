@@ -31,7 +31,7 @@ test('after Apply commits, the slot empties because every read is refreshed', as
   await act(() => { result.current.actions.apply(1); });
   await waitFor(() => expect(result.current.card).toBeNull());
   expect(service.apply).toHaveBeenCalledWith(1);
-  expect(result.current.actions.errorText).toBeUndefined();
+  expect(result.current.actions.failure).toBeNull();
 });
 
 test('a failed Not now keeps the proposal and says it was not saved', async () => {
@@ -39,7 +39,7 @@ test('a failed Not now keeps the proposal and says it was not saved', async () =
   const { result } = await renderHook(() => ({ card: useRecommendation(), actions: usePlanChangeActions() }), { wrapper });
   await waitFor(() => expect(result.current.card).not.toBeNull());
   await act(() => { result.current.actions.notNow(1); });
-  await waitFor(() => expect(result.current.actions.errorText).toBe('Not saved. Nothing was changed. Try again.'));
+  await waitFor(() => expect(result.current.actions.failure).toEqual({ number: 1, text: 'Not saved. Nothing was changed. Try again.' }));
   expect(result.current.card?.number).toBe(1);
 });
 

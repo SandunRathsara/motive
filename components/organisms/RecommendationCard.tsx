@@ -10,7 +10,7 @@ import { BeforeAfter } from '@/components/molecules/BeforeAfter';
  */
 export function RecommendationCard({ model, actions, onWhy }: {
   model: RecommendationViewModel;
-  actions: Pick<PlanChangeActions, 'apply' | 'notNow' | 'busy' | 'errorText'>;
+  actions: Pick<PlanChangeActions, 'apply' | 'notNow' | 'busy' | 'failure'>;
   onWhy: (number: number) => void;
 }) {
   return (
@@ -22,7 +22,7 @@ export function RecommendationCard({ model, actions, onWhy }: {
       <BeforeAfter before={model.beforeText} after={model.afterText} />
       <Text className="text-lg text-text">{model.why}</Text>
       <Text className="text-base text-muted">{model.effectText}</Text>
-      <InlineNotice text={actions.errorText} error />
+      <InlineNotice text={actions.failure?.number === model.number ? actions.failure.text : undefined} error />
       <View className="gap-3">
         <ActionButton testID="plan-change-apply" label="Apply" accessibilityLabel={`Apply ${model.title}`} disabled={actions.busy} onPress={() => actions.apply(model.number)} />
         <View className="flex-row gap-3">

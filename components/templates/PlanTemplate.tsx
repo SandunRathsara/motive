@@ -11,6 +11,10 @@ export function PlanTemplate({ model, actions, onOpenChange }: {
   actions: PlanChangeActions;
   onOpenChange: (number: number) => void;
 }) {
+  const { failure } = actions;
+  // A failed action reports beside its own card or history row; this covers a change that is in neither.
+  const unplaced = model.status === 'ready' && failure && failure.number !== model.proposed?.number
+    && !model.versions.some((version) => version.changeNumber === failure.number) ? failure.text : undefined;
   return (
     <ScrollView className="flex-1 bg-bg" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="gap-8 p-6 pb-10">
       {model.status === 'loading' && <Text accessibilityLiveRegion="polite" className="text-lg text-muted">Loading your plan…</Text>}
@@ -19,13 +23,11 @@ export function PlanTemplate({ model, actions, onOpenChange }: {
         <ActionButton label="Try again" variant="secondary" onPress={model.retry} />
       </View>}
       {model.status === 'ready' && <>
-        {model.proposed
-          ? <View className="gap-3">
-            <Text accessibilityRole="header" className="text-xl font-semibold text-text">Proposed</Text>
-            <RecommendationCard model={model.proposed} actions={actions} onWhy={onOpenChange} />
-          </View>
-          // The card shows its own failure; a failed Revert needs a place when there is no card.
-          : <InlineNotice text={actions.errorText} error />}
+        <InlineNotice text={unplaced} error />
+        {model.proposed && <View className="gap-3">
+          <Text accessibilityRole="header" className="text-xl font-semibold text-text">Proposed</Text>
+          <RecommendationCard model={model.proposed} actions={actions} onWhy={onOpenChange} />
+        </View>}
         <View className="gap-3">
           <Text accessibilityRole="header" className="text-xl font-semibold text-text">Current plan</Text>
           <View testID="current-plan" className="gap-3 rounded-lg border border-line-soft bg-surface p-6">
@@ -39,7 +41,7 @@ export function PlanTemplate({ model, actions, onOpenChange }: {
             </View>)}
           </View>
         </View>
-        <PlanHistory versions={model.versions} notApplied={model.notApplied} busy={actions.busy} onOpenChange={onOpenChange} onRevert={actions.revert} />
+        <PlanHistory versions={model.versions} notApplied={model.notApplied} busy={actions.busy} failure={failure} onOpenChange={onOpenChange} onRevert={actions.revert} />
         {model.skippedText && <Text className="text-base text-muted">{model.skippedText}</Text>}
       </>}
     </ScrollView>

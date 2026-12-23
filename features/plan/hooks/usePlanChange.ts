@@ -30,7 +30,7 @@ export function usePlanChangeDetail(number: number | null): PlanChangeDetailView
   return query.data ? { status: 'ready', ...buildPlanChangeDetail(query.data) } : { status: 'missing' };
 }
 
-/** Today's single recommendation slot: null hides it (TODAY-2). */
+/** Today's single recommendation slot: null hides it (TODAY-2). A failed read hides it too; the Plan screen reports it. */
 export function useRecommendation(): RecommendationViewModel | null {
   const query = useQuery({ queryKey: planKeys.pendingChange, queryFn: () => planChangeService.pending() });
   return query.data ? buildRecommendation(query.data) : null;
@@ -49,18 +49,20 @@ export interface PlanChangeActions {
   notNow: (number: number) => void;
   revert: (number: number) => void;
   busy: boolean;
-  errorText?: string;
+  /** The change whose action failed, so its message never shows on another one. */
+  failure: { number: number; text: string } | null;
 }
 
 /** Apply, Not now and Revert. The screen changes only after the commit, when every read is refreshed. */
 export function usePlanChangeActions(): PlanChangeActions {
   const client = useQueryClient();
-  const { mutate, isPending, error } = useMutation({
+  const { mutate, isPending, error, variables } = useMutation({
     mutationKey: planKeys.resolveChange,
     mutationFn: ({ action, number }: { action: 'apply' | 'notNow' | 'revert'; number: number }) => planChangeService[action](number),
     // Also after a refusal: the change on screen was no longer current.
     onSettled: () => client.invalidateQueries(),
   });
   const run = useCallback((action: 'apply' | 'notNow' | 'revert') => (number: number) => mutate({ action, number }), [mutate]);
-  return { apply: run('apply'), notNow: run('notNow'), revert: run('revert'), busy: isPending, errorText: planChangeErrorText(error) };
+  const text = planChangeErrorText(error);
+  return { apply: run('apply'), notNow: run('notNow'), revert: run('revert'), busy: isPending, failure: text && variables ? { number: variables.number, text } : null };
 }

@@ -62,8 +62,8 @@ export function PlanChangeTemplate({ model, actions, askCoach }: {
           {askCoach}
         </>}
       </ScrollView>
-      {model.status === 'ready' && (model.pending || model.revertible || actions.errorText) && <View className="gap-3 border-t border-line-soft px-6 pb-2 pt-3">
-        <InlineNotice text={actions.errorText} error />
+      {model.status === 'ready' && (model.pending || model.revertible || actions.failure) && <View className="gap-3 border-t border-line-soft px-6 pb-2 pt-3">
+        <InlineNotice text={actions.failure?.text} error />
         {model.pending && <>
           <ActionButton testID="plan-change-apply" label="Apply" disabled={actions.busy} onPress={() => actions.apply(model.number)} />
           <ActionButton testID="plan-change-not-now" label="Not now" variant="secondary" disabled={actions.busy} onPress={() => actions.notNow(model.number)} />

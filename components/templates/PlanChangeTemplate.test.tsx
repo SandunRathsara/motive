@@ -9,7 +9,7 @@ const content: PlanChangeDetailContent = {
   context: [{ label: 'Sleep', value: 'Last 7 days unknown' }], effect: 'You keep the same loads.', horizon: 'It covers the next 4 sessions you start.',
   howToReverse: 'Revert it from the Plan screen.', stateText: 'Proposed on 9 Nov 2026', pending: true, revertible: false,
 };
-const actions = () => ({ apply: jest.fn(), notNow: jest.fn(), revert: jest.fn(), busy: false });
+const actions = () => ({ apply: jest.fn(), notNow: jest.fn(), revert: jest.fn(), busy: false, failure: null });
 
 test('the full explanation needs no coach, labels context as unused, and keeps Ask the coach below it', async () => {
   const handlers = actions();

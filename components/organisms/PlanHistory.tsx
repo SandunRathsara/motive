@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import type { PlanScreenContent, PlanVersionRowViewModel } from '@/features/plan';
+import type { PlanChangeActions, PlanScreenContent, PlanVersionRowViewModel } from '@/features/plan';
 import { ActionButton } from '@/components/atoms/ActionButton';
+import { InlineNotice } from '@/components/atoms/InlineNotice';
 import { SettingsRow } from '@/components/molecules/SettingsRow';
 import { ShowMoreList } from '@/components/molecules/ShowMoreList';
 import { VersionDiff } from '@/components/molecules/VersionDiff';
 
-function VersionRow({ version, busy, onOpenChange, onRevert }: {
+function VersionRow({ version, busy, failure, onOpenChange, onRevert }: {
   version: PlanVersionRowViewModel;
   busy: boolean;
+  failure: PlanChangeActions['failure'];
   onOpenChange: (number: number) => void;
   onRevert: (number: number) => void;
 }) {
@@ -26,6 +28,7 @@ function VersionRow({ version, busy, onOpenChange, onRevert }: {
         className="min-h-12 min-w-[44px] justify-center self-start">
         <Text className="text-lg text-accent">Why?</Text>
       </Pressable>}
+      <InlineNotice text={failure && failure.number === changeNumber ? failure.text : undefined} error />
       {revertNumber !== null && <ActionButton testID={`revert-${revertNumber}`} label="Revert" accessibilityLabel={`Revert Plan Change #${revertNumber}`}
         variant="secondary" disabled={busy} onPress={() => onRevert(revertNumber)} />}
     </View>
@@ -33,8 +36,9 @@ function VersionRow({ version, busy, onOpenChange, onRevert }: {
 }
 
 /** PLAN-11: every Plan Version newest first, then the proposals that never took effect, collapsed and labelled. */
-export function PlanHistory({ versions, notApplied, busy, onOpenChange, onRevert }: Pick<PlanScreenContent, 'versions' | 'notApplied'> & {
+export function PlanHistory({ versions, notApplied, busy, failure, onOpenChange, onRevert }: Pick<PlanScreenContent, 'versions' | 'notApplied'> & {
   busy: boolean;
+  failure: PlanChangeActions['failure'];
   onOpenChange: (number: number) => void;
   onRevert: (number: number) => void;
 }) {
@@ -45,7 +49,7 @@ export function PlanHistory({ versions, notApplied, busy, onOpenChange, onRevert
       <View className="gap-3">
         <Text accessibilityRole="header" className="text-xl font-semibold text-text">History</Text>
         <ShowMoreList limit={10} noun="versions">
-          {versions.map((version) => <VersionRow key={version.number} version={version} busy={busy} onOpenChange={onOpenChange} onRevert={onRevert} />)}
+          {versions.map((version) => <VersionRow key={version.number} version={version} busy={busy} failure={failure} onOpenChange={onOpenChange} onRevert={onRevert} />)}
         </ShowMoreList>
       </View>
       {notApplied.length > 0 && <View className="gap-3">

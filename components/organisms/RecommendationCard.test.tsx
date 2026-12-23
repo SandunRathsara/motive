@@ -6,7 +6,7 @@ const model: RecommendationViewModel = {
   number: 3, numberText: 'Plan Change #3', title: 'Weekly target 4 → 3 sessions', beforeText: '4 sessions a week', afterText: '3 sessions a week',
   why: 'You finished fewer sessions than your target in each of the last 3 weeks.', effectText: 'It fits how often you train.',
 };
-const actions = () => ({ apply: jest.fn(), notNow: jest.fn(), busy: false });
+const actions = () => ({ apply: jest.fn(), notNow: jest.fn(), busy: false, failure: null });
 
 test('shows the number, before → after, why and effect, with three one-tap actions', async () => {
   const handlers = actions();
@@ -21,9 +21,11 @@ test('shows the number, before → after, why and effect, with three one-tap act
 });
 
 test('while saving, Apply and Not now wait but Why? stays available; a failure is announced', async () => {
-  await render(<RecommendationCard model={model} actions={{ ...actions(), busy: true, errorText: 'Not saved. Nothing was changed. Try again.' }} onWhy={jest.fn()} />);
+  await render(<RecommendationCard model={model} actions={{ ...actions(), busy: true, failure: { number: 3, text: 'Not saved. Nothing was changed. Try again.' } }} onWhy={jest.fn()} />);
   expect(screen.getByTestId('plan-change-apply')).toBeDisabled();
   expect(screen.getByTestId('plan-change-not-now')).toBeDisabled();
   expect(screen.getByTestId('plan-change-why')).toBeEnabled();
   expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Nothing was changed. Try again.');
+  await screen.rerender(<RecommendationCard model={{ ...model, number: 4 }} actions={{ ...actions(), failure: { number: 3, text: 'Not saved.' } }} onWhy={jest.fn()} />);
+  expect(screen.queryByRole('alert')).toBeNull();
 });

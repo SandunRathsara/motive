@@ -91,8 +91,9 @@ function contextRows(health: DeloadHealthContext | null) {
 export function explainDeload(change: PlanChangeRecord<DeloadSnapshot>): PlanChangeExplanation {
   const { snapshot } = change;
   const sessions = plural(snapshot.sessions, 'session');
+  const next = snapshot.sessions === 1 ? 'session' : sessions;
   return {
-    title: `Deload for your next ${sessions}`,
+    title: `Deload for your next ${next}`,
     beforeText: 'All working sets', afterText: `Half the working sets, for ${sessions}`,
     why: `${snapshot.stalledCount} of ${plural(snapshot.eligibleCount, 'exercise')} with enough history stalled in the last 14 days.`,
     evidence: [
@@ -100,7 +101,7 @@ export function explainDeload(change: PlanChangeRecord<DeloadSnapshot>): PlanCha
       ...contextRows(snapshot.health),
     ],
     effect: 'You keep the same loads and do half the working sets, rounded up. Progression pauses, then carries on from the loads you have now.',
-    horizon: `It covers the next ${sessions} you start. A session in progress doesn’t change.`,
+    horizon: `It covers the next ${next} you start. A session in progress doesn’t change.`,
     howToReverse: 'Revert it from the Plan screen within 7 days to end it early. Deload sessions you already did stay out of your progression.',
   };
 }
