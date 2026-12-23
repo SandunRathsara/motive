@@ -25,7 +25,7 @@ export interface ActiveSessionActions {
   skipRest(): void;
 }
 
-/** The next primary tile lands where the last one was, so the second tap of a double tap answers nothing. */
+/** Every answer puts new tiles where the last ones were, so the second tap of a double tap answers nothing. */
 const doubleTapMs = 400;
 
 // Backgrounded time is excluded from the set timer (D1).
@@ -104,7 +104,6 @@ export function useActiveSession(sessionId: string) {
     setFocus(null);
     // Kept with its values, so Try again and Change it lose nothing (DATA-2).
     if (!result) { setPending({ ...values, status: 'failed' }); return; }
-    answeredAt.current = Date.now();
     setPending(null);
     const { committedAt } = result.set;
     const seconds = content?.exercises.find((exercise) => exercise.templateExerciseId === templateExerciseId)?.restSeconds ?? defaultRestSeconds;
@@ -116,6 +115,37 @@ export function useActiveSession(sessionId: string) {
 
   const open = (next: ChatFocus | null) => { setFailure(null); setFocus(next); };
 
+  async function respond(answer: Exclude<ChatAnswer, { type: 'finish' }>): Promise<void> {
+    switch (answer.type) {
+      case 'log': return log(answer);
+      case 'retry': return pending ? log(pending) : undefined;
+      case 'discard': setFailure(null); setPending(null); return undefined;
+      case 'enter': return open({ kind: 'enter', templateExerciseId: answer.templateExerciseId, setType: answer.setType });
+      case 'edit': return open({ kind: 'edit', setId: answer.setId });
+      case 'browse': return open({ kind: 'browse' });
+      case 'back': return open(null);
+      case 'choose': {
+        const store = useActiveWorkout.getState();
+        store.chooseExercise(answer.templateExerciseId);
+        if (store.setTimer) store.setSetTimer(reofferSet(store.setTimer, Date.now()));
+        setSkippedIds((ids) => ids.filter((id) => id !== answer.templateExerciseId));
+        return open(null);
+      }
+      case 'skip': setSkippedIds((ids) => [...ids, answer.templateExerciseId]); return undefined;
+      case 'save': {
+        const { setId, setType, loadKg, reps } = answer;
+        if (!await attempt(() => editMutation.mutateAsync({ setId, type: setType, loadKg, reps }))) return undefined;
+        return open(null);
+      }
+      case 'delete': {
+        const result = await attempt(() => deleteSetMutation.mutateAsync(answer.setId));
+        if (!result) return undefined;
+        undoWindow.offer(result.undo, 'Set deleted');
+        return open(null);
+      }
+    }
+  }
+
   const actions: ActiveSessionActions = {
     touch() {
       const store = useActiveWorkout.getState();
@@ -123,38 +153,9 @@ export function useActiveSession(sessionId: string) {
       if (store.setTimer && !isDoubleTap()) store.setSetTimer(touchSetTimer(store.setTimer, Date.now()));
     },
     async answer(answer) {
-      if (committing.current || isDoubleTap()) return undefined;
-      switch (answer.type) {
-        case 'log': return log(answer);
-        case 'retry': return pending ? log(pending) : undefined;
-        case 'discard': setFailure(null); setPending(null); return undefined;
-        case 'enter': return open({ kind: 'enter', templateExerciseId: answer.templateExerciseId, setType: answer.setType });
-        case 'edit': return open({ kind: 'edit', setId: answer.setId });
-        case 'browse': return open({ kind: 'browse' });
-        case 'back': return open(null);
-        case 'choose': {
-          answeredAt.current = Date.now();
-          const store = useActiveWorkout.getState();
-          store.chooseExercise(answer.templateExerciseId);
-          if (store.setTimer) store.setSetTimer(reofferSet(store.setTimer, Date.now()));
-          setSkippedIds((ids) => ids.filter((id) => id !== answer.templateExerciseId));
-          return open(null);
-        }
-        case 'skip': answeredAt.current = Date.now(); setSkippedIds((ids) => [...ids, answer.templateExerciseId]); return undefined;
-        case 'save': {
-          const { setId, setType, loadKg, reps } = answer;
-          if (!await attempt(() => editMutation.mutateAsync({ setId, type: setType, loadKg, reps }))) return undefined;
-          answeredAt.current = Date.now();
-          return open(null);
-        }
-        case 'delete': {
-          const result = await attempt(() => deleteSetMutation.mutateAsync(answer.setId));
-          if (!result) return undefined;
-          answeredAt.current = Date.now();
-          undoWindow.offer(result.undo, 'Set deleted');
-          return open(null);
-        }
-      }
+      if (committing.current || isDoubleTap()) return;
+      await respond(answer);
+      answeredAt.current = Date.now();
     },
     async finish() {
       if (committing.current || isDoubleTap()) return null;
@@ -172,7 +173,8 @@ export function useActiveSession(sessionId: string) {
     addThirtySeconds: () => useActiveWorkout.getState().addRest(30_000),
     skipRest() {
       const store = useActiveWorkout.getState();
-      if (store.setTimer) store.setSetTimer(endRest(store.setTimer, Date.now()));
+      // Dismissing a rest that already ran out: it ended at its deadline, not now (D1).
+      if (store.setTimer) store.setSetTimer(endRest(store.setTimer, Math.min(Date.now(), store.restDeadline ?? Infinity)));
       store.skipRest();
     },
   };

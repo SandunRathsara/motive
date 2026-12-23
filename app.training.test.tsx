@@ -172,7 +172,11 @@ test('the session reads as a chat: the question, its answers in the dock, and So
   expect(screen.getByRole('button', { name: 'Set 1, 80 kilograms for 9 reps, saved' })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Something else' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Decrease reps by 1 rep' }));
+  // Past the double-tap guard (TRN-3): a person takes longer than 400 ms to get here.
+  const later = Date.now() + 1_000;
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
   await fireEvent.press(screen.getByRole('button', { name: 'Log set' }));
+  clock.mockRestore();
   await waitFor(() => expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ type: 'working', loadKg: 80, reps: 8 })));
 });
 

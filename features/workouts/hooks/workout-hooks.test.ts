@@ -122,6 +122,8 @@ describe('useActiveSession', () => {
   };
   /** Freezes the clock `ms` from now, so the double-tap guard doesn't depend on how fast the test runs. */
   const freeze = (ms = 0) => { const at = Date.now() + ms; jest.spyOn(Date, 'now').mockReturnValue(at); };
+  /** A deliberate next tap, a second after the last one. */
+  const next = async (tap: () => Promise<unknown>) => { freeze(1_000); await tap(); };
   afterEach(() => { jest.restoreAllMocks(); });
 
   test('one tap on the primary tile commits it, starts the rest, offers undo and refreshes', async () => {
@@ -153,6 +155,19 @@ describe('useActiveSession', () => {
     expect(durationMs).toBeLessThan(6_000);
   });
 
+  test('dismissing a rest that already ran out does not move the start of the set (D1)', async () => {
+    service.readSession.mockResolvedValue(detail());
+    const { result } = await open();
+    freeze();
+    const now = Date.now();
+    await act(() => {
+      useActiveWorkout.getState().setSetTimer({ actionableAt: now - 200_000, restEndedAt: null, firstTouchAt: null, backgrounded: [], backgroundedAt: null });
+      useActiveWorkout.getState().startRest(now - 30_000, 90);
+    });
+    await act(() => result.current.actions.skipRest());
+    expect(useActiveWorkout.getState()).toMatchObject({ restDeadline: null, setTimer: { restEndedAt: now - 30_000 } });
+  });
+
   test('a double tap logs one set and cannot finish the session', async () => {
     service.readSession.mockResolvedValue(detail());
     service.logSet.mockResolvedValue(saved);
@@ -179,7 +194,7 @@ describe('useActiveSession', () => {
     expect(result.current.errorText).toBe('Not saved. Nothing was changed. Try again.');
     expect(undoWindow.get()).toBeNull();
     expect(useActiveWorkout.getState().restDeadline).toBeNull();
-    await answer({ type: 'retry' });
+    await next(() => answer({ type: 'retry' }));
     expect(service.logSet).toHaveBeenLastCalledWith(expect.objectContaining({ loadKg: 80, reps: 7 }));
     expect(chat().dock).toMatchObject({ primary: { label: '80 kg × 9' } });
     expect(result.current.errorText).toBeUndefined();
@@ -193,11 +208,14 @@ describe('useActiveSession', () => {
     // Finishing waits, so the values are never dropped silently.
     await act(async () => { expect(await result.current.actions.finish()).toBeNull(); });
     expect(service.finishSession).not.toHaveBeenCalled();
-    await answer({ type: 'enter', templateExerciseId: 'sq', setType: 'working' });
+    await next(() => answer({ type: 'enter', templateExerciseId: 'sq', setType: 'working' }));
     expect(chat().dock).toMatchObject({ kind: 'entry', form: { loadKg: 82.5, reps: 7 } });
-    await answer({ type: 'back' });
+    await next(() => answer({ type: 'back' }));
     expect(chat().dock).toMatchObject({ primary: { label: 'Try again' } });
+    // The second tap of a double tap on Back lands on whatever tile is there now, and must not answer it.
     await answer({ type: 'discard' });
+    expect(chat().dock).toMatchObject({ primary: { label: 'Try again' } });
+    await next(() => answer({ type: 'discard' }));
     expect(chat().dock).toMatchObject({ primary: { label: '80 kg × 9' } });
   });
 
@@ -207,9 +225,9 @@ describe('useActiveSession', () => {
     const { chat, answer } = await open();
     await answer({ type: 'edit', setId: 'set-0' });
     const save = { type: 'save', setId: 'set-0', setType: 'working', loadKg: 82.5, reps: 9 } as const;
-    await answer(save);
+    await next(() => answer(save));
     expect(chat().dock).toMatchObject({ kind: 'entry', form: { setId: 'set-0' } });
-    await answer(save);
+    await next(() => answer(save));
     expect(service.editSet).toHaveBeenLastCalledWith({ setId: 'set-0', type: 'working', loadKg: 82.5, reps: 9 });
     expect(chat().dock).toMatchObject({ kind: 'tiles' });
   });
