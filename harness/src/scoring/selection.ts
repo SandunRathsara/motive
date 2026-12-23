@@ -34,7 +34,7 @@ export function selectProvider(candidates: readonly Candidate[]): Decision {
   if (!alive.length) return { status: 'stop', reason: 'No provider passes both the recognition and the coaching gates.' };
 
   const reasons = alive.flatMap(({ candidate, provider, recognition, coaching }) => [
-    ...(recognition === 'pending' ? [`${provider}: ${candidate.recognition.missing} benchmark calls are missing.`] : []),
+    ...(recognition === 'pending' ? [`${provider}: ${candidate.recognition.missing} benchmark calls are missing and ${candidate.recognition.unplaced.length} food names need your ruling.`] : []),
     ...(coaching === 'pending' ? [`${provider}: ${candidate.coaching.missing} bake-off calls are missing and ${candidate.coaching.unrated} answers are unrated.`] : []),
     ...(modelsOf(candidate).length > 1 ? [`${provider}: results mix model versions (${modelsOf(candidate).join(', ')}). Run it again on one.`] : []),
   ]);

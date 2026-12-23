@@ -54,7 +54,7 @@ function recognitionDetail(score: RecognitionScore): string {
       `- Recognition wait: median ${seconds(latencyMs.p50)}, 95th percentile ${seconds(latencyMs.p95)}. Correction: median ${seconds(latencyMs.correctionP50)}.`,
       `- Cost: ${usd(cost.perCaptureUsd)} per capture, ${usd(cost.perCorrectionUsd)} per correction, ${usd(cost.totalUsd)} in all. Tokens: ${cost.inputTokens} in, ${cost.outputTokens} out.`,
       ...(overBudget ? [`- **Over the FR-1 budget** of about $${captureBudgetUsd} per capture. This is not a gate, but it squeezes the coaching share of the $10 monthly cap.`] : []),
-      `- Failed calls: ${failures(score.failures)}. Names still to rule on: ${score.unplaced.length}.`,
+      `- Failed calls: ${failures(score.failures)}. Outages run again, benchmark and bake-off: ${score.outages}. Names still to rule on: ${score.unplaced.length}.`,
       `- Repeatability (kcal variation): ${score.repeatability.map((each) => `${each.mealId} ${each.input} ${pct(each.cvPct)}`).join('; ') || '—'}.`,
     ].join('\n'),
   ].join('\n\n');
@@ -99,7 +99,7 @@ export function renderReport({ date, candidates, decision, consent, coverage, fi
     `### Coaching score, ${fixtureCount} synthetic fixtures`, coachingTable(candidates),
     '## How to read this',
     [
-      '- Unknown is never 0. A failed call or a meal with an unknown item ranks as the worst value in medians, percentiles and gates; bias averages known errors only.',
+      '- Unknown is never 0. A failed call or a meal with an unknown item ranks as the worst value in medians and percentiles; bias averages known errors only. The unknown-nutrients gate counts recognized items, so a failed call shows in the other gates instead.',
       '- "After ≤ 1 correction" uses the first answer when it was already acceptable: every item found, none invented and, for weighed meals, kcal within 20% and protein within 25%.',
       '- Correction burden, errors and unknown rate pool photo and sentence captures. Unweighed meals count for items and burden only.',
       '- The coaching score is the mean of usefulness, clarity, tone and word-limit compliance, each on 1–5. A false escalation scores 1.',

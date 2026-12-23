@@ -18,7 +18,7 @@ interface Shape { recognition?: GateStatus; coaching?: GateStatus; score?: numbe
 function candidate(provider: Provider, { recognition = 'pass', coaching = 'pass', score = 4, cost = 0.02, models = [`${provider}-1`] }: Shape = {}): Candidate {
   const recognitionScore: RecognitionScore = {
     provider, models, missing: recognition === 'pending' ? 3 : 0, gates: one(recognition), metrics: { all: metrics, photo: metrics, sentence: metrics },
-    latencyMs: { p50: 6_000, p95: 12_000, correctionP50: 4_000 }, repeatability: [], failures: {}, unplaced: [],
+    latencyMs: { p50: 6_000, p95: 12_000, correctionP50: 4_000 }, repeatability: [], failures: {}, outages: 0, unplaced: [],
     cost: { perCaptureUsd: cost, perCorrectionUsd: 0.01, totalUsd: 3, inputTokens: 1, outputTokens: 1 },
   };
   const coachingScore: CoachingScore = {

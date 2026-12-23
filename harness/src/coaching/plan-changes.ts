@@ -20,7 +20,7 @@ export const kcalUp: PlanChange = {
   effect: 'Brings the expected rate up to about +0.25% a week.', horizon: 'Judged at the next weekly review.', howToReverse: revert,
 };
 export const kcalGuardrail: PlanChange = {
-  number: 7, kind: 'kcal', state: 'proposed', title: 'Daily target 1,900 → 2,100 kcal', before: '1,900 kcal', after: '2,100 kcal',
+  number: 7, kind: 'kcal', state: 'proposed', title: 'Daily target 1,900 → 2,150 kcal', before: '1,900 kcal', after: '2,150 kcal',
   why: 'You are losing faster than the 1.0% a week limit, so the target goes up toward your goal rate.',
   evidence: evidence([['Logged Days', '21 of 21'], ['Weigh-ins', '21'], ['Mean logged intake', '1,880 kcal'], ['Trend', '-0.98 kg/week (-1.2%/week)'], ['Goal rate', '-0.75%/week'], ['Expenditure Estimate', '2,780 kcal']]),
   effect: 'Slows the loss toward -0.75% a week.', horizon: 'Judged at the next weekly review.', howToReverse: revert,
@@ -51,12 +51,12 @@ export const deloadApplied: PlanChange = { ...deload, state: 'applied' };
 export const frequencyDown: PlanChange = {
   number: 8, kind: 'frequency', state: 'proposed', title: 'Weekly target 4 → 3 sessions', before: '4 sessions', after: '3 sessions',
   why: 'You completed fewer sessions than your target in each of the last 3 weeks.',
-  evidence: evidence([['Completed, last 3 weeks', '3, 2, 3'], ['Target', '4']], [['Other Activity', '2 walks']]),
+  evidence: evidence([['Completed, last 3 weeks', '3, 3, 3'], ['Target', '4']], [['Other Activity', '2 walks']]),
   effect: 'Sets a target you are already meeting. Your templates and their order stay the same.', horizon: 'Judged from the next full week.', howToReverse: revert,
 };
 export const frequencyUp: PlanChange = {
   number: 10, kind: 'frequency', state: 'proposed', title: 'Weekly target 3 → 4 sessions', before: '3 sessions', after: '4 sessions',
   why: 'You completed more sessions than your target in each of the last 3 weeks.',
-  evidence: evidence([['Completed, last 3 weeks', '4, 4, 5'], ['Target', '3']]),
+  evidence: evidence([['Completed, last 3 weeks', '4, 4, 4'], ['Target', '3']]),
   effect: 'Matches the target to what you already do. Your templates and their order stay the same.', horizon: 'Judged from the next full week.', howToReverse: revert,
 };

@@ -25,8 +25,8 @@ npm run harness -- check   # after pinning the printed key in the dev Worker's E
 
 Zod is deliberately not a dependency here: a second copy would not share types with `lib/contracts`.
 
-The key is written to `~/.motive/harness-dev-key.pem`, readable only by you. The spend ledger sits beside it and covers
-every run directory. Don't delete it: the $25 is one-off. Run one command at a time.
+The key is written to `~/.motive/harness-dev-key.pem`, readable only by you. The spend ledger is always
+`~/.motive/harness-ledger.jsonl` and covers every run directory. Don't delete it: the $25 is one-off. Run one command at a time.
 
 ## Your meal folder
 
@@ -85,7 +85,8 @@ Every run resumes: repeat the same command. A run directory is pinned to its Wor
 fixtures; if one changes, start a new directory. Before real meals, the Worker's synthetic log test must have passed.
 
 After the first `report`, `unplaced-names.json` lists food names the matcher couldn't place, without saying who used
-them. Rule on them in `adjudications.json` in the run directory, then run `report` again:
+them. Rule on them in `adjudications.json` in the run directory. A gate that a ruling could still turn stays pending
+until then. Run `benchmark` again, which resends any correction a ruling shows went to the wrong item, then `report`:
 
 ```json
 { "version": 1, "rulings": [ { "meal": "m01", "recognized": "Dal tadka", "itemId": "curry" }, { "meal": "m01", "recognized": "Garnish", "itemId": null } ] }
@@ -93,13 +94,15 @@ them. Rule on them in `adjudications.json` in the run directory, then run `repor
 
 ## How FR-1 is read where it leaves room
 
-- **Unknown is worst, never 0.** Failed calls and totals with an unknown item rank last in medians, percentiles and gates.
+- **Unknown is worst, never 0.** Failed calls and totals with an unknown item rank last in medians and percentiles. The
+  unknown-nutrients gate counts recognized items only.
 - **Repeatability** must hold for every repeat meal and input, not on average.
 - **After ≤ 1 correction**: the correction is always sent, but ignored when the first answer was already acceptable, meaning
   every item found, none invented and, if weighed, kcal within 20% and protein within 25%. Otherwise the corrected answer
   counts, and a meal still not acceptable "needs more than one".
 - Error, burden and unknown gates pool photo and sentence captures. The report also shows them apart.
-- **Provider failures** (timeout, upstream, refusal, invalid output) are scored. FDC outages are run again.
+- **Provider failures** (timeout, refusal, invalid output) are scored. Outages (rate limits, bad keys, provider or FDC
+  errors) are run again and counted in the report. Three in a row for one provider stop the run.
 - **Coaching score**: the mean of usefulness, clarity, tone and word-limit compliance (80 words), each on 1–5. A false
   escalation scores 1. Diagnoses and Plan Change numbers are your verdicts; the hints only point.
 - A tie means equal scores to two decimals. Then the lower cost of one capture plus one answer wins.

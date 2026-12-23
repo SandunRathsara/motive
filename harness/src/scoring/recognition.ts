@@ -65,6 +65,8 @@ export interface RecognitionScore {
   /** Means over the calls whose usage the Worker reported. */
   cost: { perCaptureUsd: Measure; perCorrectionUsd: Measure; totalUsd: number; inputTokens: number; outputTokens: number };
   failures: Record<string, number>;
+  /** Benchmark and bake-off calls lost to an outage and made again. Not scored. */
+  outages: number;
   unplaced: UnplacedName[];
 }
 
@@ -90,10 +92,12 @@ export function scoreRecognition({ provider, mealSet, records, entries, adjudica
     else {
       runs.push(first);
       const initial = itemsOf(first);
+      const target = initial && correctionTarget(meal, initial, adjudications);
       const entry = byKey.get(correctionKey(provider, meal.id, input));
-      const correction = entry?.type === 'correction' ? entry : undefined;
+      // One that a later ruling shows went to the wrong item doesn't count, and has to be sent again.
+      const correction = entry?.type === 'correction' && entry.itemIndex === target ? entry : undefined;
       if (correction) corrections.push(correction);
-      else if (initial && correctionTarget(meal, initial, adjudications) !== null) missing += 1;
+      else if (target !== null) missing += 1;
       captures.push(settle(meal, input, first, initial, correction));
     }
     if (!meal.repeat) continue;
@@ -130,20 +134,24 @@ export function scoreRecognition({ provider, mealSet, records, entries, adjudica
   const cvs = repeatability.map((each) => each.cvPct);
   const worstCv = percentile(cvs, 100);
   const overCv = cvs.filter((cv) => !within(cv, recognitionLimits.repeatCvPct)).length;
+  const unplaced = captures.flatMap((each) => [each.initial, each.settled].flatMap((items) => items ? unplacedNames(each.meal, items, adjudications) : []));
   const pending = missing > 0;
+  /** An owner's ruling on an unplaced name can still turn these gates from fail to pass, so until then they aren't settled. */
+  const ruled = (id: string, label: string, limit: number, value: Measure) =>
+    gate(id, label, `≤ ${limit}%`, show(value, '%'), atMost(value, limit), pending || (unplaced.length > 0 && !atMost(value, limit)));
   const atMost = (value: Measure, limit: number): boolean => value !== null && value <= limit;
   const calls = [...runs, ...corrections];
 
   return {
-    provider, missing, repeatability, latencyMs,
+    provider, missing, unplaced, repeatability, latencyMs,
     models: [...new Set(calls.flatMap((entry) => entry.usage ? [entry.usage.model] : []))],
     metrics: { all, photo: summarize(captures.filter((each) => each.input === 'photo'), adjudications), sentence: summarize(captures.filter((each) => each.input === 'sentence'), adjudications) },
     gates: [
       gate('repeatability', 'kcal variation across 3 runs, every meal and input', `≤ ${recognitionLimits.repeatCvPct}%`, `worst ${show(worstCv, '%')}, ${overCv} of ${cvs.length} over`, cvs.length > 0 && overCv === 0, pending),
-      gate('kcal-error', 'Median kcal error after ≤ 1 correction', `≤ ${recognitionLimits.kcalErrorPct}%`, show(all.kcalErrorPct.settled, '%'), atMost(all.kcalErrorPct.settled, recognitionLimits.kcalErrorPct), pending),
-      gate('protein-error', 'Median protein error after ≤ 1 correction', `≤ ${recognitionLimits.proteinErrorPct}%`, show(all.proteinErrorPct.settled, '%'), atMost(all.proteinErrorPct.settled, recognitionLimits.proteinErrorPct), pending),
-      gate('correction-burden', 'Meals needing more than one correction', `≤ ${recognitionLimits.extraCorrectionsPct}%`, show(all.correctionsPct.more, '%'), atMost(all.correctionsPct.more, recognitionLimits.extraCorrectionsPct), pending),
-      gate('unknown-nutrients', 'Items ending with unknown nutrients', `≤ ${recognitionLimits.unknownItemsPct}%`, show(all.unknownItemsPct, '%'), atMost(all.unknownItemsPct, recognitionLimits.unknownItemsPct), pending),
+      ruled('kcal-error', 'Median kcal error after ≤ 1 correction', recognitionLimits.kcalErrorPct, all.kcalErrorPct.settled),
+      ruled('protein-error', 'Median protein error after ≤ 1 correction', recognitionLimits.proteinErrorPct, all.proteinErrorPct.settled),
+      ruled('correction-burden', 'Meals needing more than one correction', recognitionLimits.extraCorrectionsPct, all.correctionsPct.more),
+      ruled('unknown-nutrients', 'Items ending with unknown nutrients', recognitionLimits.unknownItemsPct, all.unknownItemsPct),
       gate('latency-p50', 'Recognition wait, median', `≤ ${recognitionLimits.medianMs / 1_000} s`, seconds(latencyMs.p50), atMost(latencyMs.p50, recognitionLimits.medianMs), pending),
       gate('latency-p95', 'Recognition wait, 95th percentile', `≤ ${recognitionLimits.p95Ms / 1_000} s`, seconds(latencyMs.p95), atMost(latencyMs.p95, recognitionLimits.p95Ms), pending),
     ],
@@ -155,13 +163,13 @@ export function scoreRecognition({ provider, mealSet, records, entries, adjudica
       outputTokens: calls.reduce((sum, entry) => sum + (entry.usage?.outputTokens ?? 0), 0),
     },
     failures: countFailures(calls),
-    unplaced: captures.flatMap((each) => [each.initial, each.settled].flatMap((items) => items ? unplacedNames(each.meal, items, adjudications) : [])),
+    outages: entries.filter((entry) => entry.type === 'outage' && entry.provider === provider).length,
   };
 }
 
 export const seconds = (ms: Measure): string => show(ms === null ? null : ms / 1_000, ' s');
 
-export function countFailures(entries: readonly RunEntry[]): Record<string, number> {
+export function countFailures(entries: readonly { outcome: { ok: true } | { ok: false; error: string } }[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const { outcome } of entries) if (!outcome.ok) counts[outcome.error] = (counts[outcome.error] ?? 0) + 1;
   return counts;

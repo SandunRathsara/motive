@@ -64,7 +64,7 @@ test('maps every kind of failure to a typed code', async () => {
     return result.ok ? 'ok' : result.error;
   };
   assert.equal(await outcome(async () => Response.json({ error: 'refusal' }, { status: 422 })), 'refusal');
-  assert.equal(await outcome(async () => new Response('<html>', { status: 520 })), 'upstream');
+  assert.equal(await outcome(async () => new Response('<html>', { status: 520 })), 'offline');
   assert.equal(await outcome(async () => { throw new TypeError('fetch failed'); }), 'offline');
   assert.equal(await outcome(async () => { throw new DOMException('late', 'TimeoutError'); }), 'timeout');
 });

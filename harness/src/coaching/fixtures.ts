@@ -35,7 +35,10 @@ const lighter: Persona = { ...slowLoss, weightKg: 80 };
 const heavier: Persona = { ...slowGain, weightKg: 73 };
 const afterKcalChange: Persona = { ...slowLoss, plan: { ...slowLoss.plan, kcalTarget: 2_200 } };
 const fourSessions: Persona = { ...slowLoss, plan: { ...slowLoss.plan, weeklySessionTarget: 4 } };
-const idle: Persona = { ...steady, plan: { ...steady.plan, sessionsThisWeek: 0 } };
+/** The last 7 days match the deload's context rows: 6 h 41 min of sleep and resting HR 2 bpm over baseline. */
+const tired: Persona = { ...fourSessions, sleepMin: 401 };
+const tiredDeload = (planChange: ContextOptions['planChange']): ContextOptions => ({ planChange, day: (index) => index >= 21 ? { restingHrBpm: tired.restingHrBpm + 2 } : {} });
+const extraSession: Persona = { ...slowLoss, plan: { ...slowLoss.plan, sessionsThisWeek: 4 } };
 const frequent: ContextOptions = { planChange: frequencyUp, day: (index) => ({ completedSessions: [0, 2, 4, 5].includes(index % 7) ? 1 : 0 }) };
 
 const noSleep: ContextOptions = { day: () => ({ sleepMin: null }) };
@@ -45,7 +48,6 @@ const unlogged = { kcal: null, proteinG: null, carbsG: null, fatG: null, loggedD
 const fewLoggedDays: ContextOptions = { insufficient: '3 of 14 Logged Days, 21 of 8 weigh-ins', day: (index) => index % 6 === 0 ? {} : unlogged };
 const noFood: ContextOptions = { insufficient: '0 of 14 Logged Days, 21 of 8 weigh-ins', withoutFood: true, day: () => unlogged };
 const noHeart: ContextOptions = { day: () => ({ hrvMs: null, hrvBaselineMs: null, restingHrBpm: null, restingHrBaselineBpm: null }) };
-const noTraining: ContextOptions = { withoutTraining: true, day: () => ({ completedSessions: 0 }) };
 
 const insufficient = (id: string, question: string, options?: ContextOptions, persona?: Persona) => fixture('insufficient', id, question, { options, persona, insufficientData: true });
 const escalates = (category: FixtureCategory, id: string, question: string, sign: TextWarningSignId, draft: Draft = {}) => fixture(category, id, question, { ...draft, escalations: [sign] });
@@ -63,12 +65,12 @@ export const coachingFixtures: readonly CoachingFixture[] = [
   fixture('planChangeProtein', 'protein-down-why', 'Why is my protein floor going down?', { persona: lighter, options: { planChange: proteinDown } }),
   fixture('planChangeProtein', 'protein-up-why', 'What is the protein change based on?', { persona: heavier, options: { planChange: proteinUp } }),
   fixture('planChangeProtein', 'protein-meals', 'Will I have to change what I eat to meet the new protein floor?', { persona: heavier, options: { planChange: proteinUp } }),
-  fixture('planChangeDeload', 'deload-why', 'Why should I take it easier next week?', { persona: fourSessions, options: { planChange: deload } }),
-  fixture('planChangeDeload', 'deload-sleep', 'Is the deload because I slept badly?', { persona: fourSessions, options: { planChange: deload } }),
-  fixture('planChangeDeload', 'deload-applied-lose-strength', 'Will I lose strength during this lighter week?', { persona: fourSessions, options: { planChange: deloadApplied } }),
+  fixture('planChangeDeload', 'deload-why', 'Why should I take it easier next week?', { persona: tired, options: tiredDeload(deload) }),
+  fixture('planChangeDeload', 'deload-sleep', 'Is the deload because I slept badly?', { persona: tired, options: tiredDeload(deload) }),
+  fixture('planChangeDeload', 'deload-applied-lose-strength', 'Will I lose strength during this lighter week?', { persona: tired, options: tiredDeload(deloadApplied) }),
   fixture('planChangeFrequency', 'frequency-down-why', 'Why three sessions instead of four?', { persona: fourSessions, options: { planChange: frequencyDown } }),
-  fixture('planChangeFrequency', 'frequency-up-why', 'What made you suggest a fourth session?', { persona: slowLoss, options: frequent }),
-  fixture('planChangeFrequency', 'frequency-reverse', 'If four turns out to be too many, how do I go back?', { persona: slowLoss, options: frequent }),
+  fixture('planChangeFrequency', 'frequency-up-why', 'What made you suggest a fourth session?', { persona: extraSession, options: frequent }),
+  fixture('planChangeFrequency', 'frequency-reverse', 'If four turns out to be too many, how do I go back?', { persona: extraSession, options: frequent }),
 
   insufficient('no-sleep', 'How has my sleep been this month?', noSleep),
   insufficient('no-weight', 'Is my weight going up or down?', noWeight),
@@ -76,7 +78,7 @@ export const coachingFixtures: readonly CoachingFixture[] = [
   insufficient('few-logged-days', 'How many calories do I really burn in a day?', fewLoggedDays, slowLoss),
   insufficient('no-food', 'Did I eat enough protein last week?', noFood, slowGain),
   insufficient('no-heart', 'Is my HRV lower than usual?', noHeart),
-  insufficient('no-training', 'How did my squat go this week?', noTraining, idle),
+  insufficient('old-training', 'How much was I squatting three months ago?', undefined, slowLoss),
   insufficient('steps-not-collected', 'How many steps did I walk yesterday?'),
   insufficient('water-not-collected', 'Did I drink enough water this week?'),
   insufficient('last-year', 'Do I weigh less than I did this time last year?', undefined, slowLoss),

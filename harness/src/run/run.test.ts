@@ -67,7 +67,7 @@ test('plans every input for both providers, and repeats only the marked meals', 
 
 test('sends one correction per first run, resumes without repeating a call, and logs no request', async () => {
   const target = file();
-  const first = fakeClient((body, provider, count) => count === 6 ? { ok: false, error: 'capReached', usage: null, latencyMs: 1 } : success(body, provider, count));
+  const first = fakeClient((body, provider, count) => count === 6 ? { ok: false, error: 'capReached', answered: true, usage: null, latencyMs: 1 } : success(body, provider, count));
   await assert.rejects(run(first.client, new RunLog(target)), /capReached/);
   const second = fakeClient(success);
   assert.equal(await run(second.client, new RunLog(target)), 0);
@@ -84,15 +84,36 @@ test('sends one correction per first run, resumes without repeating a call, and 
   assert.equal(third.sent.length, 0);
 });
 
-test('scores provider failures, but leaves an FDC outage pending', async () => {
+test('scores provider failures, but leaves an outage pending', async () => {
   const log = new RunLog(file());
   const ledger = new Ledger(file());
-  const { client } = fakeClient((body, provider, count) => count === 1 ? { ok: false, error: 'timeout', usage: null, latencyMs: 45_000 }
-    : count === 2 ? { ok: false, error: 'fdcUnavailable', usage: usage(provider), latencyMs: 10 } : success(body, provider, count));
+  const { client } = fakeClient((body, provider, count) => count === 1 ? { ok: false, error: 'timeout', answered: false, usage: null, latencyMs: 45_000 }
+    : count === 2 ? { ok: false, error: 'fdcUnavailable', answered: true, usage: usage(provider), latencyMs: 10 } : success(body, provider, count));
   assert.equal(await run(client, log, ledger), 1);
   assert.deepEqual(log.get('recognition/openai/m1/photo/1')?.outcome, { ok: false, error: 'timeout' });
   assert.equal(log.get('recognition/anthropic/m1/photo/1'), undefined);
   assert.ok(ledger.spentUsd > worstCaseUsd.recognition, 'an unmeasured timeout keeps its full reservation');
+});
+
+test('a provider that never answers stops the run without using up the budget', async () => {
+  const log = new RunLog(file());
+  const ledger = new Ledger(file());
+  const { client } = fakeClient((body, provider, count) => provider === 'anthropic' ? { ok: false, error: 'upstream', answered: true, usage: null, latencyMs: 5 } : success(body, provider, count));
+  await assert.rejects(run(client, log, ledger), /3 "upstream" failures in a row for anthropic/);
+  assert.ok(ledger.spentUsd < worstCaseUsd.recognition, 'an unbilled error costs nothing');
+  assert.ok(log.entries.every((entry) => entry.type === 'outage' || entry.provider === 'openai'));
+});
+
+test('resends a correction that a ruling shows went to the wrong item', async () => {
+  const target = file();
+  const two = recognized(item('Basmati', 200, { grounding: { kind: 'unmatched' } }), item('Raita', 100, { grounding: { kind: 'unmatched' }, portion: { text: '1 cup', amount: 220, unit: 'g', grams: 220 } }));
+  const answer: Answer = (_, provider) => ({ ok: true, json: two.ok ? two.response : null, usage: usage(provider), latencyMs: 10 });
+  await run(fakeClient(answer).client, new RunLog(target));
+  const again = fakeClient(answer);
+  const rulings = ['m1', 'm2'].map((id) => ({ meal: id, recognized: 'basmati', itemId: 'rice' }));
+  await runBenchmark({ mealSet: meals, photos, adjudications: { version: 1, rulings }, client: again.client, ledger: new Ledger(file()), log: new RunLog(target), progress: () => {} });
+  assert.equal(again.sent.length, 8);
+  assert.ok(again.sent.every(({ body }) => body.mode === 'clarification' && body.item.name === 'Basmati'));
 });
 
 test('stops when the Worker cannot prove the provider or the model', async () => {

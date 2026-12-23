@@ -6,10 +6,15 @@ import { coachingResponseSchema, providerSchema, recognitionResponseSchema, usag
 import { HarnessStop, outsideGit, readJson, writeJson } from '../files';
 import { appendJsonLine, readJsonLines } from './ledger';
 
-/** Failures that count against a provider. Anything else is the harness's, the Worker's or FDC's, and is tried again. */
-export const scoredErrors = ['timeout', 'upstream', 'refusal', 'invalidOutput'] as const;
+/** Failures that count against a provider. */
+export const scoredErrors = ['timeout', 'refusal', 'invalidOutput'] as const;
 export type ScoredError = typeof scoredErrors[number];
 export const isScoredError = (code: string): code is ScoredError => (scoredErrors as readonly string[]).includes(code);
+
+/** Rate limits, bad keys and outages say nothing about a model. The call is made again, and the report counts the outage. */
+export const outageErrors = ['upstream', 'fdcUnavailable'] as const;
+export type OutageError = typeof outageErrors[number];
+export const isOutageError = (code: string): code is OutageError => (outageErrors as readonly string[]).includes(code);
 
 export const inputKinds = ['photo', 'sentence'] as const;
 export type InputKind = typeof inputKinds[number];
@@ -26,6 +31,7 @@ export const runEntrySchema = z.discriminatedUnion('type', [
   /** `itemIndex` is the item of run 1's answer that the correction sentence was applied to. */
   z.object({ type: z.literal('correction'), ...call, ...capture, itemIndex: z.number().int().nonnegative(), outcome: outcome(recognitionResponseSchema) }).strict(),
   z.object({ type: z.literal('coaching'), ...call, fixtureId: z.string(), outcome: outcome(coachingResponseSchema) }).strict(),
+  z.object({ type: z.literal('outage'), key: z.string(), at: z.iso.datetime(), provider: providerSchema, error: z.enum(outageErrors) }).strict(),
 ]);
 export type RunEntry = z.infer<typeof runEntrySchema>;
 export type RecognitionEntry = Extract<RunEntry, { type: 'recognition' }>;
@@ -46,6 +52,10 @@ export class RunLog {
 
   get entries(): RunEntry[] { return [...this.byKey.values()]; }
   get(key: string): RunEntry | undefined { return this.byKey.get(key); }
+  addOutage(callKey: string, provider: Provider, error: OutageError): void {
+    const at = new Date().toISOString();
+    this.add({ type: 'outage', key: `outage/${callKey}/${at}`, at, provider, error });
+  }
   add(entry: RunEntry): void {
     appendJsonLine(this.file, entry);
     this.byKey.set(entry.key, entry);

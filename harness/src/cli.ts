@@ -45,10 +45,18 @@ Options
 
 coverage:search and references read your FDC key from FDC_API_KEY.`;
 
-const { positionals: [command], values } = parseArgs({
-  allowPositionals: true,
-  options: { meals: { type: 'string' }, run: { type: 'string' }, worker: { type: 'string' }, key: { type: 'string' }, budget: { type: 'string' } },
-});
+function readArguments() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: { meals: { type: 'string' }, run: { type: 'string' }, worker: { type: 'string' }, key: { type: 'string' }, budget: { type: 'string' } },
+    });
+  } catch (error) {
+    console.error(`${error instanceof Error ? error.message : 'Unreadable options'}\n\n${usage}`);
+    process.exit(1);
+  }
+}
+const { positionals: [command], values } = readArguments();
 
 function required(name: 'meals' | 'run'): string {
   const value = values[name];
@@ -69,9 +77,9 @@ function fdcClient(): FdcClient {
   if (!key) throw new HarnessStop('Set FDC_API_KEY to your FoodData Central key for this command');
   return createFdcClient(key);
 }
-/** Kept beside the key so that every run directory shares the one-off budget. */
+/** One fixed place, whatever --key or --run say, because the budget is one-off. */
 function openLedger(): Ledger {
-  return new Ledger(path.join(path.dirname(keyPath()), 'harness-ledger.jsonl'), values.budget === undefined ? undefined : Number(values.budget));
+  return new Ledger(path.join(path.dirname(defaultKeyPath), 'harness-ledger.jsonl'), values.budget === undefined ? undefined : Number(values.budget));
 }
 
 function printPublicKey(file: string): void {
@@ -164,7 +172,7 @@ const commands: Record<string, () => Promise<void> | void> = {
     await client.check();
     const ledger = openLedger();
     const pending = await runBenchmark({ mealSet: inputs.mealSet, photos, adjudications: readAdjudications(run), client, ledger, log: new RunLog(runFiles(run).log), progress: (line) => console.log(line) });
-    console.log(`${pending ? `${pending} calls hit an FDC outage; run the same command again.` : 'The benchmark is complete.'} Dev spend so far: $${ledger.spentUsd.toFixed(2)}.`);
+    console.log(`${pending ? `${pending} calls hit an outage; run the same command again.` : 'The benchmark is complete.'} Dev spend so far: $${ledger.spentUsd.toFixed(2)}.`);
   },
   async 'bake-off'() {
     const run = runDirectory();
@@ -172,8 +180,8 @@ const commands: Record<string, () => Promise<void> | void> = {
     const client = createClient({ workerUrl: workerUrl(), key: loadKey(keyPath()) });
     await client.check();
     const ledger = openLedger();
-    await runBakeOff({ fixtures: coachingFixtures, client, ledger, log: new RunLog(runFiles(run).log), progress: (line) => console.log(line) });
-    console.log(`The bake-off calls are done. Next: "rate". Dev spend so far: $${ledger.spentUsd.toFixed(2)}.`);
+    const pending = await runBakeOff({ fixtures: coachingFixtures, client, ledger, log: new RunLog(runFiles(run).log), progress: (line) => console.log(line) });
+    console.log(`${pending ? `${pending} calls hit an outage; run the same command again.` : 'The bake-off calls are done. Next: "rate".'} Dev spend so far: $${ledger.spentUsd.toFixed(2)}.`);
   },
 
   async rate() {
@@ -232,7 +240,7 @@ const commands: Record<string, () => Promise<void> | void> = {
     if (amendment === null) rmSync(files.amendment, { force: true });
     else writeFileSync(files.amendment, amendment, { mode: 0o600 });
     console.log(`Report: ${files.report}`);
-    if (unplaced.length) console.log(`${unplaced.length} food names need your ruling: copy them from ${files.unplaced} into ${files.adjudications}, then run "report" again.`);
+    if (unplaced.length) console.log(`${unplaced.length} food names need your ruling: copy them from ${files.unplaced} into ${files.adjudications}, then run "benchmark" and "report" again.`);
     console.log(amendment === null ? `No amendment draft: the decision is "${input.decision.status}".` : `Amendment draft: ${files.amendment}`);
   },
 };

@@ -15,7 +15,11 @@ export function signedHeaders(key: KeyObject, parts: { method: string; path: str
   };
 }
 
-export type CallResult = { latencyMs: number; usage: UsageReport | null } & ({ ok: true; json: unknown } | { ok: false; error: ProxyErrorCode });
+export type CallResult = { latencyMs: number; usage: UsageReport | null } & ({ ok: true; json: unknown } | {
+  ok: false; error: ProxyErrorCode;
+  /** True when the Worker itself answered. It reports usage whenever anything may have been billed, so no usage then means no cost. */
+  answered: boolean;
+});
 
 export interface HarnessClient {
   check(): Promise<void>;
@@ -51,16 +55,16 @@ export function createClient({ workerUrl, key, fetch: send = fetch, now = Date.n
       usageHeader = response.headers.get(devHeaders.usage);
     } catch (error) {
       const timedOut = error instanceof Error && error.name === 'TimeoutError';
-      return { ok: false, error: timedOut ? 'timeout' : 'offline', latencyMs: elapsed(), usage: null };
+      return { ok: false, error: timedOut ? 'timeout' : 'offline', answered: false, latencyMs: elapsed(), usage: null };
     }
     const latencyMs = elapsed();
     const usage = usageHeader === null ? null : usageSchema.safeParse(parseJson(usageHeader)).data ?? null;
     const json = parseJson(text);
     if (status === 200) return { ok: true, json, latencyMs, usage };
     const failure = workerErrorSchema.safeParse(json);
-    // Anything but the contract's error body (a Cloudflare error page, say) is an upstream failure.
-    if (!failure.success) return { ok: false, error: 'upstream', latencyMs, usage };
-    return { ok: false, error: failure.data.error, serverTimeMs: failure.data.serverTimeMs, latencyMs, usage };
+    // Anything but the contract's error body (a Cloudflare error page, say) never came from a provider.
+    if (!failure.success) return { ok: false, error: 'offline', answered: false, latencyMs, usage };
+    return { ok: false, error: failure.data.error, answered: true, serverTimeMs: failure.data.serverTimeMs, latencyMs, usage };
   }
 
   /** A skewed clock is corrected from the server's time and the call is sent once more. */

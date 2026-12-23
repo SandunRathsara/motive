@@ -25,9 +25,9 @@ interface Options {
 
 /** Steps 1–4. Calls run one at a time so latency is what one user would see. Returns how many calls are still pending. */
 export async function runBenchmark({ mealSet, photos, adjudications, client, ledger, log, progress }: Options): Promise<number> {
-  const call = createCaller(client, ledger);
-  const recognize = (provider: Provider, body: RecognitionRequest) =>
-    call({ path: proxyPaths.recognition, body, provider, timeoutMs: attemptMs, worstCaseUsd: worstCaseUsd.recognition, response: recognitionResponseSchema });
+  const call = createCaller(client, ledger, log);
+  const recognize = (key: string, provider: Provider, body: RecognitionRequest) =>
+    call({ key, path: proxyPaths.recognition, body, provider, timeoutMs: attemptMs, worstCaseUsd: worstCaseUsd.recognition, response: recognitionResponseSchema });
   const plan = planCaptures(mealSet);
   let pending = 0;
 
@@ -35,7 +35,7 @@ export async function runBenchmark({ mealSet, photos, adjudications, client, led
     const key = recognitionKey(provider, meal.id, input, run);
     if (!log.get(key)) {
       progress(`${index + 1}/${plan.length} ${key} · $${ledger.spentUsd.toFixed(2)} spent`);
-      const finished = await recognize(provider, input === 'photo'
+      const finished = await recognize(key, provider, input === 'photo'
         ? { mode: 'photo', imageBase64: photoOf(meal, photos) }
         : { mode: 'sentence', text: meal.sentence });
       if (!finished) { pending += 1; continue; }
@@ -49,12 +49,15 @@ export async function runBenchmark({ mealSet, photos, adjudications, client, led
   async function correct(meal: Meal, input: InputKind, provider: Provider): Promise<boolean> {
     const key = correctionKey(provider, meal.id, input);
     const initial = log.get(recognitionKey(provider, meal.id, input, 1));
-    if (log.get(key) || initial?.type !== 'recognition' || !initial.outcome.ok) return true;
+    if (initial?.type !== 'recognition' || !initial.outcome.ok) return true;
     const { items } = initial.outcome.response;
     const itemIndex = correctionTarget(meal, items, adjudications);
     if (itemIndex === null) return true;
+    // A later ruling can show that the sentence went to the wrong item. It is then sent again, to the right one.
+    const sent = log.get(key);
+    if (sent?.type === 'correction' && sent.itemIndex === itemIndex) return true;
     const { name, preparation, portion } = items[itemIndex];
-    const finished = await recognize(provider, { mode: 'clarification', item: { name, preparation, portion }, text: meal.correction.text });
+    const finished = await recognize(key, provider, { mode: 'clarification', item: { name, preparation, portion }, text: meal.correction.text });
     if (!finished) return false;
     log.add({ type: 'correction', key, at: new Date().toISOString(), provider, mealId: meal.id, input, itemIndex, ...finished });
     return true;

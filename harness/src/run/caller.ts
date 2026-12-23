@@ -3,12 +3,10 @@ import { devHeaders, providers, type Provider, type ProxyPath, type UsageReport 
 import { HarnessStop } from '../files';
 import type { HarnessClient } from '../signing/client';
 import type { Ledger } from './ledger';
-import { isScoredError, type ScoredError } from './log';
+import { isOutageError, isScoredError, type RunLog, type ScoredError } from './log';
 
-/** Rejected before any model call, so nothing was billed. */
-const unbilledErrors: readonly string[] = ['unauthorized', 'clockSkew', 'disabled', 'payloadTooLarge', 'invalidRequest'];
-/** FDC outages are nobody's score; the call stays pending for the next run. This many in a row ends the run. */
-const maxFdcFailuresInARow = 3;
+/** This many outages in a row for one provider end the run: a wrong key or a long outage won't fix itself. */
+const maxOutagesInARow = 3;
 
 /** Providers alternate who goes first, so neither gets the quieter hour. */
 export const providerOrder = (index: number): readonly Provider[] => index % 2 ? [...providers].reverse() : providers;
@@ -18,12 +16,12 @@ export interface FinishedCall<Response> {
   usage: UsageReport | null;
   outcome: { ok: true; response: Response } | { ok: false; error: ScoredError };
 }
-interface CallSpec<Schema extends z.ZodType> { path: ProxyPath; body: unknown; provider: Provider; timeoutMs: number; worstCaseUsd: number; response: Schema }
+interface CallSpec<Schema extends z.ZodType> { key: string; path: ProxyPath; body: unknown; provider: Provider; timeoutMs: number; worstCaseUsd: number; response: Schema }
 
-/** Sends one budgeted call. Returns null when the call must be tried again later. */
-export function createCaller(client: HarnessClient, ledger: Ledger) {
+/** Sends one budgeted call. Returns null after an outage, which leaves the call pending for the next run. */
+export function createCaller(client: HarnessClient, ledger: Ledger, log: RunLog) {
   const models = new Map<Provider, string>();
-  let fdcFailures = 0;
+  const outages = new Map<Provider, number>();
 
   function checkUsage(usage: UsageReport, provider: Provider): void {
     if (usage.provider !== provider) throw new HarnessStop(`Asked for ${provider} but the Worker used ${usage.provider}. Is this the dev Worker?`);
@@ -36,22 +34,27 @@ export function createCaller(client: HarnessClient, ledger: Ledger) {
     const reservation = ledger.reserve(spec.worstCaseUsd);
     const result = await client.call(spec.path, JSON.stringify(spec.body), spec.provider, spec.timeoutMs);
     const { latencyMs, usage } = result;
-    const unbilled = !result.ok && unbilledErrors.includes(result.error);
-    ledger.settle(reservation, usage?.costUsd ?? (unbilled ? 0 : spec.worstCaseUsd));
+    ledger.settle(reservation, usage?.costUsd ?? (!result.ok && result.answered ? 0 : spec.worstCaseUsd));
     if (usage) checkUsage(usage, spec.provider);
 
+    if (!result.ok && isOutageError(result.error)) {
+      log.addOutage(spec.key, spec.provider, result.error);
+      const inARow = (outages.get(spec.provider) ?? 0) + 1;
+      if (inARow >= maxOutagesInARow) throw new HarnessStop(`Stopped after ${inARow} "${result.error}" failures in a row for ${spec.provider}. Check its key and limits, then run the same command to resume.`);
+      outages.set(spec.provider, inARow);
+      return null;
+    }
     if (result.ok) {
-      fdcFailures = 0;
+      outages.delete(spec.provider);
       if (!usage) throw new HarnessStop(`The Worker sent no valid ${devHeaders.usage} header, so provider and cost can't be proven. Use the dev Worker.`);
       const response = spec.response.safeParse(result.json);
       if (!response.success) throw new HarnessStop('The Worker answered in a shape the shared contract does not allow');
       return { latencyMs, usage, outcome: { ok: true, response: response.data } };
     }
     if (isScoredError(result.error)) {
-      fdcFailures = 0;
+      outages.delete(spec.provider);
       return { latencyMs, usage, outcome: { ok: false, error: result.error } };
     }
-    if (result.error === 'fdcUnavailable' && ++fdcFailures < maxFdcFailuresInARow) return null;
     throw new HarnessStop(`Stopped on "${result.error}". Finished calls are saved; run the same command to resume.`);
   };
 }

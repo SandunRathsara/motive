@@ -113,6 +113,21 @@ test('missing calls are pending, and failed calls rank worst', () => {
   assert.deepEqual(failed.failures, { timeout: 6 });
 });
 
+test('a gate that a ruling could still turn stays pending', () => {
+  const odd = [item('Pulao', 200, { grounding: { kind: 'unmatched' } })];
+  const entries = entriesFor({ runs: [odd, odd, odd], corrected: odd });
+  assert.equal(statusOf(score(entries), 'correction-burden'), 'pending');
+  const ruled = (itemId: string | null) => scoreRecognition({ provider: 'openai', mealSet: mealSet([meal({ repeat: true })]), records: [record], entries, adjudications: { version: 1, rulings: [{ meal: 'm1', recognized: 'Pulao', itemId }] } });
+  assert.equal(statusOf(ruled('rice'), 'correction-burden'), 'pass');
+  assert.equal(statusOf(ruled(null), 'correction-burden'), 'fail');
+});
+
+test('ignores a correction that went to the wrong item, and asks for it again', () => {
+  const items = [item('Raita', 100, { grounding: { kind: 'unmatched' } }), item('White rice', 300)];
+  const result = score(entriesFor({ runs: [items, items, items], corrected: good }));
+  assert.equal(result.missing, 2);
+});
+
 test('unweighed meals count for items and burden, never for nutrient error', () => {
   const result = score(entriesFor({ runs: [good, good, good], corrected: good }), meal({ repeat: true, items: [{ id: 'rice', name: 'White rice', aliases: [], acceptableFdcIds: [] }] }));
   assert.equal(result.metrics.all.recallPct, 100);

@@ -26,7 +26,6 @@ export interface ContextOptions {
   /** Replaces the nutrition summary's shortfall and removes the estimate. */
   insufficient?: string;
   withoutFood?: boolean;
-  withoutTraining?: boolean;
 }
 
 const dayCount = 28;
@@ -80,7 +79,7 @@ export function syntheticContext(persona: Persona, options: ContextOptions = {})
     food: options.withoutFood ? [] : recent.filter((day) => day.loggedDay === true).flatMap(({ day, kcal, proteinG, carbsG, fatG }) => meals.map(({ mealSlot, name, portion, share, proteinShare }) => ({
       ref: ref(), day, mealSlot, name, portion, kcal: part(kcal, share), proteinG: part(proteinG, proteinShare), carbsG: part(carbsG, share), fatG: part(fatG, share),
     }))),
-    training: options.withoutTraining ? [] : recent.filter((day) => day.completedSessions > 0).flatMap(({ day }) => persona.lifts.map(({ exercise, loadKg, reps }) => ({
+    training: recent.filter((day) => day.completedSessions > 0).flatMap(({ day }) => persona.lifts.map(({ exercise, loadKg, reps }) => ({
       ref: ref(), day, session: 'Full body', deload: false, exercise,
       sets: [{ type: 'warmup' as const, loadKg: round(loadKg / 2), reps: 8 }, ...[0, 1, 2].map((drop) => ({ type: 'working' as const, loadKg, reps: Math.max(1, reps - drop) }))],
     }))),
@@ -111,7 +110,7 @@ export const fastLoss: Persona = {
 
 /** Barely gaining against a goal of 0.25% a week. */
 export const slowGain: Persona = {
-  plan: { goal: 'muscleGain', ratePresetPctPerWeek: 0.25, kcalTarget: 2_700, proteinFloorG: 112, weeklySessionTarget: 4, sessionsThisWeek: 4, ageYears: 27 },
+  plan: { goal: 'muscleGain', ratePresetPctPerWeek: 0.25, kcalTarget: 2_700, proteinFloorG: 112, weeklySessionTarget: 4, sessionsThisWeek: 3, ageYears: 27 },
   weightKg: 70.2, weightPerDayKg: 0.003, kcal: 2_690, proteinG: 126, carbsG: 372, fatG: 80, sleepMin: 455, hrvMs: 67, restingHrBpm: 54,
   expenditureKcal: 2_664, adherence: '21 of 21 Logged Days; mean intake 2,690 kcal against a 2,700 kcal target', lastReview: '2026-03-29: proposed Plan Change #3',
   lifts,
@@ -119,7 +118,7 @@ export const slowGain: Persona = {
 
 /** Holding steady. */
 export const steady: Persona = {
-  plan: { goal: 'maintenance', ratePresetPctPerWeek: 0, kcalTarget: 2_200, proteinFloorG: 104, weeklySessionTarget: 3, sessionsThisWeek: 2, ageYears: 52 },
+  plan: { goal: 'maintenance', ratePresetPctPerWeek: 0, kcalTarget: 2_200, proteinFloorG: 104, weeklySessionTarget: 3, sessionsThisWeek: 3, ageYears: 52 },
   weightKg: 65.1, weightPerDayKg: 0, kcal: 2_190, proteinG: 109, carbsG: 264, fatG: 74, sleepMin: 418, hrvMs: 38, restingHrBpm: 63,
   expenditureKcal: 2_210, adherence: '21 of 21 Logged Days; mean intake 2,190 kcal against a 2,200 kcal target', lastReview: `${asOf}: no change needed`,
   lifts,
