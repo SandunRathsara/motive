@@ -43,6 +43,9 @@ describe.each([
     ['apply-6', [[1, 'frequency', 'applied', 3]]],
     ['apply-8', [[1, 'frequency', 'applied', 3]]],
     ['pending-and-held', [[1, 'deload', 'proposed', 4]]],
+    // No training proposal may take the slot or push Today's targets down in the nutrition flows.
+    ['nutrition-kcal-decrease', [[1, 'kcal', 'proposed', 2050]]],
+    ['nutrition-insufficient', []],
   ])('%s', async (id, expected) => {
     await loadVerificationScenario(id, now);
     expect(await summary()).toEqual(expected);
