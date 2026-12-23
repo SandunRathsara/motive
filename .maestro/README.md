@@ -13,7 +13,7 @@ Commit `d4c7e61` passed every gate on both machines, following `docs/TEST_PLAN.m
 
 ## Round 2 gate — 23 December 2026
 
-All 23 flows passed on their first attempt on `0c1ffaa` (two iPhone 17e simulators, iOS 27.2, text size `large`). Results and findings are in [TEST_PLAN.md](../docs/TEST_PLAN.md), "Round 2".
+All 23 flows passed on their first attempt on `3ba2010`, and before that on `0c1ffaa` (two iPhone 17e simulators, iOS 27.2, text size `large`). Results and findings are in [TEST_PLAN.md](../docs/TEST_PLAN.md), "Round 2".
 
 - **Start flows after the builds finish.** On a busy Mac, centred scrolls ran past their 20 s default and one tap was stretched to 545 ms.
 - **Check a tap's length before calling a failure flaky.** React Native treats a press over 500 ms as a long press, and skips `onPress` if the control also has `onLongPress`. That is how `smoke` found the tab bar bug.
