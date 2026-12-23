@@ -25,3 +25,13 @@ test('the toggle announces whether the list is expanded', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Show all 3 templates' }));
   expect(screen.getByRole('button', { name: 'Show fewer templates' })).toHaveProp('accessibilityState', { expanded: true });
 });
+
+test('with a step, each tap adds that many older rows until all are shown', async () => {
+  await render(<ShowMoreList limit={5} step={10} noun="sessions">{rows(18)}</ShowMoreList>);
+  for (const visible of [15, 18]) {
+    await fireEvent.press(screen.getByRole('button', { name: 'Show older sessions' }));
+    expect(screen.getAllByText(/^Row/)).toHaveLength(visible);
+  }
+  await fireEvent.press(screen.getByRole('button', { name: 'Show fewer sessions' }));
+  expect(screen.getAllByText(/^Row/)).toHaveLength(5);
+});

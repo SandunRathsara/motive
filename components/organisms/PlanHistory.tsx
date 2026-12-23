@@ -25,7 +25,7 @@ function VersionRow({ version, busy, failure, onOpenChange, onRevert }: {
       <VersionDiff lines={version.diffLines} />
       {changeNumber !== null && <Pressable accessibilityRole="button" accessibilityLabel={`Why Plan Change #${changeNumber}?`}
         accessibilityHint="Opens its explanation and evidence" onPress={() => onOpenChange(changeNumber)}
-        className="min-h-12 min-w-[44px] justify-center self-start">
+        className="min-h-12 min-w-[44px] justify-center self-start active:opacity-70">
         <Text className="text-lg text-accent">Why?</Text>
       </Pressable>}
       <InlineNotice text={failure && failure.number === changeNumber ? failure.text : undefined} error />
@@ -54,7 +54,7 @@ export function PlanHistory({ versions, notApplied, busy, failure, onOpenChange,
       </View>
       {notApplied.length > 0 && <View className="gap-3">
         <Pressable testID="plan-not-applied" accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }}
-          onPress={() => setExpanded((value) => !value)} className="min-h-14 min-w-[44px] flex-row items-center justify-between rounded-md bg-surface px-4 py-3">
+          onPress={() => setExpanded((value) => !value)} className="min-h-14 min-w-[44px] flex-row items-center justify-between rounded-md bg-surface px-4 py-3 active:opacity-70">
           <Text className="text-lg text-text">{label}</Text>
           <Text className="text-base text-accent">{expanded ? 'Hide' : 'Show'}</Text>
         </Pressable>
