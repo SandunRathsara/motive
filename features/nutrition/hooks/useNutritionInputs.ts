@@ -6,8 +6,9 @@ import { useCurrentPlan } from '@/features/plan';
 import { profileKeys } from '@/features/profile';
 import { dayKey } from '@/lib/utils/time';
 
-/** A value that changes whenever the owner of `root` invalidates it. */
-const useStamp = (root: QueryKey) => useQuery({ queryKey: [...root, 'nutritionStamp'], queryFn: () => Date.now(), staleTime: Infinity }).data;
+let stamps = 0;
+/** A value that changes whenever the owner of `root` invalidates it. Not the clock: two changes can share a tick. */
+const useStamp = (root: QueryKey) => useQuery({ queryKey: [...root, 'nutritionStamp'], queryFn: () => ++stamps, staleTime: Infinity }).data;
 
 /** Today's day key; moves on at 04:00 while the app stays open. */
 function useToday(): string {
@@ -30,10 +31,10 @@ function useToday(): string {
 export function useNutritionInputs() {
   const plan = useCurrentPlan();
   const planVersion = plan.data?.status === 'present' ? plan.data.version?.number ?? null : null;
-  const stamps = [useStamp(foodKeys.intake), useStamp(foodKeys.drafts), useStamp(healthKeys.all), useStamp(profileKeys.all)];
+  const inputs = [useStamp(foodKeys.intake), useStamp(foodKeys.drafts), useStamp(healthKeys.all), useStamp(profileKeys.all)];
   return {
-    stamp: [useToday(), planVersion, ...stamps].join(':'),
-    ready: planVersion !== null && stamps.every((stamp) => stamp !== undefined),
+    stamp: [useToday(), planVersion, ...inputs].join(':'),
+    ready: planVersion !== null && inputs.every((stamp) => stamp !== undefined),
     planUnavailable: !plan.isPending && planVersion === null,
     retry: () => { void plan.refetch(); },
   };

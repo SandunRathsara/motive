@@ -17,14 +17,18 @@ export function useFuelDay(date?: string) {
   const parsed = z.iso.date().safeParse(date);
   const day = parsed.success && parsed.data <= today ? parsed.data : today;
   const query = useQuery({ queryKey: foodKeys.day(day, today), queryFn: () => foodService.readDay(day, today) });
-  const action = useMutation({ mutationKey: ['food', 'dayAction'], mutationFn: (work: () => Promise<unknown>) => work() });
+  const action = useMutation({ mutationKey: ['food', 'dayAction'], mutationFn: ({ work }: { day: string; work: () => Promise<unknown> }) => work() });
+  const act = (work: () => Promise<unknown>) => action.mutate({ day, work });
   const model: FuelDayViewModel = query.isPending ? { status: 'loading' }
-    : !query.data ? { status: 'error', retry: () => { void query.refetch(); } }
+    // A failed refresh hides the last totals: they must not read as current.
+    : query.isError || !query.data ? { status: 'error', retry: () => { void query.refetch(); } }
       : { status: 'ready', ...fuelDayContent(query.data, { today, online, cardFor: (sign) => escalationCard(sign, 'foodText') }) };
   return {
-    model, day, today, errorText: foodErrorText(action.error),
-    retry: (draftId: string) => action.mutate(() => foodService.retry(draftId)),
-    discard: (draftId: string) => action.mutate(() => foodService.discard(draftId)),
-    safetyAction: (owner: FoodOwner, choice: EscalationAction) => action.mutate(() => foodService.safetyAction(owner, choice)),
+    model, day, today, 
+    /** Only on the day it happened on: another day's rows have nothing to do with it. */
+    errorText: action.variables?.day === day ? foodErrorText(action.error) : null,
+    retry: (draftId: string) => act(() => foodService.retry(draftId)),
+    discard: (draftId: string) => act(() => foodService.discard(draftId)),
+    safetyAction: (owner: FoodOwner, choice: EscalationAction) => act(() => foodService.safetyAction(owner, choice)),
   };
 }

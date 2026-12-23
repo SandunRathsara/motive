@@ -193,6 +193,10 @@ describe('Fuel', () => {
     await pressId('food-draft-discard', 2);
     await see('Not saved. Nothing was changed. Try again.');
     expect(screen.getByText('something unreadable')).toBeOnTheScreen();
+    await press('Previous day');
+    await gone('Not saved. Nothing was changed. Try again.');
+    await press('Next day');
+    await see('something unreadable');
     await allow();
     await pressId('food-draft-discard', 2);
     await waitFor(() => expect(screen.queryByText('something unreadable')).toBeNull());
@@ -275,9 +279,10 @@ describe('Food review', () => {
     expect(mockRecognize).not.toHaveBeenCalled();
   });
 
-  test.each(['/food/draft/missing', '/food/entry/missing', '/food/nonsense/missing'])('%s says it can’t be read and offers no Confirm', async (path) => {
+  test.each(['/food/draft/missing', '/food/entry/missing', '/food/nonsense/missing'])('%s says the meal is gone, and offers no Confirm and no retry', async (path) => {
     await open(path);
-    await see(/^Couldn’t read this meal/);
+    await see(/^This meal is no longer there/);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByTestId('food-confirm')).toBeNull();
   });
 });

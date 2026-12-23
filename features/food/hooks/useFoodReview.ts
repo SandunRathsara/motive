@@ -49,8 +49,11 @@ export function useFoodReview(kind: FoodOwner['kind'], id: string) {
     return () => { void foodService.leaveReview(id, elapsed()).catch(() => undefined); };
   }, [kind, id, elapsed]);
 
-  const run = (work: () => Promise<unknown>) => { edit.mutate(work); };
+  /** A failed Confirm's message must not outlive a later save, or hide a newer reason. */
+  const forgetFailedLeave = () => { if (leave.isError) leave.reset(); };
+  const run = (work: () => Promise<unknown>) => { forgetFailedLeave(); edit.mutate(work); };
   const attempt = async (work: () => Promise<unknown>): Promise<boolean> => {
+    forgetFailedLeave();
     try { await edit.mutateAsync(work); return true; } catch { return false; }
   };
   /** Checks the sentence on the device, then sends it. The run shows its own error next to the field (FOOD-12). */
@@ -97,8 +100,10 @@ export function useFoodReview(kind: FoodOwner['kind'], id: string) {
     setClosing(true);
     try { await leave.mutateAsync(work); return true; } catch { setClosing(false); return false; }
   };
-  const model: FoodReviewViewModel = data
+  // A meal that is gone or can't be read again must not look current, unless this screen is the one closing it.
+  const model: FoodReviewViewModel = data && (closing || !query.isError)
     ? { status: 'ready', ...reviewContent(data, { online, consent, now, runs, cardFor: (sign) => escalationCard(sign, 'foodText') }) }
+    : query.error instanceof FoodError && query.error.code === 'notFound' ? { status: 'missing' }
     : query.isError ? { status: 'error', retry: () => { void query.refetch(); } } : { status: 'loading' };
   return {
     model, actions,

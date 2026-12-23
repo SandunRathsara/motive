@@ -1,6 +1,8 @@
 import type { TextCheckResult } from '@/features/safety';
 import type { MetricEvent } from '@/features/metrics';
 import type { RecognitionResponse } from '@/lib/contracts/ai-proxy';
+import { createPlanRepository, createPlanStore } from '@/features/plan';
+import { starterTrainingProgram } from '@/features/workouts';
 import type { SqlExecutor } from '@/lib/persistence';
 import { useRecordLifecycle } from '@/store/record-lifecycle';
 import type { FoodOwner } from '../food.schemas';
@@ -458,4 +460,108 @@ test('Fuel lists every pending draft under today and only its own under an earli
   expect((await food.readDay(day, day)).drafts.map(({ id }) => id)).toEqual(['new', 'old']);
   expect((await food.readDay('2026-11-08', day)).drafts.map(({ id }) => id)).toEqual(['old']);
   expect(await food.readToday(day, '2026-11-08')).toMatchObject({ pendingCount: 2, today: { pendingDraftCount: 1 }, yesterday: { pendingDraftCount: 1 }, targets: null });
+});
+
+describe('what the owner sees when something is missing or fails', () => {
+  test('a photo caption is checked like any food text, and sent with the photo', async () => {
+    const food = service();
+    const { id } = await food.capturePhoto(photo);
+    await food.submitPhoto(id, { caption: ' rice at home ', activeInputMs: 900, consent: true });
+    expect(checkText).toHaveBeenCalledWith('rice at home', 'foodText');
+    expect(await repo().getDraft(id)).toMatchObject({ state: 'queued', text: 'rice at home', textChecked: true, activeInputMs: 900 });
+    // A second Send finds it sent already.
+    await expect(food.submitPhoto(id, { caption: 'dal', activeInputMs: 0, consent: true })).rejects.toMatchObject({ code: 'invalidState' });
+    expect(await repo().getDraft(id)).toMatchObject({ text: 'rice at home' });
+  });
+
+  test('an empty sentence saves nothing', async () => {
+    await expect(service().captureSentence({ text: '   ', activeInputMs: 0, consent: true })).rejects.toMatchObject({ code: 'invalidState' });
+    expect((await repo().listDrafts()).rows).toEqual([]);
+  });
+
+  test('edits of a confirmed entry keep to the entry: its time, slot, items and card', async () => {
+    await reviewReady({ warningSign: 'chestPain', escalationId: 'esc-1' }, [foodItem(), recipeItem()]);
+    const food = service();
+    const id = await food.confirm('d1', 0);
+    const owner = { kind: 'entry', id } as const;
+    await food.setMealTime(owner, Date.UTC(2026, 10, 9, 3, 59));
+    expect(await repo().getEntry(id)).toMatchObject({ day: '2026-11-08', mealSlot: 'snack' });
+    await food.setMealTime(owner, Date.UTC(2026, 10, 9, 4));
+    expect(await repo().getEntry(id)).toMatchObject({ day, mealSlot: 'breakfast' });
+    await food.removeItem('r1');
+    await food.safetyAction(owner, 'close');
+    expect(markOverridden).not.toHaveBeenCalled();
+    expect(await repo().readEntry(id)).toMatchObject({ entry: { warningSign: null, escalationId: null }, items: [{ id: 'i1' }] });
+  });
+
+  test('actions on a meal that is gone are refused and write nothing', async () => {
+    const food = service();
+    const gone = { code: 'notFound' };
+    for (const kind of ['draft', 'entry'] as const) {
+      await expect(food.readReview({ kind, id: 'x' })).rejects.toMatchObject(gone);
+      await expect(food.setSlot({ kind, id: 'x' }, 'lunch')).rejects.toMatchObject(gone);
+      expect(await food.commitAddition({ kind, id: 'x' }, recognized())).toBe(false);
+      await food.safetyAction({ kind, id: 'x' }, 'notWhatIMeant');
+    }
+    await expect(food.confirm('x', 0)).rejects.toMatchObject(gone);
+    await expect(food.deleteEntry('x')).rejects.toMatchObject(gone);
+    await expect(food.setMultiplier('x', 2)).rejects.toMatchObject(gone);
+    await expect(food.clarificationRequest('x', 'dal')).rejects.toMatchObject(gone);
+    await expect(food.discard('x')).rejects.toMatchObject({ code: 'invalidState' });
+    expect(markOverridden).not.toHaveBeenCalled();
+    expect(offers).toEqual([]);
+    expect(await db.getAll('SELECT id FROM food_item')).toEqual([]);
+  });
+
+  test('a late answer for a draft that was sent again or discarded is refused', async () => {
+    await reviewReady();
+    const food = service();
+    await food.editText('d1', 'two bowls');
+    expect(await food.commitClarification('i1', 0, recognized())).toBe(false);
+    expect(await food.commitAddition({ kind: 'draft', id: 'd1' }, recognized())).toBe(false);
+    // Items of the old text can't be edited or confirmed while the new one is being recognized.
+    await expect(food.setMultiplier('i1', 2)).rejects.toMatchObject({ code: 'invalidState' });
+    await expect(food.confirm('d1', 0)).rejects.toMatchObject({ code: 'invalidState' });
+    await food.discard('d1');
+    await expect(food.setSlot({ kind: 'draft', id: 'd1' }, 'dinner')).rejects.toMatchObject({ code: 'notFound' });
+    expect(await repo().readDraft('d1')).toMatchObject({ items: [{ name: 'Rice', multiplier: 1 }] });
+  });
+
+  test('an answer without items adds nothing, and an alternative that is not there changes nothing', async () => {
+    await reviewReady();
+    const food = service();
+    const none = recognized({ items: [] });
+    expect(await food.commitClarification('i1', 0, none)).toBe(false);
+    expect(await food.commitAddition({ kind: 'draft', id: 'd1' }, none)).toBe(false);
+    await expect(food.swapItem('i1', 0)).rejects.toMatchObject({ code: 'invalidState' });
+    expect(await repo().readDraft('d1')).toMatchObject({ draft: { corrections: 0 }, items: [{ id: 'i1', revision: 0 }] });
+  });
+
+  test('a photo that cannot be removed does not bring the discarded meal back', async () => {
+    jest.spyOn(console, 'info').mockImplementation(() => {});
+    await reviewReady({ captureType: 'photo', photoRef: 'd1.jpg' });
+    const food = service({ photos: {
+      takePhoto: jest.fn(), choosePhoto: jest.fn(), store: jest.fn(), readBase64: jest.fn(), uri: jest.fn(), sweep: jest.fn(),
+      remove: async () => { throw new Error('busy'); },
+    } });
+    await food.discard('d1');
+    await offers[0].finalize?.();
+    expect(await repo().getDraft('d1')).toBeNull();
+    jest.restoreAllMocks();
+  });
+
+  test('a day keeps the target that applied then, and shows none while a Plan Version is unreadable', async () => {
+    await createPlanRepository(db).insertInitial({
+      goal: 'fatLoss', ratePreset: -0.5, kcalTarget: 2_000, kcalOrigin: 'startingEstimate', proteinFloorG: 144, proteinBasisWeightKg: 80,
+      weeklySessionTarget: 3, trainingProgram: starterTrainingProgram,
+    }, noon - 2 * 86_400_000);
+    // 03:59 is still the day before, so that day already has the new target.
+    await createPlanStore({ connection: db, now: () => Date.UTC(2026, 10, 9, 3, 59) }).appendVersion('Your edit', { kcalTarget: 1_900, kcalOrigin: 'yourEdit' });
+    const food = service();
+    const target = async (of: string) => (await food.readDay(of, day)).targets?.kcalTarget;
+    expect([await target('2026-11-07'), await target('2026-11-08'), await target(day)]).toEqual([2_000, 1_900, 1_900]);
+    await db.run("UPDATE plan_version SET snapshot_json = 'broken' WHERE number = 2");
+    expect((await food.readDay(day, day)).targets).toBeNull();
+    expect((await food.readToday(day, '2026-11-08')).targets).toBeNull();
+  });
 });

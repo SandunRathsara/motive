@@ -94,7 +94,8 @@ export interface FoodReviewContent {
   /** Rows that couldn't be read (DATA-6). */
   skippedText: string | null;
 }
-export type FoodReviewViewModel = Loadable<FoodReviewContent>;
+/** `missing`: the meal was deleted or discarded, so trying again can't help. */
+export type FoodReviewViewModel = Loadable<FoodReviewContent> | { status: 'missing' };
 
 /** Booleans resolve true only after the commit; a false result has set `errorText`. */
 export interface FoodReviewActions {

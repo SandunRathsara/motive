@@ -2,7 +2,7 @@ import type { EscalationCardViewModel } from '@/features/safety';
 import { sumNutrients, unknownNutrients } from '@/lib/contracts/ai-proxy';
 import type { DayIntake } from '@/lib/contracts/day-intake';
 import { foodDraft, foodEntry, foodItem, recipeItem } from './food.test-kit';
-import { addRunKey, draftProgress, foodErrorText, fuelDayContent, intakeView, itemView, mealTimeView, reviewContent, todayIntakeContent } from './food.view-models';
+import { addRunKey, draftProgress, foodErrorText, fuelDayContent, intakeView, itemRunErrorText, itemView, mealTimeView, reviewContent, todayIntakeContent } from './food.view-models';
 import { FoodError } from './food.errors';
 import type { ItemRunState } from './services/item-runs';
 
@@ -125,4 +125,56 @@ test('errors are plain, and unknown ones claim nothing was saved', () => {
   expect(foodErrorText(new FoodError('lastItem'))).toContain('Delete the entry');
   expect(foodErrorText({ code: 'dialFailed' })).toBe('Couldn’t start the call. Dial the number in the Phone app.');
   expect(foodErrorText(new Error('/private/path'))).toBe('Not saved. Nothing was changed. Try again.');
+});
+
+test('every error the food feature raises has its own plain reason, without its code', () => {
+  const codes = ['cameraDenied', 'cameraUnavailable', 'photoFailed', 'recordWritesBlocked', 'invalidTime', 'noItems', 'notFound', 'readFailed'] as const;
+  const texts = codes.map((code) => foodErrorText(new FoodError(code)));
+  expect(new Set(texts).size).toBe(codes.length);
+  for (const text of texts) expect(text).not.toMatch(/Not saved\. Nothing was changed/);
+  // A failed read must not claim that something wasn’t saved.
+  expect(foodErrorText(new FoodError('invalidRows'))).toBe('Couldn’t read your food log. Your record hasn’t been changed.');
+});
+
+test('a failed sentence says why; one the owner stopped says nothing', () => {
+  expect(itemRunErrorText('cancelled')).toBeNull();
+  expect(itemRunErrorText('stale')).toContain('changed while it was being recognized');
+  expect(itemRunErrorText('notSaved')).toContain('Not saved');
+  expect(itemRunErrorText('capReached')).toContain('limit is reached');
+  // Sentences are never queued, so none of these may promise an automatic retry (FOOD-7 covers drafts only).
+  for (const error of ['offline', 'timeout', 'upstream', 'refusal', 'invalidOutput', 'consentRequired'] as const) {
+    expect(itemRunErrorText(error)).toBeTruthy();
+    expect(itemRunErrorText(error)).not.toMatch(/by itself/);
+  }
+});
+
+test('Fuel names the day of a draft from another day, and plural counts read right', () => {
+  const content = fuelDayContent({
+    day: '2026-11-09', targets: null, skippedCount: 2, entries: [], intake: intake({ pendingDraftCount: 2 }),
+    drafts: [
+      foodDraft({ id: 'old', day: '2026-11-08', mealTime: new Date(2026, 10, 8, 19, 40).getTime(), captureType: 'photo', text: null, state: 'couldntProcess', errorCode: 'timeout' }),
+      foodDraft({ mealTime: new Date(2026, 10, 9, 8, 5).getTime(), describedText: 'rice and dal' }),
+    ],
+  }, { today: '2026-11-09', online: false, cardFor });
+  expect(content).toMatchObject({ pendingText: '2 meals to review. They aren’t counted yet.', skippedText: '2 rows couldn’t be read and were skipped.' });
+  expect(content.drafts).toMatchObject([
+    { title: 'Photo meal', timeText: 'Yesterday · 19:40', action: 'retry', detail: expect.stringContaining('You’re offline') },
+    { title: 'rice and dal', timeText: '08:05', statusText: 'Ready to review', action: null, detail: null },
+  ]);
+});
+
+test('an entry whose items cannot be read is unknown, in its row, its slot and to VoiceOver', () => {
+  const content = fuelDayContent({
+    day: '2026-11-08', targets: null, skippedCount: 1, drafts: [], intake: intake({ day: '2026-11-08', entryCount: 1, totals: totals({ kcal: null, proteinG: null }) }),
+    entries: [{ entry: foodEntry({ day: '2026-11-08' }), items: [], skippedCount: 1 }],
+  }, { today: '2026-11-09', online: true, cardFor });
+  expect(content).toMatchObject({ title: 'Yesterday', nextDay: '2026-11-09', intake: { kcalText: '—', unknownText: '1 item unknown' } });
+  expect(content.sections).toMatchObject([{ kcalText: '—', entries: [{ title: 'a bowl of rice', kcalText: '—', proteinText: '—', accessibilityLabel: expect.stringContaining('nutrients unknown') }] }]);
+});
+
+test('amounts follow the accepted portion: ml stay ml, and a recipe lists what has no nutrients', () => {
+  const milk = foodItem({ portion: { text: '1 glass', amount: 200, unit: 'ml', grams: 206 }, multiplier: 1.5 });
+  expect(itemView(milk, { removable: true })).toMatchObject({ portionText: '1½ × 1 glass', amountText: '300 ml', exactUnit: 'ml', exactAvailable: true });
+  const recipe = recipeItem({ grounding: { kind: 'recipe', ingredients: [{ name: 'rice', grams: 100, source: null }] } });
+  expect(itemView(recipe, { removable: true })).toMatchObject({ recipeLines: ['rice · 100 g · nutrients unknown'], kcalText: '—' });
 });

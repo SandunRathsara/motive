@@ -44,7 +44,8 @@ export function FoodReviewTemplate({ model, actions, confirming, errorText, onCo
 }) {
   if (model.status !== 'ready') return (
     <SafeAreaView edges={['bottom', 'left', 'right']} className="flex-1 gap-4 bg-bg p-6">
-      {model.status === 'loading' ? <Text accessibilityLiveRegion="polite" className="text-lg text-muted">Loading this meal…</Text> : <>
+      {model.status === 'loading' ? <Text accessibilityLiveRegion="polite" className="text-lg text-muted">Loading this meal…</Text>
+        : model.status === 'missing' ? <Text accessibilityRole="alert" className="text-lg text-muted">This meal is no longer there. It was discarded or deleted.</Text> : <>
         <Text accessibilityRole="alert" className="text-lg text-muted">Couldn’t read this meal. Your record hasn’t been changed.</Text>
         <ActionButton label="Try again" variant="secondary" onPress={model.retry} />
       </>}

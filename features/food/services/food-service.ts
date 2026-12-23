@@ -203,7 +203,9 @@ export function createFoodService(deps: FoodServiceDeps) {
 
   /** Later days keep the targets that applied then; a plan edit never rewrites an old day's remaining kcal. */
   async function readTargets(tx: Parameters<typeof createPlanRepository>[0], day: string): Promise<Targets | null> {
-    const { rows } = await createPlanRepository(tx).listVersions();
+    const { rows, skippedCount } = await createPlanRepository(tx).listVersions();
+    // Any version may be the unreadable one, so an older target must not stand in for it.
+    if (skippedCount) return null;
     const version = rows.find((candidate) => dayKey(candidate.createdAt, offsetAt) <= day) ?? rows.at(-1);
     return version ? { kcalTarget: version.snapshot.kcalTarget, proteinFloorG: version.snapshot.proteinFloorG } : null;
   }
@@ -322,7 +324,8 @@ export function createFoodService(deps: FoodServiceDeps) {
     async removeItem(itemId: string) {
       await write(async (repository) => {
         const found = await repository.getItem(itemId);
-        if (!found) throw new FoodError('notFound');
+        // A second tap finds it gone: one removal is one correction, and the meal is still there.
+        if (!found) return;
         if (found.owner.kind === 'entry') {
           const { rows, skippedCount } = await repository.listItems(found.owner);
           if (rows.length + skippedCount <= 1) throw new FoodError('lastItem');
