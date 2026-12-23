@@ -84,3 +84,50 @@ test('Paths.info false is not trusted when a pending erasure parent cannot be li
   jest.mocked(Directory).mockImplementationOnce(() => ({ list: () => { throw new Error('permission denied'); } }) as unknown as Directory);
   await expect(storage.exists(`${root}.erasing`)).rejects.toThrow('permission denied');
 });
+
+/** What each directory lists; one that isn't here can't be read. */
+const listing = (tree: Record<string, string[]>) => {
+  jest.mocked(Directory).mockImplementation(((path: string) => ({
+    list: () => {
+      if (!tree[path]) throw new Error('cannot list');
+      return tree[path].map((uri) => ({ uri }));
+    },
+  })) as unknown as (...args: ConstructorParameters<typeof Directory>) => Directory);
+};
+const support = root.slice(0, root.lastIndexOf('/'));
+const library = support.slice(0, support.lastIndexOf('/'));
+
+test('a new install without Application Support has nothing left to erase, so the record can open', async () => {
+  listing({ [library]: [`${library}/Caches/`] });
+  const { storage } = await deviceAdapters();
+  expect(await storage.exists(`${root}.erasing`)).toBe(false);
+});
+
+test('an unfinished erase is found by listing when iOS says it is not there, whichever way it spells the path', async () => {
+  listing({ [library]: [`${support}/`], [support]: [`${support.replace('file://', 'file:///private')}/Motive.erasing/`] });
+  const { storage } = await deviceAdapters();
+  expect(await storage.exists(`${root}.erasing`)).toBe(true);
+  // A name that only ends the same way is another file.
+  listing({ [library]: [`${support}/`], [support]: [`${support}/Old-Motive.erasing`] });
+  expect(await storage.exists(`${root}.erasing`)).toBe(false);
+});
+
+test('files inside a record that was never created do not exist', async () => {
+  native.directoryExists.mockResolvedValueOnce(false);
+  listing({});
+  const { storage } = await deviceAdapters();
+  expect(await storage.exists(`${root}/record.sqlite`)).toBe(false);
+});
+
+test('statements reach SQLite with their parameters, and a failed one rolls its transaction back', async () => {
+  const device = { execAsync: jest.fn(async () => {}), runAsync: jest.fn(async () => { throw new Error('disk full'); }), getFirstAsync: jest.fn(async () => null), getAllAsync: jest.fn(async () => [{ id: 'a' }]) };
+  jest.mocked(openDatabaseAsync).mockResolvedValue(device as unknown as Awaited<ReturnType<typeof openDatabaseAsync>>);
+  const db = await (await deviceAdapters()).openDatabase(root, 'record.sqlite');
+  expect(await db.getFirst('SELECT 1 WHERE 1 = ?', [2])).toBeNull();
+  expect(await db.getAll('SELECT id FROM x WHERE id = ?', ['a'])).toEqual([{ id: 'a' }]);
+  expect(device.getFirstAsync).toHaveBeenCalledWith('SELECT 1 WHERE 1 = ?', [2]);
+  expect(device.getAllAsync).toHaveBeenCalledWith('SELECT id FROM x WHERE id = ?', ['a']);
+  await expect(db.transaction((tx) => tx.run('DELETE FROM x WHERE id = ?', ['a']))).rejects.toThrow('disk full');
+  expect(device.runAsync).toHaveBeenCalledWith('DELETE FROM x WHERE id = ?', ['a']);
+  expect(device.execAsync.mock.calls).toEqual([['BEGIN IMMEDIATE'], ['ROLLBACK']]);
+});

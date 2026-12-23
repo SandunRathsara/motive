@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dayKey } from '@/lib/utils/time';
 import { workoutService } from '../services/workout-service';
 import { buildTrainingWeek, type TrainingWeekViewModel } from '../workouts.train-view';
-import { toLoadable, workoutErrorText } from '../workouts.view-models';
+import { toLoadable } from '../workouts.view-models';
 import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
-import { useAppStateChange, useDeleteSession, useStartSession } from './shared';
+import { useAppStateChange, useStartSession } from './shared';
 import { useNow } from './useNow';
 import { useWorkoutSyncRefresh } from './useWorkoutSyncRefresh';
 
@@ -21,12 +21,11 @@ export function useTrainingWeek() {
     if (state === 'active') void client.invalidateQueries({ queryKey: workoutKeys.all });
   }, [client]));
 
-  const start = useStartSession();
-  const remove = useDeleteSession();
+  const { start, errorText } = useStartSession(query.data && (query.data.active?.id ?? null));
   const model: TrainingWeekViewModel = toLoadable(query, (data) => buildTrainingWeek({ ...data, now }));
 
   const startTemplate = useCallback(async (templateId: string): Promise<string | null> => {
-    try { return (await start.mutateAsync(templateId)).id; } catch { return null; }
+    try { return (await start(templateId)).id; } catch { return null; }
   }, [start]);
   const resume = useCallback((): string | null => {
     const active = query.data?.active;
@@ -34,9 +33,6 @@ export function useTrainingWeek() {
     beginActiveSession(active);
     return active.id;
   }, [query.data]);
-  const deleteSession = useCallback(async (sessionId: string): Promise<boolean> => {
-    try { await remove.mutateAsync(sessionId); return true; } catch { return false; }
-  }, [remove]);
 
-  return { model, startTemplate, resume, deleteSession, errorText: workoutErrorText(start.error ?? remove.error) };
+  return { model, startTemplate, resume, errorText };
 }

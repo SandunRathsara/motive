@@ -12,7 +12,7 @@ import {
 } from '../workouts.plan-changes';
 import { closedTrainingWeeks, completedCountsByWeek, trainingWeekBounds } from '../workouts.schedule';
 import { activeDeload } from './deload-state';
-import { loadSessions, stallHistoryOf } from './session-reads';
+import { loadEverySession, loadSessions, stallHistoryOf } from './session-reads';
 import { createWorkoutRepository, inWorkoutTransaction } from './workout-repository';
 
 /** Newest first; the last one is Plan v1. */
@@ -43,7 +43,7 @@ export function createTrainingReview(options: { connection?: SqlExecutor; offset
       const versions = await readVersions(tx);
       const first = versions.at(-1);
       if (!first) return { status: 'noFire', reason: 'noPlan' };
-      const counts = completedCountsByWeek(await loadSessions(createWorkoutRepository(tx)), offsetAt);
+      const counts = completedCountsByWeek(await loadEverySession(createWorkoutRepository(tx)), offsetAt);
       const evaluation = evaluateFrequency({
         currentTarget: versions[0].snapshot.weeklySessionTarget,
         weeks: closedTrainingWeeks(first.createdAt, now, offsetAt).filter((week) => week.startMs >= first.createdAt).map((week) => ({

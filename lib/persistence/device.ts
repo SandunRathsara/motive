@@ -5,6 +5,12 @@ import { serializeExecutor } from './executor';
 import type { RecordAdapters } from './record';
 import { inspectVersion } from './inspect-version';
 
+/** Whether the parent's listing has the path. Rejects when the parent can't be read. Names, because iOS may list `/var` as `/private/var`. */
+function listed(path: string): boolean {
+  const slash = path.lastIndexOf('/');
+  return new Directory(path.slice(0, slash)).list().some((entry) => entry.uri.replace(/\/$/, '').endsWith(path.slice(slash)));
+}
+
 export async function deviceAdapters(): Promise<RecordAdapters> {
   const native = recordDirectoryModule();
   const root = (await native.directory()).replace(/\/$/, '');
@@ -25,7 +31,9 @@ export async function deviceAdapters(): Promise<RecordAdapters> {
         const slash = path.lastIndexOf('/');
         const parent = path.slice(0, slash);
         if (parent === root && !await native.directoryExists()) return false;
-        return new Directory(parent).list().some((entry) => entry.uri.replace(/\/$/, '') === path);
+        // A new iOS install may have no Application Support yet, and a missing parent can't be listed.
+        if (parent !== root && !Paths.info(parent).exists && !listed(parent)) return false;
+        return listed(path);
       },
       remove: async (path) => {
         const info = Paths.info(path);

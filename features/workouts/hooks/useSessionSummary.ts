@@ -6,10 +6,12 @@ import { buildSessionSummary, type SessionSummaryViewModel } from '../workouts.s
 import { toLoadable, workoutErrorText } from '../workouts.view-models';
 import { workoutKeys } from './query-keys';
 import { useDeleteSession } from './shared';
+import { useWorkoutSyncRefresh } from './useWorkoutSyncRefresh';
 
 /** S5: volume, sets per muscle group, the comparison with the template's last session and the "next time" line. */
 export function useSessionSummary(sessionId: string) {
   const query = useQuery({ queryKey: workoutKeys.summary(sessionId), queryFn: () => workoutService.readSummary(sessionId) });
+  useWorkoutSyncRefresh();
   const remove = useDeleteSession();
   const model: SessionSummaryViewModel = query.error instanceof WorkoutsError && query.error.code === 'notFound'
     ? { status: 'missing' } : toLoadable(query, buildSessionSummary);

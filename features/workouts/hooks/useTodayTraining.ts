@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { workoutService } from '../services/workout-service';
 import { buildTodayTraining, type TodayTrainingViewModel } from '../workouts.today-view';
-import { toLoadable, workoutErrorText } from '../workouts.view-models';
+import { toLoadable } from '../workouts.view-models';
 import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
 import { useStartSession } from './shared';
@@ -13,8 +13,8 @@ import { useStartSession } from './shared';
  */
 export function useTodayTraining() {
   const query = useQuery({ queryKey: workoutKeys.today, queryFn: () => workoutService.readToday() });
-  const start = useStartSession();
   const { isPending, isError, data, refetch } = query;
+  const { start, starting, errorText } = useStartSession(data && (data.active?.id ?? null));
   const model = useMemo<TodayTrainingViewModel>(
     () => toLoadable({ isPending, isError, data, refetch }, buildTodayTraining),
     [isPending, isError, data, refetch],
@@ -27,10 +27,10 @@ export function useTodayTraining() {
       return model.sessionId;
     }
     if (model.action === 'start' && model.templateId) {
-      try { return (await start.mutateAsync(model.templateId)).id; } catch { return null; }
+      try { return (await start(model.templateId)).id; } catch { return null; }
     }
     return null;
   }, [model, query.data, start]);
 
-  return { model, open, starting: start.isPending, errorText: workoutErrorText(start.error) };
+  return { model, open, starting, errorText };
 }

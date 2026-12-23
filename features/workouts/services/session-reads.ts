@@ -1,3 +1,4 @@
+import { WorkoutsError } from '../workouts.errors';
 import { progressionHistory, progressionPrescription, type SessionWithSets } from '../workouts.history';
 import { computeProgression } from '../workouts.progression';
 import type { SetEntry, TrainingProgram } from '../workouts.schemas';
@@ -10,6 +11,13 @@ export async function loadSessions(repository: WorkoutRepository): Promise<Sessi
   const bySession = new Map<string, SetEntry[]>();
   for (const set of sets.rows) bySession.set(set.sessionId, [...(bySession.get(set.sessionId) ?? []), set]);
   return sessions.rows.map((session) => ({ ...session, sets: (bySession.get(session.id) ?? []).sort((a, b) => a.index - b.index || a.committedAt - b.committedAt) }));
+}
+
+/** For a decision built on counts: an unreadable session or set rejects instead of counting as training that didn't happen. */
+export async function loadEverySession(repository: WorkoutRepository): Promise<SessionWithSets[]> {
+  const skipped = (await repository.listSessions()).skippedCount + (await repository.listSets()).skippedCount;
+  if (skipped) throw new WorkoutsError('invalidRows', skipped);
+  return loadSessions(repository);
 }
 
 /** Dated Stall events and non-Deload history size per Template Exercise of a program (TRN-6, TRN-10). */

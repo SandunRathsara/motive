@@ -12,6 +12,8 @@ export interface UndoOffer {
   token: UndoToken;
   /** Undoing a set log returns to that set's exercise, which the user may have moved on from. */
   returnTo?: string;
+  /** Why the last try failed; it goes with the offer, so no old message stays on screen. */
+  error?: unknown;
 }
 
 type Listener = () => void;
@@ -41,6 +43,10 @@ export const undoWindow = {
     const next: UndoOffer = { label, accessibilityLabel: `Undo. ${label}`, deadlineMs: now + undoWindowMs, token, ...(returnTo ? { returnTo } : {}) };
     publish(next);
     return next;
+  },
+  /** A failed undo is offered again for a new window, because its message says "Try again". A newer offer stays, and carries the message. */
+  fail(failed: UndoOffer, error: unknown) {
+    publish({ ...(current ?? { ...failed, deadlineMs: Date.now() + undoWindowMs }), error });
   },
   get: () => current,
   clear: () => publish(null),

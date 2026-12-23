@@ -66,6 +66,17 @@ test('Frequency Change down is proposed once per closed week, with 3 weeks of ev
   expect(await reviews()).toHaveLength(2);
 });
 
+test.each([
+  ['session', 'UPDATE workout_session SET prescription_json = \'{}\' WHERE id = ?', (id: string) => id],
+  ['set', 'UPDATE set_entry SET exercise_id = \'\' WHERE id = ?', (id: string) => `${id}-${starterSessionTemplate.exercises[0].id}-0`],
+])('an unreadable %s is not a missed one: nothing is proposed from a count that leaves it out', async (_, damage, rowId) => {
+  await gainingWeeks(2);
+  await db.run(damage, [rowId(`s-${monday(1) + 60 * minute}`)]);
+  await expect(review.runIfDue(now)).rejects.toMatchObject({ code: 'invalidRows' });
+  expect(await change(1)).toBeUndefined();
+  expect(await reviews()).toEqual([]);
+});
+
 test('skipped weeks are not replayed: one review covers the week that closed last', async () => {
   await review.runIfDue(now + 28 * day);
   expect(await reviews()).toMatchObject([{ weekStartDay: '2026-12-28' }]);

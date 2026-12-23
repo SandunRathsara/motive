@@ -1,10 +1,12 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { planKeys } from '@/features/plan';
 import { useActiveWorkout } from '@/store/active-workout';
 import { workoutService, type WorkoutService } from '../services/workout-service';
+import { WorkoutsError } from '../workouts.errors';
 import { undoWindow } from '../workouts.undo';
+import { workoutErrorText } from '../workouts.view-models';
 import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
 
@@ -22,14 +24,28 @@ export function useRefreshWorkouts() {
   return useCallback(() => client.invalidateQueries({ queryKey: workoutKeys.all }), [client]);
 }
 
-/** Starts a session from a template and makes it the active one. */
-export function useStartSession() {
+/**
+ * Starts a session from a template and makes it the active one. `activeSessionId` is what the screen last read
+ * (undefined while unknown): each tab keeps its own failed start, so its message goes once a session starts or ends elsewhere.
+ */
+export function useStartSession(activeSessionId: string | null | undefined) {
   const refresh = useRefreshWorkouts();
-  return useMutation({
+  const { mutateAsync, isPending, error, reset } = useMutation({
     mutationKey: workoutKeys.startSession,
     mutationFn: (templateId: string) => workoutService.startSession(templateId),
     onSuccess: async (session) => { beginActiveSession(session); await refresh(); },
+    // "Resume it" needs the session it is about on screen.
+    onError: refresh,
   });
+  const lastActiveId = useRef(activeSessionId);
+  useEffect(() => {
+    if (activeSessionId === undefined || activeSessionId === lastActiveId.current) return;
+    // The session that a refused start is about may only now be on screen; that message lasts until it ends.
+    const stillTrue = activeSessionId !== null && error instanceof WorkoutsError && error.code === 'activeSessionExists';
+    if (lastActiveId.current !== undefined && error && !stillTrue) reset();
+    lastActiveId.current = activeSessionId;
+  }, [activeSessionId, error, reset]);
+  return { start: mutateAsync, starting: isPending, errorText: workoutErrorText(error) };
 }
 
 /** Deletes a session, ends it if it was the active one, and offers the undo toast. */

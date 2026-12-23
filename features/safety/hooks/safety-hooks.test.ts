@@ -98,6 +98,21 @@ test('Dismiss hides the card only once it is saved, and says when it could not b
   expect(result.current.errorText).toBeNull();
 });
 
+test('a failed dismissal leaves no message behind once the card clears by itself (SAFE-6)', async () => {
+  await seed(76.8);
+  await evaluateWeightChange(sync);
+  const { result } = await renderHook(() => useDataCards(), { wrapper });
+  await waitFor(() => expect(result.current.cards).toHaveLength(1));
+  await db.exec("CREATE TRIGGER refuse BEFORE UPDATE ON data_warning_episode BEGIN SELECT RAISE(ABORT, 'refused'); END");
+  await act(async () => { result.current.dismiss(result.current.cards[0].episodeId); });
+  await waitFor(() => expect(result.current.errorText).toBe("Couldn't dismiss this card. Try again."));
+  await db.exec('DROP TRIGGER refuse');
+  page = { ...emptyPage, deletedUuids: [...weightSeedUuids] };
+  await act(async () => { await sync.sync('refresh'); await evaluateWeightChange(sync); });
+  await waitFor(() => expect(result.current.cards).toEqual([]));
+  expect(result.current.errorText).toBeNull();
+});
+
 test('an evaluation waits for the running sync, and requests before it reads share one evaluation', async () => {
   let finish!: () => void;
   const running = { whenIdle: () => new Promise<void>((resolve) => { finish = resolve; }) };

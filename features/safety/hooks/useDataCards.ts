@@ -13,10 +13,13 @@ export function useDataCards(): DataCardsViewModel {
     mutationFn: (episodeId) => safetyService.dismissDataCard(episodeId),
     onSettled: () => client.invalidateQueries({ queryKey: safetyKeys.dataCards }),
   });
+  const cards = query.data ?? [];
+  // The card may have cleared by itself since (SAFE-6); its message goes with it.
+  const notDismissed = mutation.isError && cards.some((card) => card.episodeId === mutation.variables);
   return {
-    cards: query.data ?? [],
+    cards,
     busy: mutation.isPending,
-    errorText: mutation.isError ? "Couldn't dismiss this card. Try again."
+    errorText: notDismissed ? "Couldn't dismiss this card. Try again."
       : query.isError ? "Couldn't check for safety cards. Reopen Motive to try again." : null,
     dismiss: (episodeId) => mutation.mutate(episodeId),
   };
