@@ -207,7 +207,8 @@ Open gates requiring a record before implementation:
   - **Consent storage:** migration v7 adds the append-only `consent` table; triggers refuse updates and deletes. A revoke appends a copy of the grant with its revocation time. The full history is exported as `consents` v1.
 
 - **Amendment (23 December 2026, AI Coach):** from [Slice 11: AI Coach](https://github.com/SandunRathsara/motive/issues/29).
-  - **Number check (D2):** every number an answer gives with kcal, grams of protein or sessions per week, and every Plan Change number, must equal a value in that request's Coaching Context, or the answer fails validation. The check is strict: an average the model works out itself also fails, so watch the fallback rate while dogfooding.
+  - **Offline composer (replaces "the chat composer is disabled" above):** the composer still accepts a message, so the on-device Warning Sign check runs offline (COACH-6). Nothing else is sent, saved or queued, and the draft stays.
+  - **Number check (D2):** every number an answer gives as kcal, grams of protein or training sessions, with the unit stated or implied, and every Plan Change number, must equal a value in that request's Coaching Context, or the answer fails validation. Amounts spelled out in hundreds or thousands always fail. The check is strict: an average the model works out itself also fails, so watch the fallback rate while dogfooding.
   - **Context budget (D3):** compact JSON. Over 32 KB, uncited food line items are dropped first, then uncited sets, oldest first. Daily aggregates, the Plan Change and turns are never trimmed; if it still doesn't fit, nothing is sent.
   - **Length and deadline (D4):** more than 120 words fails validation. The coach stops waiting after 45 s, sooner than the transport's 70 s.
   - **In flight:** one request at a time across all threads. Backgrounding, revoking consent and delete-all abort it, and a late answer is dropped.

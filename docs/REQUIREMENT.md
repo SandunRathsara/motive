@@ -580,7 +580,7 @@ _Decided in: [HealthKit integration approach for Expo](https://github.com/Sandun
 |---|---|
 | All of training, including reviews and training Plan Changes | Food recognition (drafts queue; FOOD-2) |
 | Food Draft capture, review of stored alternatives, deleting or editing entries | Clarification sentences and Describe it |
-| Nutrition reviews and all Plan Change actions, with their deterministic explanations | AI Coach chat (composer disabled, nothing queued) |
+| Nutrition reviews and all Plan Change actions, with their deterministic explanations | AI Coach chat (the composer still checks for Warning Signs; nothing else is sent or queued) |
 | Safety phrase matching and Escalation Cards | — |
 | Health sync (HealthKit is on-device), export, delete, Settings, Plan history | — |
 
