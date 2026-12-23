@@ -29,8 +29,8 @@ Add folders when they first contain real code; do not scaffold empty speculative
     nutrition.utils.ts       Pure calculations
   /workouts
   /plan                      Plan state schema and append-only Plan Version store
-  /profile                   Profile repository and schema
-  /onboarding                Orchestration hooks and services only; no rules
+  /profile                   Profile repository, edit service, schema and current-age derivation
+  /onboarding                Orchestration of the ONB-1 inputs only (setup and the Settings > Profile editor); no rules
   /health
   /food                      Capture, drafts, recognition queue, entries, day intake
   /safety                    Warning Sign matcher, catalogue, episodes, escalation record
