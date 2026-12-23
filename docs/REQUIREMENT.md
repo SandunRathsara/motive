@@ -70,7 +70,7 @@ The top principle is **minimal, extremely fast, user-friendly required input.** 
 
 | ID | Principle | Target | Gate |
 |---|---|---|---|
-| UX-1 | Log one repeat working set | ≤ 3 taps from Today, no keyboard; median ≤ 5 s | Taps by Maestro step count; seconds by dogfood median |
+| UX-1 | Log one repeat working set | ≤ 3 taps from Today and exactly 1 from an open session, no keyboard; median ≤ 5 s | Taps by Maestro step count; seconds by dogfood median |
 | UX-3 | Log a meal by photo | Median ≤ 15 s of **Active Input Time** | Dogfood median |
 | UX-4 | Log a meal by one sentence (typed or keyboard-dictated) | Median ≤ 10 s of Active Input Time, ≤ 1 correction | Dogfood median |
 | UX-RW | Recognition wait (send → review-ready) | p50 ≤ 8 s, p95 ≤ 20 s | FR-1 benchmark, re-checked on the device |
@@ -79,7 +79,7 @@ The top principle is **minimal, extremely fast, user-friendly required input.** 
 | UX-8 | One-handed use | Primary controls in the bottom 40% of the screen; touch targets ≥ 44 × 44 pt | — |
 | UX-9 | Required fields | Only the minimum: load and reps for a set; one photo or one sentence for a meal | — |
 | UX-10 | Interruptions | No blocking modals during an active workout; logging never needs a completed form | — |
-| UX-11 | Cognitive load | One primary action per screen; ≤ 5 visible choices at any decision point | — |
+| UX-11 | Cognitive load | One primary action per screen; ≤ 5 visible choices at any decision point. The active session's set question is the exception: the primary tile and at most 5 smaller ones (TRN-3) | — |
 | UX-12 | Recovery from error | A saved set or entry can be undone in ≤ 1 tap, with no confirmation dialog | — |
 | UX-13 | Coach output | One recommendation slot on Today; chat answers ≤ about 80 words with one next step; no notifications in Phase 1 | — |
 | UX-14 | Latency feel | Every tap gives visible feedback within 100 ms. Nothing is labelled saved before the local commit (§5.10) | — |
@@ -140,14 +140,17 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - **Other Activity** never counts (SIG-9).
   - A session belongs to the day and training week of its start. An active session never auto-finishes.
   - If the last completed session's template is no longer in the rotation, the next template is the first in rotation order.
-- **TRN-3** **Active session:** Start opens the session with an elapsed timer and the first exercise expanded. Each working set shows a chip:
-  - The main value is the **Recommended Set**; last session's actual set is secondary text ("last 80 × 9").
-  - One tap logs the chip as shown. A toast offers one-tap undo for 5 s, for a set log, a set delete and a session delete. There is no confirmation dialog.
-  - Steppers adjust load by the exercise's increment and reps by ±1, before or after saving (after saving, it's an edit). A long-press opens direct entry.
-  - On an exercise's first session there is no Recommended Set. Reps start at the bottom of the range. The first load is set with the steppers, a long-press, or a tap on the chip (which opens numeric load entry), and later sets copy it.
+- **TRN-3** **Active session:** Start opens the session as a chat that asks one question at a time and keeps the answers as a thread. It is not the AI Coach: every line comes from fixed rules.
+  - **Set question:** weight and reps together ("Got it. Set 3, go for 9?"). One large primary tile holds the **Recommended Set** ("60 kg × 9") and one tap logs it. Smaller tiles offer up to 4 variations, without duplicates and most likely first: last session's actual set, the same as the previous set, ±1 rep, ± one increment. **Something else** opens weight and reps together with steppers (the exercise's increment, ±1 rep) and a numeric keypad. There is no text box and no free-text parsing.
+  - **Placement:** the tiles are docked at the bottom, the primary one always in the same place; the thread scrolls above. A header stays pinned with the exercise, the set count, the elapsed and rest timers, and Finish. Tapping the exercise name changes exercise.
+  - **Saving:** a set becomes an answer in the thread only after its local commit (DATA-2). A failed one is marked Not saved with its values, and Try again, Change it or Don't log it; Finish waits for that choice. A second tap within 400 ms of an answer is ignored, because the next primary tile takes the place of the last. A toast offers one-tap undo for 5 s, for a set log, a set delete and a session delete. There is no confirmation dialog.
+  - **First session of an exercise:** there is no Recommended Set, so the chat asks for the starting weight with steppers and keypad. Reps start at the bottom of the range, and later sets copy the weight.
   - Bodyweight exercises take reps only.
-  - The current exercise's name stays visible while its sets scroll. The next prescribed set is shown as the primary **Log set** button; per-set editing is a secondary **Details** action.
-  - Logging an exercise's final prescribed working set expands the next unfinished exercise. An extra set stays available on the finished exercise but is never the primary action.
+  - **Warmups** are offered beside an exercise's first working set, never in front of it: logging that set is what skips them.
+  - **Moving on:** after an exercise's final prescribed set, the primary tile is the next unfinished exercise in the plan; a different one, skipping it for now and an extra set are smaller tiles. When nothing planned is left, the primary tile is Finish, with a way back to unfinished exercises. An extra set is never the primary action.
+  - **Thread:** grouped by exercise; a finished one folds to one line. Tapping an answer edits or deletes just that set. It scrolls to the newest item only when already at the end; otherwise a **Jump to current set** pill appears. No typing effect, delay or animation.
+  - **Nothing is stored for the chat.** The thread is derived from the session, its sets, the prescription and the rest timer, so it survives a relaunch and works offline. Losing UI-only state (a skipped or chosen exercise) only asks the question again. A finished session opened for correction reads back as the same thread.
+  - **Copy:** short and plain, with no exclamation marks, pep talk or judgment on a missed target. The acknowledgement is part of the next question.
 - **TRN-4** **Set types:** only **working** and **warmup**.
   - Warmups are optional, get no recommendation, and are excluded from volume and progression.
   - Extra working sets beyond the prescribed count add to volume but are ignored by progression.
@@ -168,7 +171,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Bodyweight exercises record Failed Sets but never Stall or Load Reset.
     - Stall counters restart after a Load Reset; the reset session is the first of a new count.
   - After a Stall, the next Recommended Set is a **Load Reset**: about −10% rounded down to the increment, reps back to the bottom of the range, and one reason line ("Reset after 2 sessions under 6 reps"). A Load Reset is part of the progression rule, never a Plan Change.
-- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar at the bottom with +30 s and Skip. Logging continues during rest.
+- **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. Logging continues during rest.
 - **TRN-8** **Session summary:** volume (kg) from working sets, summing load × reps of loaded sets only; bodyweight working sets count toward sets per muscle group and a separate reps total. Also sets per muscle group, a comparison with the last session of that template, and one deterministic "next time" line built from progression outcomes ("Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set"). It is computed offline. The AI Coach does not generate it.
 - **TRN-9** **Edits:**
   - Sets can be edited mid-session without leaving the screen. Sessions are editable and deletable.
@@ -517,8 +520,8 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 |---|---|---|---|
 | S1 | Today | The daily answer | kcal/protein progress, meals to review, next session with Start, one recommendation slot, one trend line, Plan Version chip, quick-add |
 | S2 | Train | See the week and start a session | Weekly target progress, next template in the rotation, templates, recent sessions and Other Activity |
-| S3 | Active session | Log sets fast | Exercise list, Recommended Set chips, steppers, rest bar, Finish |
-| S4 | Set detail sheet | Adjust a set | Load, reps, working/warmup, delete |
+| S3 | Active session | Log sets fast | Pinned header with timers and Finish, chat thread by exercise, docked answer tiles |
+| S4 | Set entry, in S3's dock | Enter or adjust a set | Weight, reps, keypad; working/warmup and delete on a logged set |
 | S5 | Session summary | Close the loop | Volume, sets per muscle group, comparison, deterministic "next time" line |
 | S6 | Training Program editor | Write the program | Rotation order, templates, exercises with sets, rep range and increment, weekly target |
 | S7 | Fuel — day | Food log | Pending drafts, Food Entries by Meal Slot, totals, remaining kcal, Logged Day marking |
@@ -611,7 +614,7 @@ Everything else is non-critical. A crash that can't be reproduced is non-critica
 - [ ] Maestro critical flows assert their exact step counts, including a repeat set in ≤ 3 taps with no keyboard.
 - [ ] Dogfood medians: repeat set ≤ 5 s; photo meal ≤ 15 s of Active Input Time; sentence meal ≤ 10 s with ≤ 1 correction.
   - Sets edited after saving, and drafts left and resumed later, are counted but excluded from the medians.
-  - The set timer runs to the commit from the later of the chip becoming actionable and the end or Skip of rest. If the set is logged during rest, it starts at the first touch after the previous commit. Backgrounded time is excluded.
+  - The set timer runs to the commit from the later of the set tile becoming actionable (the previous commit, or opening the session or exercise) and the end or Skip of rest. If the set is logged during rest, it starts at the first touch after the previous commit. Backgrounded time is excluded.
 - [ ] Recognition wait on the device: p50 ≤ 8 s and p95 ≤ 20 s from at least 20 real captures.
 - [ ] Reported, not gated: p90 for each target, online capture-to-confirmed (Active Input Time + recognition wait), and daily input total (UX-6).
 

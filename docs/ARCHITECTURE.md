@@ -73,9 +73,9 @@ Colocate tests as `*.test.ts(x)` beside the code they cover.
 
 | Level | Responsibility | May do | Must not do |
 |---|---|---|---|
-| Atom | Button, input, badge, progress indicator | Accept typed props and callbacks; use NativeWind | Fetch, access stores/services, contain domain rules |
-| Molecule | Macro row, stepper, source badge | Compose atoms; handle small presentation state | Fetch or own screen workflow |
-| Organism | Nutrition diary, active workout panel, coach thread | Compose lower levels; use feature-specific prop types | Call provider SDKs or define global state |
+| Atom | Button, input, badge, chat bubble, choice tile | Accept typed props and callbacks; use NativeWind | Fetch, access stores/services, contain domain rules |
+| Molecule | Macro row, stepper, source badge, tile dock | Compose atoms; handle small presentation state | Fetch or own screen workflow |
+| Organism | Nutrition diary, workout chat thread, coach thread | Compose lower levels; use feature-specific prop types | Call provider SDKs or define global state |
 | Template | Today, Train, Fuel, Coach layout | Arrange organisms and loading/empty/error regions | Own remote data or business calculations |
 | Route | URL/navigation and dependency composition | Call feature hooks and pass view models/actions to a template | Define reusable JSX or bypass services |
 
@@ -149,7 +149,7 @@ Zustand rules:
 - One focused store per file; no monolithic `useAppStore` for unrelated domains.
 - Export typed actions and state. Components receive shared state through routes or dedicated feature hooks rather than importing stores arbitrarily. Feature hooks and services may read a store or call its actions (for example, erase participants refuse writes unless `store/record-lifecycle.ts` allows them).
 - Stores hold client state only, not fetched server caches, provider clients, secrets, or native module singletons.
-- `store/active-workout.ts` is the one training store ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)): the active session id, the rest deadline (wall clock), the expanded exercise and the set-timer anchors. Sessions, sets and progression stay in Query over the local record; the workouts erase participant resets the store. The 5 s undo offer (TRN-3) is the one other in-memory training state: it lives in `features/workouts/workouts.undo.ts`, outside React, because it must outlive the screen that produced it, and the same participant clears it.
+- `store/active-workout.ts` is the one training store ([Slice 5](https://github.com/SandunRathsara/motive/issues/23)): the active session id, the rest deadline (wall clock), the exercise the user chose and the set-timer anchors. The workout chat is derived, never stored: `workouts.chat.ts` builds the thread and the current question from the committed session plus UI-only state, with its wording in `workouts.chat-copy.ts` (TRN-3). Sessions, sets and progression stay in Query over the local record; the workouts erase participant resets the store. The 5 s undo offer (TRN-3) is the one other in-memory training state: it lives in `features/workouts/workouts.undo.ts`, outside React, because it must outlive the screen that produced it, and the same participant clears it.
 
 ## 6. Feature data flow
 
