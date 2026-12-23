@@ -4,7 +4,7 @@ import type { SessionSummaryViewModel } from '@/features/workouts';
 import { summaryContent } from '@/components/organisms/__fixtures__/summary';
 import { SessionSummaryTemplate } from './SessionSummaryTemplate';
 
-beforeEach(() => { jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {}); });
+beforeEach(() => { jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {}); });
 afterEach(() => { jest.restoreAllMocks(); });
 
 const props = (model: SessionSummaryViewModel, extra: Partial<Parameters<typeof SessionSummaryTemplate>[0]> = {}) => ({
@@ -31,12 +31,12 @@ test('sets can be corrected afterwards (G9) and the session deleted in one tap w
 });
 
 test('the undo toast for a deleted session is announced and undoes in one tap', async () => {
-  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+  const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
   const p = props({ status: 'ready', ...summaryContent() }, {
     undo: { offer: { label: 'Session deleted', accessibilityLabel: 'Undo. Session deleted', deadlineMs: 5_000 }, onUndo: jest.fn() },
   });
   await render(<SessionSummaryTemplate {...p} />);
-  expect(announce).toHaveBeenCalledWith('Session deleted. Undo available.');
+  expect(announce).toHaveBeenCalledWith('Session deleted. Undo available.', { queue: true });
   await fireEvent.press(screen.getByRole('button', { name: 'Undo. Session deleted' }));
   expect(p.undo.onUndo).toHaveBeenCalledTimes(1);
 });

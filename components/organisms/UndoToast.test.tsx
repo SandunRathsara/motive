@@ -6,7 +6,7 @@ const offer = { label: 'Set logged', accessibilityLabel: 'Undo. Set logged', dea
 
 let announce: jest.SpyInstance;
 beforeEach(() => {
-  announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
+  announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => {});
   announce.mockClear();
 });
 afterEach(() => { jest.restoreAllMocks(); });
@@ -15,7 +15,7 @@ test('offers one-tap undo with no confirmation and announces the change to Voice
   const onUndo = jest.fn();
   await render(<UndoToast offer={offer} onUndo={onUndo} />);
   expect(screen.getByText('Set logged')).toBeOnTheScreen();
-  expect(announce).toHaveBeenCalledWith('Set logged. Undo available.');
+  expect(announce).toHaveBeenCalledWith('Set logged. Undo available.', { queue: true });
   await fireEvent.press(screen.getByRole('button', { name: 'Undo. Set logged' }));
   expect(onUndo).toHaveBeenCalledTimes(1);
   expect(screen.queryByText(/sure|confirm|cancel/i)).toBeNull();
@@ -34,7 +34,7 @@ test('announces each offer once, and again when a newer offer replaces it', asyn
   expect(announce).toHaveBeenCalledTimes(1);
   await screen.rerender(<UndoToast offer={{ ...offer, label: 'Set deleted', accessibilityLabel: 'Undo. Set deleted', deadlineMs: 11_000 }} onUndo={jest.fn()} />);
   expect(announce).toHaveBeenCalledTimes(2);
-  expect(announce).toHaveBeenLastCalledWith('Set deleted. Undo available.');
+  expect(announce).toHaveBeenLastCalledWith('Set deleted. Undo available.', { queue: true });
 });
 
 test('renders nothing once the offer has expired', async () => {

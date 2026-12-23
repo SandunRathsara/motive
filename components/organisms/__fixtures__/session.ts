@@ -1,59 +1,57 @@
-import type { ActiveSessionActions, ActiveSessionContent, ExerciseCardViewModel, SetChipViewModel, SetSheetViewModel } from '@/features/workouts';
+import type { ActiveSessionActions, ActiveSessionViewModel, ChatTile, ChatViewModel, DockPrompt, SetEntryForm, ThreadItem } from '@/features/workouts';
 
-/** Test builders for the session-screen view models. Values mirror what the workouts hooks produce. */
+/** Test builders for the session chat. Values mirror what the workouts hook produces. */
 
-export function chip(overrides: Partial<SetChipViewModel> = {}): SetChipViewModel {
+export function tile(overrides: Partial<ChatTile> = {}): ChatTile {
   return {
-    key: 'full-body-back-squat:0', templateExerciseId: 'full-body-back-squat', label: 'Set 1', kind: 'working', setId: null,
-    loadKg: 80, reps: 9, bodyweight: false, recommended: true, last: { loadKg: 80, reps: 8 }, saveState: 'idle', needsLoad: false,
-    failedSet: false, primaryText: '80 × 9', secondaryText: 'last 80 × 8', accessibilityLabel: '80 kilograms, 9 reps, recommended',
+    key: 'suggested', label: '80 kg × 9', detail: 'Recommended', accessibilityLabel: 'Log 80 kilograms for 9 reps',
+    answer: { type: 'log', templateExerciseId: 'squat', setType: 'working', loadKg: 80, reps: 9 },
     ...overrides,
   };
 }
+export const somethingElse = tile({
+  key: 'enter-working', label: 'Something else', detail: null, accessibilityLabel: 'Something else',
+  answer: { type: 'enter', templateExerciseId: 'squat', setType: 'working' },
+});
+export const back = tile({ key: 'back', label: 'Back', detail: null, accessibilityLabel: 'Back', answer: { type: 'back' } });
 
-export function card(overrides: Partial<ExerciseCardViewModel> = {}): ExerciseCardViewModel {
+export function form(overrides: Partial<SetEntryForm> = {}): SetEntryForm {
+  return { title: 'Back Squat · Set 2', templateExerciseId: 'squat', setId: null, type: 'working', loadKg: 80, reps: 9, bodyweight: false, incrementKg: 2.5, ...overrides };
+}
+export const tilesDock: DockPrompt = { kind: 'tiles', primary: tile(), tiles: [somethingElse] };
+export const entryDock = (overrides: Partial<SetEntryForm> = {}): DockPrompt => ({ kind: 'entry', key: 'enter', form: form(overrides), tiles: [back] });
+
+export function exerciseItem(overrides: Partial<Extract<ThreadItem, { kind: 'exercise' }>> = {}): ThreadItem {
   return {
-    templateExerciseId: 'full-body-back-squat', exerciseId: 'back-squat', name: 'Back Squat', muscleGroup: 'quadriceps',
-    muscleGroupLabel: 'Quadriceps', bodyweight: false, prescriptionText: '3 × 6–10', progressText: '1 of 3 sets', expanded: true,
-    complete: false, firstSession: false, incrementKg: 2.5, repRange: { min: 6, max: 10 }, restSeconds: 90, reasonLine: null,
-    chips: [
-      chip({ setId: 'set-1', saveState: 'saved', recommended: true, accessibilityLabel: '80 kilograms, 9 reps, recommended, saved' }),
-      chip({ key: 'full-body-back-squat:1', label: 'Set 2' }),
-      chip({ key: 'full-body-back-squat:2', label: 'Set 3', recommended: true }),
+    kind: 'exercise', key: 'squat', exerciseId: 'back-squat', name: 'Back Squat', prescriptionText: '3 × 6–10', collapsedText: null, startsCollapsed: false,
+    lines: [
+      { kind: 'prompt', key: 'set-1:question', text: 'Set 1. Go for 9?' },
+      {
+        kind: 'answer', key: 'set-1', label: 'Set 1', text: '80 kg × 9', saved: true, accessibilityLabel: 'Set 1, 80 kilograms for 9 reps, saved',
+        answer: { type: 'edit', setId: 'set-1' },
+      },
     ],
     ...overrides,
   };
 }
 
-export function content(overrides: Partial<ActiveSessionContent> = {}): ActiveSessionContent {
+const question = 'Got it. Set 2, go for 9?';
+export function chat(overrides: Partial<ChatViewModel> = {}): ChatViewModel {
   return {
-    sessionId: 'session-1', templateName: 'Full Body', startedAt: 1_000_000, active: true, deload: false,
-    exercises: [
-      card({ expanded: true }),
-      card({
-        templateExerciseId: 'full-body-bench-press', exerciseId: 'bench-press', name: 'Bench Press', muscleGroup: 'chest',
-        muscleGroupLabel: 'Chest', expanded: false, progressText: '0 of 3 sets',
-        chips: [chip({ key: 'full-body-bench-press:0', templateExerciseId: 'full-body-bench-press', loadKg: 60, accessibilityLabel: '60 kilograms, 9 reps, recommended' })],
-      }),
-    ],
-    loggedWorkingSets: 1, prescribedWorkingSets: 6, progressText: '1 of 6 sets', rest: null,
+    current: { name: 'Back Squat', setText: 'Set 2 of 3' }, prompt: question, dock: tilesDock, busy: false,
+    thread: [exerciseItem(), { kind: 'prompt', key: 'now', text: question }],
     ...overrides,
   };
 }
 
-export function sheetModel(overrides: Partial<SetSheetViewModel> = {}): SetSheetViewModel {
+type ReadySession = Extract<ActiveSessionViewModel, { status: 'ready' }>;
+export function readySession(overrides: Partial<ReadySession> = {}): ReadySession {
   return {
-    title: 'Back Squat · Set 2', templateExerciseId: 'full-body-back-squat', setId: null, chipKey: 'full-body-back-squat:1', type: 'working',
-    loadKg: 80, reps: 9, bodyweight: false, incrementKg: 2.5, isSaved: false, saveState: 'idle', canDelete: false,
+    status: 'ready', templateName: 'Full Body', startedAt: 1_000_000, active: true, deload: false, exercises: [],
+    loggedWorkingSets: 1, prescribedWorkingSets: 6, progressText: '1 of 6 sets', rest: null, chat: chat(),
     ...overrides,
   };
 }
 
-export function actions(overrides: Partial<ActiveSessionActions> = {}): jest.Mocked<ActiveSessionActions> {
-  return {
-    touch: jest.fn(), expand: jest.fn(), adjust: jest.fn(async () => true), logChip: jest.fn(async () => true),
-    logSet: jest.fn(async () => true), editSet: jest.fn(async () => true), deleteSet: jest.fn(async () => true),
-    finish: jest.fn(async () => 'session-1'), deleteSession: jest.fn(async () => true), addThirtySeconds: jest.fn(), skipRest: jest.fn(),
-    ...overrides,
-  } as jest.Mocked<ActiveSessionActions>;
-}
+export const sessionActions = (): jest.Mocked<Pick<ActiveSessionActions, 'touch' | 'addThirtySeconds' | 'skipRest'>> =>
+  ({ touch: jest.fn(), addThirtySeconds: jest.fn(), skipRest: jest.fn() });

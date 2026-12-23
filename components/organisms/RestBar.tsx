@@ -1,9 +1,9 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
 import { clock } from '@/components/molecules/clock';
+import { useRemainingSeconds } from '@/components/molecules/useRemainingSeconds';
 
 const SEGMENTS = 10;
-const TICK_MS = 250;
 
 function spokenRemaining(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
@@ -30,16 +30,9 @@ export function RestBar({ deadlineMs, durationSeconds, now, onAddThirty, onSkip,
   /** Called once per deadline when the countdown reaches zero. */
   onElapsed?: () => void;
 }) {
-  const [, rerender] = useReducer((count: number) => count + 1, 0);
-  const remaining = Math.max(0, Math.ceil((deadlineMs - now()) / 1000));
+  const remaining = useRemainingSeconds(deadlineMs, now);
   const elapsed = remaining === 0;
   const reported = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (elapsed) return undefined;
-    const id = setInterval(rerender, TICK_MS);
-    return () => clearInterval(id);
-  }, [elapsed, deadlineMs]);
 
   useEffect(() => {
     if (!elapsed || reported.current === deadlineMs) return;
@@ -58,11 +51,11 @@ export function RestBar({ deadlineMs, durationSeconds, now, onAddThirty, onSkip,
           <Text className="font-display text-2xl text-accent">{elapsed ? 'Rest over' : clock(remaining)}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Add 30 seconds" onPress={onAddThirty}
-          className="min-h-12 min-w-[44px] items-center justify-center rounded-md border border-line bg-surface px-3">
+          className="min-h-14 min-w-[56px] items-center justify-center rounded-md border border-line bg-surface px-3">
           <Text className="text-base text-text">+30 s</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={elapsed ? 'Dismiss rest' : 'Skip rest'} onPress={onSkip}
-          className="min-h-12 min-w-[44px] items-center justify-center rounded-md bg-accent px-3">
+          className="min-h-14 min-w-[56px] items-center justify-center rounded-md bg-accent px-3">
           <Text className="font-semibold text-base text-accent-ink">{elapsed ? 'Dismiss' : 'Skip'}</Text>
         </Pressable>
       </View>

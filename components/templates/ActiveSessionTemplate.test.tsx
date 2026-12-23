@@ -1,80 +1,94 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
 import type { ActiveSessionViewModel } from '@/features/workouts';
-import { actions as makeActions, content, sheetModel } from '@/components/organisms/__fixtures__/session';
+import { chat, entryDock, readySession, sessionActions } from '@/components/organisms/__fixtures__/session';
 import { ActiveSessionTemplate } from './ActiveSessionTemplate';
 
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 
-beforeEach(() => { jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {}); });
-afterEach(() => { jest.restoreAllMocks(); });
-
 const noUndo = { offer: null, onUndo: jest.fn() };
 const setup = (model: ActiveSessionViewModel, extra: Partial<Parameters<typeof ActiveSessionTemplate>[0]> = {}) => {
-  const actions = makeActions();
-  const props = { model, actions, sheet: () => sheetModel(), undo: noUndo, now: () => 1_000_000 + 754_000, onFinish: jest.fn(), onDone: jest.fn(), onDeleteSession: jest.fn(), ...extra };
+  const actions = sessionActions();
+  const props = { model, actions, undo: noUndo, now: () => 1_000_000 + 754_000, onAnswer: jest.fn(), onDone: jest.fn(), onDeleteSession: jest.fn(), ...extra };
   return { actions, props, element: <ActiveSessionTemplate {...props} /> };
 };
 
-test('shows the template, progress, elapsed timer and the docked exercise; Finish is the one primary action', async () => {
-  const { element, props } = setup({ status: 'ready', ...content() });
+test('the pinned header names the exercise, the set, the progress and the elapsed time', async () => {
+  const { element, props } = setup(readySession());
   await render(element);
-  expect(screen.getByRole('header', { name: 'Full Body' })).toBeOnTheScreen();
+  expect(screen.getByText('Set 2 of 3')).toBeOnTheScreen();
   expect(screen.getByText('1 of 6 sets')).toBeOnTheScreen();
   expect(screen.getByRole('timer', { name: 'Elapsed time' })).toHaveProp('accessibilityValue', { text: '12 minutes 34 seconds' });
-  expect(screen.getByTestId('current-exercise')).toBeOnTheScreen();
-  await fireEvent.press(screen.getByRole('button', { name: 'Finish session' }));
-  expect(props.onFinish).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Back Squat' }));
+  expect(props.onAnswer).toHaveBeenCalledWith({ type: 'browse' });
 });
 
-test('the rest bar appears after a set is saved with +30 s and Skip, and never blocks logging', async () => {
-  const rest = { deadlineMs: 1_754_000 + 90_000, durationSeconds: 90 };
-  const { element, actions } = setup({ status: 'ready', ...content({ rest }) });
+test('the primary tile answers in one tap, and Finish is reachable at any time', async () => {
+  const { element, props } = setup(readySession());
+  await render(element);
+  await fireEvent.press(screen.getByTestId('primary-tile'));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'log', templateExerciseId: 'squat', setType: 'working', loadKg: 80, reps: 9 });
+  await fireEvent.press(screen.getByTestId('finish-session'));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'finish' });
+});
+
+test('rest is pinned with +30 s and Skip, and never blocks logging', async () => {
+  const { element, actions, props } = setup(readySession({ rest: { deadlineMs: 1_754_000 + 90_000, durationSeconds: 90 } }));
   const { toJSON } = await render(element);
   expect(screen.getByRole('timer', { name: 'Rest' })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'Add 30 seconds' }));
-  expect(actions.addThirtySeconds).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByRole('button', { name: 'Skip rest' }));
+  expect(actions.addThirtySeconds).toHaveBeenCalledTimes(1);
   expect(actions.skipRest).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(toJSON())).not.toContain('"Modal"');
-  await fireEvent.press(screen.getAllByRole('button', { name: '80 kilograms, 9 reps, recommended' })[0]);
-  expect(actions.logChip).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('primary-tile'));
+  expect(props.onAnswer).toHaveBeenCalledTimes(1);
 });
 
-test('no rest bar when nothing is resting', async () => {
-  const { element } = setup({ status: 'ready', ...content({ rest: null }) });
+test('any touch on the chat is reported so the set timer can start during rest', async () => {
+  const { element, actions } = setup(readySession());
   await render(element);
-  expect(screen.queryByRole('timer', { name: 'Rest' })).toBeNull();
+  await fireEvent(screen.getByTestId('active-session'), 'touchStart');
+  expect(actions.touch).toHaveBeenCalledTimes(1);
 });
 
-test('the undo toast sits with the bottom controls and undoes in one tap', async () => {
+test('weight and reps from the dock are logged as a new set, or saved to the set being changed', async () => {
+  const { element, props } = setup(readySession({ chat: chat({ dock: entryDock() }) }));
+  const view = await render(element);
+  await fireEvent.press(screen.getByRole('button', { name: 'Log set' }));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'log', templateExerciseId: 'squat', setType: 'working', loadKg: 80, reps: 9 });
+  await view.rerender(<ActiveSessionTemplate {...props} model={readySession({ chat: chat({ dock: entryDock({ setId: 'set-1' }) }) })} />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'save', setId: 'set-1', setType: 'working', loadKg: 80, reps: 9 });
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete set' }));
+  expect(props.onAnswer).toHaveBeenLastCalledWith({ type: 'delete', setId: 'set-1' });
+});
+
+test('the undo toast undoes in one tap', async () => {
   const onUndo = jest.fn();
-  const { element } = setup({ status: 'ready', ...content() }, {
-    undo: { offer: { label: 'Set logged', accessibilityLabel: 'Undo. Set logged', deadlineMs: 5_000 }, onUndo },
-  });
-  await render(element);
+  await render(setup(readySession(), { undo: { offer: { label: 'Set logged', accessibilityLabel: 'Undo. Set logged', deadlineMs: 5_000 }, onUndo } }).element);
   await fireEvent.press(screen.getByRole('button', { name: 'Undo. Set logged' }));
   expect(onUndo).toHaveBeenCalledTimes(1);
 });
 
 test('a deload session says so in words', async () => {
-  const { element } = setup({ status: 'ready', ...content({ deload: true }) });
-  await render(element);
+  await render(setup(readySession({ deload: true })).element);
   expect(screen.getByText('Deload session')).toBeOnTheScreen();
 });
 
-test('correcting a finished session (G9) has no timer, rest bar or Finish, and Done leaves', async () => {
-  const { element, props } = setup({ status: 'ready', ...content({ active: false, rest: null }) });
+test('correcting a finished session (G9) shows the thread with no timers, tiles or Finish, and Done leaves', async () => {
+  const { element, props } = setup(readySession({ active: false, chat: chat({ current: null, dock: null }) }));
   await render(element);
   expect(screen.getByText('Finished session')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Set 1, 80 kilograms for 9 reps, saved' })).toBeOnTheScreen();
   expect(screen.queryByRole('timer', { name: 'Elapsed time' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull();
+  expect(screen.queryByTestId('finish-session')).toBeNull();
+  expect(screen.queryByTestId('primary-tile')).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(props.onDone).toHaveBeenCalledTimes(1);
 });
 
 test('delete session is one tap with no dialog; the undo toast is the safety net', async () => {
-  const { element, props } = setup({ status: 'ready', ...content() });
+  const { element, props } = setup(readySession());
   await render(element);
   await fireEvent.press(screen.getByRole('button', { name: 'Delete session' }));
   expect(props.onDeleteSession).toHaveBeenCalledTimes(1);
@@ -83,19 +97,17 @@ test('delete session is one tap with no dialog; the undo toast is the safety net
 
 test('loading and error states are deliberate; retry is offered', async () => {
   const retry = jest.fn();
-  const { element } = setup({ status: 'loading' });
-  const view = await render(element);
+  const view = await render(setup({ status: 'loading' }).element);
   expect(screen.getByText('Loading your session…')).toBeOnTheScreen();
-  expect(screen.queryByRole('button', { name: 'Finish session' })).toBeNull();
+  expect(screen.queryByTestId('finish-session')).toBeNull();
   await view.rerender(<ActiveSessionTemplate {...setup({ status: 'error', retry }).props} />);
-  expect(screen.getByRole('alert')).toHaveTextContent("Couldn’t read your session. Nothing was changed.");
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t read your session. Nothing was changed.');
   await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
-test('a failed finish is reported calmly and the session stays open', async () => {
-  const { element } = setup({ status: 'ready', ...content() }, { errorText: 'Not saved. Nothing was changed. Try again.' });
-  await render(element);
+test('a failed commit is reported calmly and the session stays usable', async () => {
+  await render(setup(readySession(), { errorText: 'Not saved. Nothing was changed. Try again.' }).element);
   expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Nothing was changed. Try again.');
-  expect(screen.getByRole('button', { name: 'Finish session' })).toBeEnabled();
+  expect(screen.getByTestId('primary-tile')).toBeEnabled();
 });

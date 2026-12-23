@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActiveSessionTemplate } from '@/components/templates/ActiveSessionTemplate';
-import { useActiveSession, useUndo } from '@/features/workouts';
+import { useActiveSession, useUndo, type ChatAnswer } from '@/features/workouts';
 
 export default function ActiveSessionRoute() {
   const router = useRouter();
@@ -13,12 +13,13 @@ export default function ActiveSessionRoute() {
     const finishedId = await session.actions.finish();
     if (finishedId) router.replace({ pathname: '/session/[id]/summary', params: { id: finishedId } });
   };
+  const answer = (given: ChatAnswer) => { void (given.type === 'finish' ? finish() : session.actions.answer(given)); };
   const deleteSession = async () => {
     if (await session.actions.deleteSession()) leave();
   };
   const openHistory = (exerciseId: string) => router.push({ pathname: '/history/[exerciseId]', params: { exerciseId } });
 
-  return <ActiveSessionTemplate model={session.model} actions={session.actions} sheet={session.sheet} errorText={session.errorText}
+  return <ActiveSessionTemplate model={session.model} actions={session.actions} errorText={session.errorText}
     undo={{ offer: undo.offer, errorText: undo.errorText, onUndo: () => { void undo.undo(); } }}
-    onFinish={() => { void finish(); }} onDone={leave} onDeleteSession={() => { void deleteSession(); }} onOpenHistory={openHistory} />;
+    onAnswer={answer} onDone={leave} onDeleteSession={() => { void deleteSession(); }} onOpenHistory={openHistory} />;
 }

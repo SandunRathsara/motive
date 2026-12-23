@@ -23,7 +23,7 @@ export const workoutsEraseParticipant: EraseParticipant = {
   },
   async reset() { useActiveWorkout.getState().reset(); undoWindow.clear(); },
   async isClear() {
-    const { activeSessionId, restDeadline, expandedExerciseId, setTimer } = useActiveWorkout.getState();
-    return undoWindow.get() === null && activeSessionId === null && restDeadline === null && expandedExerciseId === null && setTimer === null;
+    const { activeSessionId, restDeadline, chosenExerciseId, setTimer } = useActiveWorkout.getState();
+    return undoWindow.get() === null && activeSessionId === null && restDeadline === null && chosenExerciseId === null && setTimer === null;
   },
 };

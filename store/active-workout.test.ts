@@ -7,33 +7,28 @@ const store = () => useActiveWorkout.getState();
 const timer = { actionableAt: 5, restEndedAt: null, firstTouchAt: null, backgrounded: [], backgroundedAt: null } as const;
 
 test('starts with nothing active', () => {
-  expect(store()).toMatchObject({ activeSessionId: null, restDeadline: null, restSeconds: null, expandedExerciseId: null, setTimer: null });
+  expect(store()).toMatchObject({ activeSessionId: null, restDeadline: null, restSeconds: null, chosenExerciseId: null, setTimer: null });
 });
 
-test('begin remembers the session and expands its first exercise', () => {
-  store().begin('s1', 'te1');
-  expect(store()).toMatchObject({ activeSessionId: 's1', expandedExerciseId: 'te1' });
+test('begin remembers the session with no exercise chosen', () => {
+  store().begin('s1');
+  expect(store()).toMatchObject({ activeSessionId: 's1', chosenExerciseId: null });
 });
 
-test('begin on another session clears the previous rest and expansion', () => {
-  store().begin('s1', 'te1');
+test('begin on another session clears the previous rest and chosen exercise', () => {
+  store().begin('s1');
+  store().chooseExercise('te1');
   store().startRest(1000, 90);
-  store().begin('s2', 'te9');
-  expect(store()).toMatchObject({ activeSessionId: 's2', expandedExerciseId: 'te9', restDeadline: null, restSeconds: null });
+  store().begin('s2');
+  expect(store()).toMatchObject({ activeSessionId: 's2', chosenExerciseId: null, restDeadline: null, restSeconds: null });
 });
 
-test('begin on the same session keeps the rest and the user\'s expansion', () => {
-  store().begin('s1', 'te1');
-  store().expand('te2');
+test('begin on the same session keeps the rest and the user\'s chosen exercise', () => {
+  store().begin('s1');
+  store().chooseExercise('te2');
   store().startRest(1000, 90);
-  store().begin('s1', 'te1');
-  expect(store()).toMatchObject({ expandedExerciseId: 'te2', restDeadline: 1000, restSeconds: 90 });
-});
-
-test('expand collapses when given null', () => {
-  store().begin('s1', 'te1');
-  store().expand(null);
-  expect(store().expandedExerciseId).toBeNull();
+  store().begin('s1');
+  expect(store()).toMatchObject({ chosenExerciseId: 'te2', restDeadline: 1000, restSeconds: 90 });
 });
 
 test('rest is a wall-clock deadline that +30 s extends and Skip clears', () => {
@@ -50,16 +45,16 @@ test('+30 s with no rest running does nothing', () => {
 });
 
 test('the set timer is replaced wholesale and cleared with end', () => {
-  store().begin('s1', null);
+  store().begin('s1');
   store().setSetTimer(timer);
   expect(store().setTimer).toEqual(timer);
   store().end();
-  expect(store()).toMatchObject({ activeSessionId: null, setTimer: null, restDeadline: null, expandedExerciseId: null });
+  expect(store()).toMatchObject({ activeSessionId: null, setTimer: null, restDeadline: null, chosenExerciseId: null });
 });
 
 test('reset returns to the initial state', () => {
-  store().begin('s1', 'te1');
+  store().begin('s1');
   store().startRest(1, 90);
   store().reset();
-  expect(store()).toMatchObject({ activeSessionId: null, restDeadline: null, expandedExerciseId: null });
+  expect(store()).toMatchObject({ activeSessionId: null, restDeadline: null, chosenExerciseId: null });
 });

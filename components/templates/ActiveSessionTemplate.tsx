@@ -1,31 +1,31 @@
-import { KeyboardAvoidingView, Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Text, View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { ActiveSessionActions, ActiveSessionViewModel, SetSheetViewModel } from '@/features/workouts';
+import type { ActiveSessionActions, ActiveSessionViewModel, ChatAnswer } from '@/features/workouts';
 import { ActionButton } from '@/components/atoms/ActionButton';
-import { ElapsedTimer } from '@/components/molecules/ElapsedTimer';
-import { ActiveSession } from '@/components/organisms/ActiveSession';
-import { RestBar } from '@/components/organisms/RestBar';
+import { InlineNotice } from '@/components/atoms/InlineNotice';
+import { SessionDock } from '@/components/organisms/SessionDock';
+import { SessionHeader } from '@/components/organisms/SessionHeader';
+import { SessionThread } from '@/components/organisms/SessionThread';
 import { UndoToast } from '@/components/organisms/UndoToast';
 
 type UndoProps = Parameters<typeof UndoToast>[0];
 
 /**
- * S3: the active session (also used to correct a finished one, G9). The exercises and set sheet scroll
- * above; the bottom controls (undo toast, rest bar, Finish) stay in the thumb zone (UX-8). Nothing here
- * blocks: the rest bar and toast are in-layout, and logging continues during rest (UX-10, TRN-7).
+ * S3: the active session as a chat (also used to correct a finished one, G9). The header is pinned, the
+ * thread scrolls, and the answers are docked in the thumb zone (UX-8). The undo toast sits above the dock, so
+ * the primary tile stays put. Nothing blocks: logging continues during rest (UX-10, TRN-7).
  */
-export function ActiveSessionTemplate({ model, actions, sheet, errorText, undo, now = Date.now, onFinish, onDone, onDeleteSession, onOpenHistory }: {
+export function ActiveSessionTemplate({ model, actions, errorText, undo, now = Date.now, onAnswer, onDone, onDeleteSession, onOpenHistory }: {
   model: ActiveSessionViewModel;
-  actions: ActiveSessionActions;
-  sheet: (chipKey: string) => SetSheetViewModel | null;
+  actions: Pick<ActiveSessionActions, 'touch' | 'addThirtySeconds' | 'skipRest'>;
   /** Calm "Not saved" copy from the last failed commit (set, finish or delete). */
   errorText?: string;
   undo: Pick<UndoProps, 'offer' | 'errorText' | 'onUndo'>;
-  /** Wall clock for the elapsed timer and rest bar; tests inject a fixed one. */
+  /** Wall clock for the elapsed timer and rest; tests inject a fixed one. */
   now?: () => number;
-  /** Finish the active session; the route navigates to the summary with the id `actions.finish` resolves. */
-  onFinish: () => void;
+  /** Every tap in the chat. The route handles `finish`, which navigates to the summary. */
+  onAnswer: (answer: ChatAnswer) => void;
   /** Leave a finished session that was being corrected. */
   onDone: () => void;
   onDeleteSession: () => void;
@@ -43,35 +43,26 @@ export function ActiveSessionTemplate({ model, actions, sheet, errorText, undo, 
         </View>
       ) : (
         <>
-          <View className="gap-1 px-4 pt-3">
-            <View className="flex-row items-center gap-3">
-              <Text accessibilityRole="header" className="flex-1 text-2xl font-semibold text-text">{model.templateName}</Text>
-              {model.active && <ElapsedTimer startedAt={model.startedAt} now={now} />}
-            </View>
-            <View className="flex-row flex-wrap items-center gap-x-3">
-              <Text className="text-base text-muted">{model.progressText}</Text>
-              {model.deload && <Text className="text-base text-muted">Deload session</Text>}
-              {!model.active && <Text className="text-base text-muted">Finished session</Text>}
-              <Pressable accessibilityRole="button" accessibilityLabel="Delete session" onPress={onDeleteSession}
-                className="min-h-12 min-w-[44px] justify-center">
-                <Text className="text-base text-danger">Delete session</Text>
-              </Pressable>
-            </View>
-          </View>
-          {/* Direct entry's numeric keyboard must not cover the set sheet; the bottom controls may sit under it. */}
+          <SessionHeader session={model} current={model.chat.current} now={now} onChangeExercise={() => onAnswer({ type: 'browse' })}
+            onFinish={() => onAnswer({ type: 'finish' })} onAddThirty={actions.addThirtySeconds} onSkipRest={actions.skipRest} />
+          {/* The dock rides above the numeric keypad; the thread gives up the room. */}
           <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} className="flex-1">
-            <ActiveSession content={model} actions={actions} sheet={sheet} errorText={errorText} onOpenHistory={onOpenHistory} />
+            <View testID="active-session" onTouchStart={() => actions.touch()} className="flex-1">
+              <SessionThread title={model.templateName} items={model.chat.thread} prompt={model.chat.prompt} active={model.active} now={now}
+                onAnswer={onAnswer} onAddThirty={actions.addThirtySeconds} onSkipRest={actions.skipRest}
+                onOpenHistory={onOpenHistory} onDeleteSession={onDeleteSession} />
+              {/* Undo is about the last set, so touching it does not start the next one's timer (D1). */}
+              <View onTouchStart={(event) => event.stopPropagation()}>
+                <UndoToast offer={undo.offer} errorText={undo.errorText} onUndo={undo.onUndo} className="mx-4 mb-2" />
+              </View>
+              <View testID="session-dock" className="max-h-[65%] shrink gap-2 border-t border-line-soft bg-bg px-4 pb-2 pt-3">
+                <InlineNotice text={errorText} error />
+                {model.chat.dock
+                  ? <SessionDock dock={model.chat.dock} busy={model.chat.busy} onAnswer={onAnswer} />
+                  : <ActionButton label="Done" onPress={onDone} />}
+              </View>
+            </View>
           </KeyboardAvoidingView>
-          <View className="gap-2 border-t border-line-soft px-4 pb-2 pt-3">
-            <UndoToast offer={undo.offer} errorText={undo.errorText} onUndo={undo.onUndo} />
-            {model.active && model.rest && (
-              <RestBar deadlineMs={model.rest.deadlineMs} durationSeconds={model.rest.durationSeconds} now={now}
-                onAddThirty={actions.addThirtySeconds} onSkip={actions.skipRest} />
-            )}
-            {model.active
-              ? <ActionButton testID="finish-session" label="Finish session" onPress={onFinish} />
-              : <ActionButton label="Done" onPress={onDone} />}
-          </View>
         </>
       )}
     </SafeAreaView>

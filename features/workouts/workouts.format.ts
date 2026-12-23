@@ -16,9 +16,10 @@ export function formatSet(loadKg: number | null, reps: number): string {
 
 export const formatReps = (reps: number) => `${formatNumber(reps)} ${reps === 1 ? 'rep' : 'reps'}`;
 
+/** "80 kilograms for 9 reps", or "9 reps" for a reps-only set. */
 export function spokenSet(loadKg: number | null, reps: number): string {
   const rep = formatReps(reps);
-  return loadKg === null ? rep : `${formatNumber(loadKg)} ${loadKg === 1 ? 'kilogram' : 'kilograms'}, ${rep}`;
+  return loadKg === null ? rep : `${formatNumber(loadKg)} ${loadKg === 1 ? 'kilogram' : 'kilograms'} for ${rep}`;
 }
 
 export const plural = (count: number, word: string) => `${formatNumber(count)} ${word}${count === 1 ? '' : 's'}`;

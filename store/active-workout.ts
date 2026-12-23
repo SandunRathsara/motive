@@ -3,7 +3,7 @@ import type { SetTimer } from '@/features/workouts';
 
 /**
  * Client state that Today, the active session and the quick-add share (ARCHITECTURE §5): which session is
- * active, the rest deadline, the expanded exercise and the set-timer anchors. Committed sets, sessions and
+ * active, the rest deadline, the exercise the user chose and the set-timer anchors. Committed sets, sessions and
  * progression are never copied in (they stay in Query over the local record), and nothing is persisted:
  * after a crash the active session is found in the record, not here.
  */
@@ -13,11 +13,12 @@ export interface ActiveWorkoutState {
   restDeadline: number | null;
   /** Length of the current rest including +30 s, only to scale the rest bar. */
   restSeconds: number | null;
-  expandedExerciseId: string | null;
+  /** The Template Exercise the user picked in the chat; null means "follow the logged sets", so losing it is harmless. */
+  chosenExerciseId: string | null;
   setTimer: SetTimer | null;
-  /** Mark a session active. Switching sessions clears rest and expansion; re-entering the same one keeps them. */
-  begin(sessionId: string, firstExerciseId: string | null): void;
-  expand(templateExerciseId: string | null): void;
+  /** Mark a session active. Switching sessions clears rest and the chosen exercise; re-entering the same one keeps them. */
+  begin(sessionId: string): void;
+  chooseExercise(templateExerciseId: string): void;
   startRest(deadline: number, seconds: number): void;
   addRest(ms: number): void;
   skipRest(): void;
@@ -28,15 +29,13 @@ export interface ActiveWorkoutState {
 }
 
 const idle = {
-  activeSessionId: null, restDeadline: null, restSeconds: null, expandedExerciseId: null, setTimer: null,
+  activeSessionId: null, restDeadline: null, restSeconds: null, chosenExerciseId: null, setTimer: null,
 } satisfies Partial<ActiveWorkoutState>;
 
 export const useActiveWorkout = create<ActiveWorkoutState>()((set) => ({
   ...idle,
-  begin: (sessionId, firstExerciseId) => set((state) => (state.activeSessionId === sessionId ? state : {
-    ...idle, activeSessionId: sessionId, expandedExerciseId: firstExerciseId,
-  })),
-  expand: (templateExerciseId) => set({ expandedExerciseId: templateExerciseId }),
+  begin: (sessionId) => set((state) => (state.activeSessionId === sessionId ? state : { ...idle, activeSessionId: sessionId })),
+  chooseExercise: (chosenExerciseId) => set({ chosenExerciseId }),
   startRest: (deadline, seconds) => set({ restDeadline: deadline, restSeconds: seconds }),
   addRest: (ms) => set((state) => (state.restDeadline === null ? state : {
     restDeadline: state.restDeadline + ms, restSeconds: (state.restSeconds ?? 0) + ms / 1000,

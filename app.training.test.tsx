@@ -121,17 +121,17 @@ beforeEach(() => {
 });
 afterEach(() => { undoWindow.clear(); });
 
-test('UX-1: Today → Resume → the chip logs a set in 2 taps, with no keyboard on screen', async () => {
+test('UX-1: Today → Resume → the primary tile logs a set in 2 taps, with no keyboard on screen', async () => {
   service.readToday.mockResolvedValue({ active: { ...session(), sets: [] }, next: fullBody } as never);
   await renderRouter(routes);
   await waitFor(() => expect(screen.getByTestId('today-training-action')).toBeEnabled());
   expect(screen.getByTestId('today-training-action')).toHaveProp('accessibilityLabel', 'Resume Full Body');
   await fireEvent.press(screen.getByTestId('today-training-action')); // tap 1
   await waitFor(() => expect(screen).toHavePathname('/session/s1'));
-  await waitFor(() => expect(screen.getByTestId('next-set-chip')).toBeOnTheScreen());
-  expect(screen.getByTestId('next-set-chip')).toHaveProp('accessibilityLabel', '80 kilograms, 9 reps, recommended');
+  await waitFor(() => expect(screen.getByTestId('primary-tile')).toBeOnTheScreen());
+  expect(screen.getByTestId('primary-tile')).toHaveProp('accessibilityLabel', 'Log 80 kilograms for 9 reps');
   expect(hasTextInput()).toBe(false);
-  await fireEvent.press(screen.getByTestId('next-set-chip')); // tap 2
+  await fireEvent.press(screen.getByTestId('primary-tile')); // tap 2
   await waitFor(() => expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 's1', templateExerciseId: 'sq', loadKg: 80, reps: 9 })));
   expect(service.startSession).not.toHaveBeenCalled();
   expect(hasTextInput()).toBe(false);
@@ -163,6 +163,17 @@ test('Train is the real screen: Start next, then the session opens; the tab is a
   expect(screen.queryByText(/coming next/)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Start Full Body' }));
   await waitFor(() => expect(screen).toHavePathname('/session/s1'));
+});
+
+test('the session reads as a chat: the question, its answers in the dock, and Something else for weight and reps', async () => {
+  service.readSession.mockResolvedValue(detail([logged(0, 80, 9)]) as never);
+  await renderRouter(routes, { initialUrl: '/session/s1' });
+  await waitFor(() => expect(screen.getByTestId('current-prompt')).toHaveTextContent('Got it. Set 2, go for 9?'));
+  expect(screen.getByRole('button', { name: 'Set 1, 80 kilograms for 9 reps, saved' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'Something else' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Decrease reps by 1 rep' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Log set' }));
+  await waitFor(() => expect(service.logSet).toHaveBeenCalledWith(expect.objectContaining({ type: 'working', loadKg: 80, reps: 8 })));
 });
 
 test('Finish goes to the summary; Done returns to the tab it came from', async () => {

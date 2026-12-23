@@ -20,7 +20,7 @@ appId: dev.motive.app
     id: "undo-button"
 - assertVisible: "2 of 14 sets"
 - tapOn:
-    id: "next-set-chip"
+    id: "primary-tile"
 - assertVisible: "3 of 14 sets"
 - runFlow: subflows/finish-session.yaml
 # Done returns to Train, the tab the session started from; the finished session is listed.

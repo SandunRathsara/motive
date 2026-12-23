@@ -2,14 +2,15 @@ import type { ProgressionSession } from './workouts.progression';
 import { computeProgression } from './workouts.progression';
 import { progressionPrescription } from './workouts.history';
 import type { SetEntry, TemplateExercise, WorkoutSession } from './workouts.schemas';
-import type { ActiveSessionContent, SessionDetailInput, SessionUiState } from './workouts.session-view';
+import type { ChatUiState } from './workouts.chat';
+import type { ActiveSessionContent, SessionDetailInput } from './workouts.session-view';
 
 /** Shared builders for the view-model tests. */
 export const utc = () => 0;
 export const t0 = Date.UTC(2026, 10, 9, 10);
 export const squat: TemplateExercise = { id: 'sq', exerciseId: 'back-squat', workingSets: 3, repRange: { min: 6, max: 10 }, incrementKg: 2.5 };
 export const pushUp: TemplateExercise = { id: 'pu', exerciseId: 'push-up', workingSets: 2, repRange: { min: 8, max: 15 }, incrementKg: 0 };
-export const idle: SessionUiState = { expandedExerciseId: null, drafts: {}, pending: {}, rest: null };
+export const idle: ChatUiState = { chosenExerciseId: null, skippedIds: [], focus: null, pending: null };
 
 export const session = (extra: Partial<WorkoutSession> = {}): WorkoutSession => ({
   id: 's-now', templateId: 'full-body', startedAt: t0, endedAt: null, completed: false, deload: false,
@@ -34,4 +35,4 @@ export function detail(options: { squatHistory?: ProgressionSession[]; sets?: Se
     })),
   };
 }
-export const card = (content: ActiveSessionContent, id: string) => content.exercises.find((item) => item.templateExerciseId === id)!;
+export const exerciseView = (content: ActiveSessionContent, id: string) => content.exercises.find((item) => item.templateExerciseId === id)!;
