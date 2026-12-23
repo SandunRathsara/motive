@@ -103,6 +103,18 @@ test('a user edit supersedes by field, in the same transaction, and offers the s
     .toEqual([[2, 'frequency', 'proposed', null], [1, 'kcal', 'superseded', 'userEdit']]);
 });
 
+test('Apply withdraws a change that current data no longer allows, and proposes the current value instead', async () => {
+  registerPlanChangeKinds([kind('kcal', 'kcalTarget', { canApply: async (_tx, change) => change.after! >= 2200 })]);
+  current = { kcal: fires('down', 2250, 2150) };
+  await review('kcal');
+  current = { kcal: fires('down', 2250, 2200) };
+  await expect(service().apply(1)).rejects.toMatchObject({ code: 'notPending' });
+  expect((await plan()).number).toBe(1);
+  expect((await service().list()).map(({ change }) => [change.number, change.state, change.after])).toEqual([[2, 'proposed', 2200], [1, 'superseded', 2150]]);
+  await service().apply(2);
+  expect(await plan()).toMatchObject({ number: 2, sourceRef: 2, snapshot: { kcalTarget: 2200 } });
+});
+
 test('a kind that cannot be evaluated keeps its place and never blocks Not now', async () => {
   current = { kcal: fires('down', 2250, 2150), frequency: fires('down', 4, 3) };
   await review('kcal', 'frequency');

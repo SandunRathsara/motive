@@ -68,6 +68,11 @@ export interface PlanChangeKindDefinition<Snapshot = unknown> {
    * on Revert: a protein floor change also moves the weight it was calculated from (NUT-11).
    */
   alsoSets?(change: PlanChangeRecord<Snapshot>): { proteinBasisWeightKg?: number };
+  /**
+   * False when current data no longer allows the stored value, for example a kcal target under a floor that has
+   * risen since (NUT-8). Apply then withdraws the change and evaluates the kind again. Defaults to true.
+   */
+  canApply?(tx: SqlConnection, change: PlanChangeRecord<Snapshot>, now: number): Promise<boolean>;
   /** False hides Revert early, for example once a Deload has ended. Defaults to true. */
   canRevert?(tx: SqlConnection, change: PlanChangeRecord<Snapshot>, now: number): Promise<boolean>;
 }

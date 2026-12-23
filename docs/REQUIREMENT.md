@@ -402,6 +402,7 @@ _Decided in: [Health signal read set and provenance policy](https://github.com/S
 - **PLAN-3** **States:** Proposed → Applied | Declined | Superseded, and Applied → Reverted.
   - A pending proposal is **Superseded** when the next review of the same kind runs, or when the user edits the same field: kcal or Goal for a nutrition proposal, the protein floor for a protein proposal, the weekly target for a Frequency Change. A Revert that changes the same field does the same. No user edit supersedes a pending Deload, only the next training review.
   - A Goal change withdraws any pending nutrition proposal.
+  - Apply checks a kcal proposal again. If its target is now below the floor (NUT-8), or it is a decrease while the Under-Floor Signal is raised (NUT-10), it is Superseded instead, the plan stays as it is, and the latest review is re-evaluated against current data.
   - Proposals never expire with time and can't be edited in place.
 - **PLAN-4** **Actions:**
   - **Apply** (works offline).
