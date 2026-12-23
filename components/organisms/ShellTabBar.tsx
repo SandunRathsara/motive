@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Intrinsic height avoids the navigator's fixed-height tab bar. Like UIKit tab bars, labels scale
 // only up to 1.5x so four words never break mid-word at AX sizes; long-press shows the Large Content Viewer.
+// No onLongPress: React Native would then drop onPress for any press held over 500 ms.
 export function ShellTabBar({ state, descriptors, emitter, navigateToTab, above }: BottomTabBarProps & {
   /** Shown directly above the tabs on every tab, for example the undo toast. */
   above?: ReactNode;
@@ -30,7 +31,6 @@ export function ShellTabBar({ state, descriptors, emitter, navigateToTab, above 
               const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!selected && !event.defaultPrevented) navigateToTab(route.key);
             }}
-            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
           >
             <Text maxFontSizeMultiplier={1.5} className={`text-center text-base ${selected ? 'font-semibold text-accent' : 'text-muted'}`}>
               {label}

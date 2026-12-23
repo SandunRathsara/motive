@@ -1,5 +1,5 @@
 import { Text } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { ShellTabBar } from './ShellTabBar';
 
@@ -36,4 +36,24 @@ test('each tab has a stable testID and an `above` slot renders over the tabs', a
   await render(<ShellTabBar {...props} above={<Text>Toast host</Text>} />);
   expect(screen.getByTestId('tab-train')).toBeOnTheScreen();
   expect(screen.getByText('Toast host')).toBeOnTheScreen();
+});
+
+test('a slow press still switches tabs', async () => {
+  jest.useFakeTimers();
+  try {
+    const names = ['Today', 'Coach'];
+    const navigateToTab = jest.fn();
+    const props = {
+      state: { index: 1, routes: names.map((name) => ({ key: name, name })) },
+      descriptors: Object.fromEntries(names.map((name) => [name, { options: { title: name } }])),
+      emitter: { emit: () => ({ defaultPrevented: false }) },
+      navigateToTab,
+    } as unknown as BottomTabBarProps;
+    await render(<ShellTabBar {...props} />);
+    await userEvent.setup().longPress(screen.getByRole('tab', { name: 'Today' }), { duration: 800 });
+    expect(navigateToTab).toHaveBeenCalledTimes(1);
+    expect(navigateToTab).toHaveBeenCalledWith('Today');
+  } finally {
+    jest.useRealTimers();
+  }
 });
