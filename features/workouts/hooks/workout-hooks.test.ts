@@ -227,6 +227,33 @@ describe('useActiveSession', () => {
     expect(useActiveWorkout.getState().activeSessionId).toBeNull();
   });
 
+  test('logging the final prescribed set moves to the next unfinished exercise; earlier sets stay put', async () => {
+    const bench: TemplateExercise = { id: 'bp', exerciseId: 'bench-press', workingSets: 3, repRange: { min: 6, max: 10 }, incrementKg: 2.5 };
+    const twoExercises = (sets: SetEntry[]) => {
+      const base = detail(sets);
+      return {
+        session: { ...base.session, prescription: { templateName: 'Full Body', exercises: [squat, bench] } },
+        exercises: [base.exercises[0], {
+          ...base.exercises[0], templateExercise: bench, sets: [],
+          exercise: { id: 'bench-press', name: 'Bench Press', muscleGroup: 'chest' as const, equipment: 'barbell' as const, bodyweight: false },
+        }],
+      };
+    };
+    service.readSession.mockResolvedValue(twoExercises([set(0, 80, 9)]));
+    service.logSet.mockResolvedValue({ set: set(1, 80, 9), undo: { kind: 'deleteSet', setId: 'set-1' } });
+    const { result } = await renderHook(() => useActiveSession('s1'), { wrapper });
+    await waitFor(() => expect(result.current.model.status).toBe('ready'));
+    await act(() => { useActiveWorkout.getState().expand('sq'); });
+    await act(async () => { await result.current.actions.logChip('sq:1'); });
+    expect(useActiveWorkout.getState().expandedExerciseId).toBe('sq');
+
+    service.readSession.mockResolvedValue(twoExercises([set(0, 80, 9), set(1, 80, 9)]));
+    await act(async () => { await client.invalidateQueries({ queryKey: workoutKeys.all }); });
+    await waitFor(() => expect((result.current.model as { exercises: { chips: { setId: string | null }[] }[] }).exercises[0].chips[1].setId).toBe('set-1'));
+    await act(async () => { await result.current.actions.logChip('sq:2'); });
+    expect(useActiveWorkout.getState().expandedExerciseId).toBe('bp');
+  });
+
   test('a failed finish keeps the session active', async () => {
     service.readSession.mockResolvedValue(detail());
     service.finishSession.mockRejectedValue(new WorkoutsError('writeFailed'));
@@ -259,6 +286,15 @@ describe('useUndo', () => {
     expect(client.getQueryState(workoutKeys.today)?.isInvalidated).toBe(true);
     expect(undoWindow.get()).toBeNull();
     await act(async () => { expect(await result.current.undo()).toBe(false); });
+  });
+
+  test('undoing a set log returns to that exercise, even after a final-set log moved on', async () => {
+    service.undo.mockResolvedValue(undefined);
+    useActiveWorkout.getState().expand('bp');
+    undoWindow.offer({ kind: 'deleteSet', setId: 'set-2' }, 'Set logged', Date.now(), 'sq');
+    const { result } = await renderHook(() => useUndo(), { wrapper });
+    await act(async () => { expect(await result.current.undo()).toBe(true); });
+    expect(useActiveWorkout.getState().expandedExerciseId).toBe('sq');
   });
 
   test('restoring a deleted active session makes it active again', async () => {

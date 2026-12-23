@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useActiveWorkout } from '@/store/active-workout';
 import { workoutService } from '../services/workout-service';
 import { undoWindow, type UndoOffer } from '../workouts.undo';
 import { workoutErrorText } from '../workouts.view-models';
@@ -15,6 +16,7 @@ export function useUndo() {
     mutationFn: (current: UndoOffer) => workoutService.undo(current.token),
     onSuccess: async (_result, current) => {
       if (current.token.kind === 'restoreSession' && current.token.session.endedAt === null) beginActiveSession(current.token.session);
+      if (current.expandOnUndo) useActiveWorkout.getState().expand(current.expandOnUndo);
       await client.invalidateQueries({ queryKey: workoutKeys.all });
     },
   });

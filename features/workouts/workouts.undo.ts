@@ -10,6 +10,8 @@ export interface UndoOffer {
   accessibilityLabel: string;
   deadlineMs: number;
   token: UndoToken;
+  /** Undoing a set log returns to that set's exercise, which a final-set log may have moved away from. */
+  expandOnUndo?: string;
 }
 
 type Listener = () => void;
@@ -35,8 +37,8 @@ function publish(next: UndoOffer | null) {
  * in-memory inverse of one change, not Query data, and is cleared on erase.
  */
 export const undoWindow = {
-  offer(token: UndoToken, label: string, now = Date.now()): UndoOffer {
-    const next: UndoOffer = { label, accessibilityLabel: `Undo. ${label}`, deadlineMs: now + undoWindowMs, token };
+  offer(token: UndoToken, label: string, now = Date.now(), expandOnUndo?: string): UndoOffer {
+    const next: UndoOffer = { label, accessibilityLabel: `Undo. ${label}`, deadlineMs: now + undoWindowMs, token, ...(expandOnUndo ? { expandOnUndo } : {}) };
     publish(next);
     return next;
   },

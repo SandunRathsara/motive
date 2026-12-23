@@ -99,11 +99,17 @@ export function useActiveSession(sessionId: string) {
     setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${templateExerciseId}:`))));
   }, []);
 
-  const afterCommit = useCallback((templateExerciseId: string, committedAt: number) => {
-    const rest = content?.exercises.find((card) => card.templateExerciseId === templateExerciseId)?.restSeconds ?? defaultRestSeconds;
+  const afterCommit = useCallback((templateExerciseId: string, committedAt: number, type: SetType = 'working') => {
+    const card = content?.exercises.find((exercise) => exercise.templateExerciseId === templateExerciseId);
     const store = useActiveWorkout.getState();
-    store.startRest(committedAt + rest * 1000, rest);
+    store.startRest(committedAt + (card?.restSeconds ?? defaultRestSeconds) * 1000, card?.restSeconds ?? defaultRestSeconds);
     store.setSetTimer(armSetTimer(committedAt));
+    // This content predates the commit: one unlogged working chip means this was the final prescribed set.
+    // Carry the user to the next unfinished exercise; Extra set stays available, never the main action.
+    if (type === 'working' && card && !card.complete && card.chips.filter((chip) => chip.kind === 'working' && chip.setId === null).length === 1) {
+      const next = content?.exercises.find((exercise) => !exercise.complete && exercise.templateExerciseId !== templateExerciseId);
+      if (next) store.expand(next.templateExerciseId);
+    }
   }, [content]);
 
   const attempt = useCallback(async <T,>(work: () => Promise<T>): Promise<T | null> => {
@@ -140,7 +146,7 @@ export function useActiveSession(sessionId: string) {
       setPending(({ [key]: _done, ...rest }) => rest);
       clearDrafts(chip.templateExerciseId);
       afterCommit(chip.templateExerciseId, result.set.committedAt);
-      undoWindow.offer(result.undo, 'Set logged');
+      undoWindow.offer(result.undo, 'Set logged', Date.now(), chip.templateExerciseId);
       return true;
     },
     async logSet(values) {
@@ -148,8 +154,8 @@ export function useActiveSession(sessionId: string) {
       const result = await attempt(() => logMutation.mutateAsync({ sessionId, durationMs, ...values }));
       if (!result) return false;
       clearDrafts(values.templateExerciseId);
-      if (isActive) afterCommit(values.templateExerciseId, result.set.committedAt);
-      undoWindow.offer(result.undo, 'Set logged');
+      if (isActive) afterCommit(values.templateExerciseId, result.set.committedAt, values.type ?? 'working');
+      undoWindow.offer(result.undo, 'Set logged', Date.now(), isActive ? values.templateExerciseId : undefined);
       return true;
     },
     async editSet(setId, values) {
