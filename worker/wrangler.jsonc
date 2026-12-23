@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Always deploy with --env production or --env dev. The top level has no bindings, so a bare deploy can't serve anything.
+  "name": "motive-ai-proxy-unused",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "upload_source_maps": false,
+  "send_metrics": false,
+  // AI-1: every observability surface is off. Workers Logs defaults to on for new Workers, so each switch is explicit.
+  "logpush": false,
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false },
+    "issues": { "enabled": false }
+  },
+  "exports": { "ProxyGuard": { "type": "durable-object", "storage": "sqlite" } },
+  "env": {
+    "production": {
+      "name": "motive-ai-proxy",
+      "tail_consumers": [],
+      "durable_objects": { "bindings": [{ "name": "GUARD", "class_name": "ProxyGuard" }] },
+      "vars": {
+        "ENVIRONMENT": "production",
+        // AI-1 amendment: Anthropic. The pinned model and its prices live in src/providers/anthropic.ts. Any other value turns the model endpoints off.
+        "PROVIDER": "anthropic",
+        // The code never allows more than $10 a month here, whatever this says.
+        "CAP_USD": "10",
+        "SPEND_PERIOD": "month"
+      }
+    },
+    "dev": {
+      "name": "motive-ai-proxy-dev",
+      "tail_consumers": [],
+      "durable_objects": { "bindings": [{ "name": "GUARD", "class_name": "ProxyGuard" }] },
+      "vars": {
+        "ENVIRONMENT": "dev",
+        "PROVIDER": "anthropic",
+        // FR-1's one-off $25: it never resets by itself. A new SPEND_PERIOD label is a deliberate new budget.
+        "CAP_USD": "25",
+        "SPEND_PERIOD": "benchmark-1"
+      }
+    }
+  }
+}
