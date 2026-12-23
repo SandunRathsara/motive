@@ -141,6 +141,13 @@ Open gates requiring a record before implementation:
   - **Erase:** the `health` participant quiesces and drains sync before record removal, then resets subscribers and drops the singleton registration.
   - **Singleton:** `features/health/services/health.ts` lazily creates the native adapter and sync service and registers it with `setActiveHealthSync`. Registration subscribes once to post-commit Query invalidation. A fresh record gets a new registered instance; stopped instances are never reused. The root triggers foreground sync only after the record is ready and writes are allowed, without gating rendering.
 
+- **Amendment (23 December 2026, safety):** from [Slice 8](https://github.com/SandunRathsara/motive/issues/26).
+  - **Migration v5:** adds `escalation` and `data_warning_episode`. A partial unique index allows one open episode per data Warning Sign. No message text or back-reference is stored.
+  - **Export and erase:** the `safety` section v1 covers both tables. The `safety` participant waits for a running weight evaluation and drains the write queue.
+  - **Weight rule:** runs on open, on return to the foreground and after every body-mass commit, once the running Health sync is idle (`whenIdle`), so a partial import can't raise a card.
+  - **Calls:** `tel:` URLs through React Native `Linking`, behind `features/safety/services/dialer.ts`. No new dependency.
+  - **Verification build:** fixtures, card gallery and weight seeder load through a `require` behind an inlined `EXPO_PUBLIC_APP_VARIANT` check, so owner bundles leave them out.
+
 ### HK-1: HealthKit read scope and provenance
 
 - **Date:** 1 November 2026. **Status:** accepted. **Source:** [Health signal read set and provenance policy](https://github.com/SandunRathsara/motive/issues/6), informed by [HealthKit integration approach for Expo](https://github.com/SandunRathsara/motive/issues/2). Records the read types, permission scope, empty-sample handling and provenance parts of the §3 HealthKit gate. HK-2 resolves the native-module selection.

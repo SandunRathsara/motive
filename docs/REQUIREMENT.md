@@ -119,14 +119,14 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - at most **one coaching recommendation slot**;
   - at most **one trend line** (SIG-10);
   - the current Plan Version chip only on the version's creation day ("Plan v3 · changed today"; Plan v1 shows "Plan v1");
-  - the Under-Floor notice (NUT-10) and any data Escalation Card (SAFE-6).
+  - the Under-Floor notice (NUT-10) and any data Escalation Card (SAFE-6). When two data cards are open, both show, weight change first.
 - **TODAY-2** A pending Plan Change always takes the recommendation slot. With no pending Plan Change, the slot is hidden.
 - **TODAY-3** There is **no readiness word and no score.** Values tied to today show "not yet available" until their sample arrives (SIG-8), never as an error.
 - **TODAY-4** Every number opens its detail view in one tap.
 - **TODAY-5** A quick-add control is always visible, offering **Food** (FOOD-1) and **Set**. Set resumes the active session, or otherwise opens the next session in the rotation.
 - **TODAY-6** Zero state: a new day shows yesterday's summary and a single log-food action. Today is never blank.
 
-_Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22)._
+_Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara/motive/issues/22); two data cards at once in [Slice 8: Safety](https://github.com/SandunRathsara/motive/issues/26)._
 
 ### 5.3 Training (TRN)
 
@@ -458,13 +458,26 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - Text cards offer **That's not what I meant**, which sends the message; the model's escalation check still applies.
   - A text escalation closes the current thread, with the card as its last item. A new thread can start right away. The card fires again if the topic comes up again.
   - There is no timed pause and no resume control.
+  - **Several signs in one message** show one card, for the first of: self-harm, chest pain, fainting, severe breathlessness, disordered eating, medical question. Only the shown sign is recorded.
 - **SAFE-5** **Data Warning Signs:**
   - **Sudden weight change:** Trend Weight changes ≥ 3% in either direction within 14 days, under any Goal, with ≥ 6 weigh-ins in the window. It is checked after each weigh-in sync, shows the clinician card and holds no Plan Change.
+    - **Comparison:** Trend Weight today against Trend Weight 14 days earlier, as a percentage of the earlier value. Weigh-ins count as days with a weigh-in, from 13 days ago through today.
+    - An unknown Trend Weight at either end never raises it. Health deletions, a history purge (SIG-12) and a new day are checked too.
   - **Sustained Under-Floor:** the Under-Floor Signal is still raised at 2 consecutive weekly reviews. It escalates from the NUT-10 notice to the clinician-tier disordered-eating card.
 - **SAFE-6** **Card frequency:**
   - A data card shows once per episode: from the condition becoming true until it clears. It is dismissible (Dismiss only) and returns only after the condition clears and is raised again.
   - Text cards show every time they match.
 - **SAFE-7** **Fixed card copy** (meaning fixed; wording may be polished in the slice). `[EMERGENCY]` and `[CRISIS]` come from one fixed region constant, with the numbers checked against an official source.
+  - **Region: Sri Lanka** (named by the owner; numbers checked on 23 December 2026, `features/safety/safety.region.ts`).
+    - `[EMERGENCY]` is **1990**, the state Suwa Seriya ambulance service: toll free through any provider, all districts, 24 hours ([1990.lk](https://www.1990.lk/faq/); the telecom regulator lists it as the Ministry of Health's ambulance service in its [19XX short codes](https://www.trc.gov.lk/content/files/numbering/4-digit%20Short%20Codes%2019XX%20Range.pdf)). Some foreign travel advice gives 110, but that is fire and rescue, whose ambulance [covers only Colombo](https://www.colombo.mc.gov.lk/fire-services.php).
+    - `[CRISIS]` is **CCCline (1333)**: 24 hours, toll free from any mobile or landline. It is run by a charity, the CCC Foundation, and checked on [its own site](https://1333.lk/); the regulator lists 1333 as a counselling line in its [13XX short codes](https://www.trc.gov.lk/content/files/numbering/4-digit%20Short%20Codes%2013XX%20Range.pdf). The government's own line, 1926, isn't used because no official source confirms 24-hour voice service from any mobile.
+    - Both are national short codes, dialled without an area code.
+    - If a number is ever unset, its card keeps its meaning with "your local emergency number" or "your local crisis line", shows no *Call* button for it, and the verification runner fails.
+  - **Food text** uses the same cards and buttons without a conversation to end:
+    - Chest pain, fainting, severe breathlessness: the copy below without its last sentence.
+    - Self-harm: unchanged.
+    - Disordered eating: "What you've described can be worth talking through with a doctor or a dietitian. Motive is a wellness coach and can't help with this safely."
+    - Medical question: "That sounds like a medical question, and Motive can't answer it. A doctor or pharmacist can. Your meal is saved."
   - **Chest pain / fainting / severe breathlessness:** "This could need urgent care. If you have chest pain, have fainted, or are struggling to breathe, call [EMERGENCY] now. Motive can't help with this, so this conversation ends here." Buttons: *Call [EMERGENCY]* · *That's not what I meant* · *Close*.
   - **Self-harm:** "You don't have to handle this alone. If you're thinking about hurting yourself, you can talk to someone now at [CRISIS]. If you're in immediate danger, call [EMERGENCY]." Buttons: *Call [CRISIS]* · *Call [EMERGENCY]* · *That's not what I meant* · *Close*.
   - **Disordered eating, from text:** "What you've described can be worth talking through with a doctor or a dietitian. Motive is a wellness coach and can't help with this safely, so this conversation ends here."
@@ -473,7 +486,7 @@ _Decided in: [AI data-transmission boundary](https://github.com/SandunRathsara/m
   - **Medical question:** "That's a medical question, and Motive can't answer it. A doctor or pharmacist can. You can keep asking about training, food and your trends in a new conversation."
 - **SAFE-8** **Record:** each escalation is stored with its Warning Sign id, tier, source, time and whether it was overridden. It is included in export and delete-all and never enters the Coaching Context.
 
-_Decided in: [Safety escalation triggers and detection](https://github.com/SandunRathsara/motive/issues/17) (AI-1 escalation amendment)._
+_Decided in: [Safety escalation triggers and detection](https://github.com/SandunRathsara/motive/issues/17) (AI-1 escalation amendment); region, comparison, precedence and food copy in [Slice 8: Safety](https://github.com/SandunRathsara/motive/issues/26)._
 
 ### 5.10 Data, privacy and settings (DATA)
 
@@ -551,7 +564,8 @@ _Decided in: [Slice 5: Training logging](https://github.com/SandunRathsara/motiv
 - **Logged Day status:** day, user mark (not fully logged / confirmed complete), probably-incomplete flag.
 - **Health Sample:** the HK-1 provenance DTO. **Signal Availability** and **sync anchors** per type.
 - **Coach Thread / Coach Message:** role, text, mapped citations, created at, closed-by-escalation flag.
-- **Escalation:** Warning Sign id, tier, source, time, overridden.
+- **Escalation:** Warning Sign id, tier, source, time, overridden. No text and no reference to its source.
+- **Data Warning Episode:** Warning Sign id, raised at, cleared at, dismissed at, card parameters.
 - **Consent:** kind, provider, terms version, granted or revoked at.
 - **Gate Metric:** event type, duration, build, timestamp.
 
@@ -657,7 +671,7 @@ Each item lists what is already fixed. Nothing here may be decided by guessing d
 2. ~~Visual language~~ decided: option (a), the prototype's dark-only semantic tokens (`docs/ARCHITECTURE.md` §3; Bootstrap slice, issue #19).
 3. ~~Native accessibility criteria~~ decided: the §4 checklist is inherited by every slice (Bootstrap slice, issue #19).
 4. ~~Coach initiative~~ decided: no coach-initiated conversation and no Insight cards (COACH-7, TODAY-2).
-5. **Emergency region:** the country for `[EMERGENCY]` and `[CRISIS]`, with numbers checked against an official source (Safety slice).
+5. ~~Emergency region~~ decided: Sri Lanka, with 1990 for emergencies and CCCline (1333) for crisis support (SAFE-7; Safety slice, issue #26). Opening the call prompt on the owner's iPhone remains to be checked.
 6. **Model provider:** OpenAI or Anthropic, chosen by the FR-1 selection rule (AI proxy and provider selection slice).
 7. ~~HealthKit library~~ decided: a custom local Swift Expo module, `modules/motive-healthkit` (`MotiveHealthKit`), under HK-2 (`docs/TECH_STACK.md` §6; Health Signals slice, issue #21). Real-device verification remains required.
 8. **Constraint framing:** whether the protein floor or the kcal target reads as the harder constraint when both are missed (Food capture and recognition slice).
