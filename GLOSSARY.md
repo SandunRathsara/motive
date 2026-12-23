@@ -29,7 +29,7 @@ The aggregate figures a Plan Change cited, frozen when it was proposed and indep
 _Avoid_: evidence links, cited entries
 
 **Coaching Context**:
-The minimal, per-request bundle of daily aggregates, recent cited items, the Plan Change being explained, and the current conversation turns that the AI Coach receives. It is assembled on the device, and nothing outside it leaves the device for coaching.
+The minimal, per-request bundle of daily aggregates, recent cited items, the current plan and nutrition summary, the Plan Change being explained, and the current conversation turns that the AI Coach receives. It is assembled on the device, and nothing outside it leaves the device for coaching.
 _Avoid_: user data dump, full history, prompt payload
 
 **Personal Health Record**:

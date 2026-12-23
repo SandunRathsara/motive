@@ -121,7 +121,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - the date;
   - kcal consumed against the target and protein against the floor, as partial totals when an item's nutrients are unknown (FOOD-4). Protein comes first and counts up to its floor ("38 g to go", then "floor reached"). kcal reads as a target to land near ("620 kcal left", "150 kcal over"), in neutral wording and color (§11 item 8);
   - "N meals to review", counting every pending Food Draft from any day, and a pending-review flag on the day while one of its own drafts is pending;
-  - the next Session Template in the rotation with a one-tap **Start** in the bottom third, or **Resume** for an active session;
+  - the next Session Template in the rotation with a one-tap **Start** in the bottom third, or **Resume** for an active session. The pinned **Set** control (TODAY-5) is that Start or Resume, always in the bottom third (UX-8). The card that names the template scrolls with the page and repeats the action. A failed start is shown beside the pinned control;
   - at most **one coaching recommendation slot**;
   - at most **one trend line** (SIG-10);
   - the current Plan Version chip only on the version's creation day ("Plan v3 · changed today"; Plan v1 shows "Plan v1"). It opens the Plan screen, as does a small **Plan** link beside the targets on every day;
@@ -219,7 +219,7 @@ _Decided in: [Training adaptation and readiness rules](https://github.com/Sandun
   - **Offline:** drafts queue and submit automatically when the app is in the foreground and online, with retry backoff and their capture time unchanged. There is no background processing.
   - **Edits during recognition** cancel the run and re-queue it. Results for a stale draft revision are discarded.
   - **Without recognition consent:** drafts are saved but never sent. They stay pending with a prompt to enable recognition instead of Retry. Phase 1 has no consent-free path to a Food Entry.
-  - **Counting:** a Food Draft never counts toward intake. A day with a pending draft is flagged as pending review, never shown as complete.
+  - **Counting:** a Food Draft never counts toward intake. A day with a pending draft is flagged as pending review, never shown as complete. That includes yesterday's summary on Today (TODAY-6).
   - Drafts never expire.
   - The day a draft or entry belongs to follows its meal time, under the 04:00 boundary.
 - **FOOD-3** **Recognized items** show:
@@ -242,7 +242,7 @@ _Decided in: [Training adaptation and readiness rules](https://github.com/Sandun
   - **Technical failure** (offline, timeout, provider error): the draft stays intact and shows "Couldn't process yet". It retries automatically, and a manual Retry is always available. An attempt ends after 45 s overall, into this state.
   - **Nothing recognized:** the draft goes to review with "Couldn't recognize this", offering **Describe it** (adds a sentence to the same draft and re-runs) or **Discard**.
   - A draft with zero items can't be confirmed. Nothing is fabricated.
-- **FOOD-8** **Meal Slot** is guessed from the meal time (capture time; for a library photo, its taken time if within the last 24 h): Breakfast before 10:30, Lunch 10:30–15:00, Dinner 17:00–22:00, otherwise Snack. Slot and time are editable on review. The Food Entry's day follows the 04:00 boundary.
+- **FOOD-8** **Meal Slot** is guessed from the meal time (capture time; for a library photo, its taken time if within the last 24 h): Breakfast 04:00–10:30, Lunch 10:30–15:00, Dinner 17:00–22:00, otherwise Snack. A meal between midnight and 04:00 still belongs to the previous day, so it is a Snack and not an early Breakfast. Slot and time are editable on review. The Food Entry's day follows the 04:00 boundary.
 - **FOOD-9** **After confirmation:**
   - The Food Entry reopens in the same review screen with all edits, slot and time.
   - Its photo is already deleted (PHR-1), so there is no photo re-recognition. Clarification sentences work online, and stored alternatives allow identity swaps offline.
@@ -282,7 +282,7 @@ _Decided in: [Food capture contract](https://github.com/SandunRathsara/motive/is
   - The user can mark any day "not fully logged" with one tap, which excludes it.
   - A day with logged intake under 50% of that day's target is flagged as probably incomplete and excluded, unless the user confirms it was complete.
   - Food Drafts never count. A day with a pending Food Draft is not a Logged Day while the draft is pending.
-  - A day with any item of unknown kcal is not a Logged Day, and confirming the day complete doesn't override this. Both reasons are shown on the day and beside the shortfall.
+  - A day with any item of unknown kcal is not a Logged Day, and confirming the day complete doesn't override this. Both reasons are shown on the day and beside the shortfall. When a day has more than one reason, it shows each of them and is counted under each beside the shortfall.
   - Only closed days (04:00 boundary) count. Today is never a Logged Day yet.
 - **NUT-6** **Expenditure Estimate** = mean intake over the window's Logged Days − (the least-squares slope of the raw daily weigh-ins over the trailing 21-day window, in kg/day, × 7,700).
   - A **weigh-in** is a day's SIG-5 weight: one per day, the earliest sample. Weigh-in counts are days with a value.
@@ -460,7 +460,7 @@ _Decided in: [Plan Change lifecycle](https://github.com/SandunRathsara/motive/is
   - Citations are request-local evidence refs mapped back on the device and open the cited data. Insufficient data is stated, never filled in.
   - Coach questions about a meal use its confirmed line items, never its photo.
 - **COACH-3** **Consent:** **AI Coach** consent is asked once, before the first coach request. It names the provider, what is sent, its retention and what works without it, and it is revocable in Settings. Without it, Coach shows only deterministic explanations.
-- **COACH-4** **Labelling:** every AI surface carries "AI · uses your data", linking to **What the coach can see**, which shows the last Coaching Context sent.
+- **COACH-4** **Labelling:** every AI surface carries "AI · uses your data", linking to **What the coach can see**, which shows the last Coaching Context sent. Food review carries the label too, wherever recognized items are shown (a draft or a reopened entry). No Coaching Context is sent for food, so there it opens the provider, what food recognition sends and its retention; the meal's own photo and text are on the same screen.
 - **COACH-5** **Threads:**
   - Chat history stays on the device only.
   - Each request carries the current thread's last 6 turns. One message is one turn: a question the model received, or an answer that passed validation. Fallbacks, Escalation Cards and unsent messages are never turns.
@@ -575,7 +575,7 @@ _Decided in: [Personal Health Record lifecycle](https://github.com/SandunRathsar
 | S6 | Training Program editor | Write the program | Rotation order, templates, exercises with sets, rep range and increment, weekly target |
 | S7 | Fuel — day | Food log | Pending drafts, Food Entries by Meal Slot, totals, remaining kcal, Logged Day status with its reason and marking |
 | S8 | Add food | Capture | Photo · Describe |
-| S9 | Food review | Turn a draft into an entry, or edit an entry | Items, Check badges, portion chips, alternatives, clarify, unresolved fragments, slot and time, Confirm |
+| S9 | Food review | Turn a draft into an entry, or edit an entry | AI label, items, Check badges, portion chips, alternatives, clarify, unresolved fragments, slot and time, Confirm |
 | S10 | Signals | Trust the data; opens from Settings > Health Signals | Connect Apple Health while notRequested, per-signal sparklines and baselines, per-type status, last sync, pull-to-refresh |
 | S11 | Signal detail | Provenance; the Today trend line opens its signal | Samples with source, time, user-entered label; delete this signal's history |
 | S12 | Coach | Ask why | Thread, citation chips, AI label, What the coach can see, Escalation Cards, new thread |
