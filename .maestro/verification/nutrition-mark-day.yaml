@@ -1,0 +1,30 @@
+# Verification variant only: maestro test .maestro/verification
+appId: dev.motive.app.verification
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/onboard.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Insufficient: 11 Logged Days, 5 weigh-ins"
+    direction: DOWN
+- tapOn: "Insufficient: 11 Logged Days, 5 weigh-ins"
+- launchApp
+- tapOn: "kcal target"
+- assertVisible: "11 of 14 Logged Days, 5 of 8 weigh-ins"
+- tapOn:
+    id: "BackButton"
+# Today is never in the window, so mark yesterday.
+- tapOn: "Fuel"
+- tapOn: "Previous day"
+- scrollUntilVisible:
+    element:
+      text: "Mark not fully logged"
+    direction: DOWN
+- tapOn: "Mark not fully logged"
+- assertVisible: "Undo not fully logged"
+- tapOn: "Today"
+- tapOn: "kcal target"
+- assertVisible: "10 of 14 Logged Days, 5 of 8 weigh-ins"
+- assertVisible: "1 day marked not fully logged"

@@ -1,5 +1,9 @@
 # iOS simulator smoke verification
 
+## Slice 10 nutrition flows (written, not run)
+
+`verification/nutrition-kcal-decrease.yaml` and `verification/nutrition-mark-day.yaml` need the verification variant (`dev.motive.app.verification`) and its scenario loader in Settings. `npm run test:e2e` runs only the top-level owner flows; run these with `maestro test .maestro/verification`. They tap the scenario titles from `features/nutrition/nutrition.fixtures.ts`, the Plan Change card's **Why?**, **Apply** and **Revert**, and Fuel's **Previous day**.
+
 ## Session UX fix — 14 November 2026
 
 Release arm64 owner build (clean owner prebuild, `/tmp/motive-sim-dd`, untagged) on iPhone 17e / iOS 27.2, content size `large`. `package.json` unchanged. Typecheck, lint, Jest (**131 suites / 1,138 tests**), architecture and Maestro (**9/9**) passed. Changes: the docked exercise header sits outside the scrolling sets; the next set is a primary **Log set** button (first session: **Enter weight**, opening numeric entry); per-set **Details** replaces Edit; the final prescribed set expands the next unfinished exercise, and undoing that log returns to it; the back label reads **Back** instead of **(tabs)**; the set sheet avoids the keyboard.
