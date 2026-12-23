@@ -128,7 +128,7 @@ export function useActiveSession(sessionId: string) {
       case 'discard': setFailure(null); setPending(null); return undefined;
       case 'enter': return open({ kind: 'enter', templateExerciseId: answer.templateExerciseId, setType: answer.setType });
       case 'edit': return open({ kind: 'edit', setId: answer.setId });
-      case 'browse': return open({ kind: 'browse' });
+      case 'browse': return open({ kind: 'browse', from: answer.from });
       case 'back': return open(null);
       case 'choose': {
         const store = useActiveWorkout.getState();

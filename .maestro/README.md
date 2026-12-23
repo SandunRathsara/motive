@@ -2,7 +2,7 @@
 
 ## Chat workout logger: flows updated, not yet run
 
-The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it without a simulator run. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. On a finished session the dock is `tile-add-set` and Done (`primary-tile`); the exercises to add to are `tile-<template exercise id>`. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
+The session screen is now a chat, and the `train-*` flows and their subflows were rewritten for it without a simulator run. Selectors: `primary-tile` is the dock's one primary action (its label is the VoiceOver text, for example "Log 20 kilograms for 7 reps"), `tile-<key>` the smaller choices, `current-prompt` the question, `session-thread` the conversation, `finish-session` the header's Finish. On a finished session the dock is `tile-add-set` and Done (`primary-tile`); the exercises to add to are `tile-<template exercise id>`, with `tile-more` leading to the rest when they don't all fit. `next-set-chip` and `set-chip-*` are gone. A second tap within 400 ms of an answer is ignored on purpose, so assert the new set count between two taps on `primary-tile`.
 
 ## Slice 10 nutrition flows (written, not run)
 

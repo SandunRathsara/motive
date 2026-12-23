@@ -21,7 +21,8 @@ export type ChatAnswer =
   | { type: 'delete'; setId: string }
   | { type: 'choose'; templateExerciseId: string }
   | { type: 'skip'; templateExerciseId: string }
-  | { type: 'browse' }
+  /** The exercise list; `from` is where its next page starts. */
+  | { type: 'browse'; from?: number }
   | { type: 'back' }
   | { type: 'finish' }
   /** Leave a finished session that was being corrected. */
@@ -89,7 +90,7 @@ export interface PendingSet extends SetValues { templateExerciseId: string; setT
 
 /** What the user opened instead of the current question. */
 export type ChatFocus =
-  | { kind: 'browse' }
+  | { kind: 'browse'; from?: number }
   | { kind: 'enter'; templateExerciseId: string; setType: SetType }
   | { kind: 'edit'; setId: string };
 
@@ -115,10 +116,20 @@ export function currentExercise(exercises: readonly SessionExerciseView[], chose
   return started.reduce((latest, exercise) => (latestCommit(exercise) > latestCommit(latest) ? exercise : latest));
 }
 
-/** The next unfinished exercise in plan order, starting after the current one, leaving out skipped ones. */
-function plannedNext(exercises: readonly SessionExerciseView[], current: SessionExerciseView, skippedIds: readonly string[]) {
+/**
+ * Every other exercise: the unfinished ones first, in plan order starting after the current one, then the finished
+ * ones. With none in progress (a finished session), simply the plan's order.
+ */
+function otherExercises(exercises: readonly SessionExerciseView[], current: SessionExerciseView | null): readonly SessionExerciseView[] {
+  if (!current) return exercises;
   const position = exercises.indexOf(current);
-  return [...exercises.slice(position + 1), ...exercises.slice(0, position)]
+  const others = [...exercises.slice(position + 1), ...exercises.slice(0, position)];
+  return [...others.filter((exercise) => !exercise.complete), ...others.filter((exercise) => exercise.complete)];
+}
+
+/** The next unfinished exercise, leaving out skipped ones. */
+function plannedNext(exercises: readonly SessionExerciseView[], current: SessionExerciseView, skippedIds: readonly string[]) {
+  return otherExercises(exercises, current)
     .find((exercise) => !exercise.complete && !skippedIds.includes(exercise.templateExerciseId)) ?? null;
 }
 
@@ -304,6 +315,29 @@ function askWhatNext(session: ActiveSessionContent, current: SessionExerciseView
   };
 }
 
+/** Exercises per page of the list when they don't all fit: with More exercises and Back that is five choices (UX-11). */
+const browsePageSize = 3;
+
+function askWhichExercise(session: ActiveSessionContent, current: SessionExerciseView | null, from: number): Question {
+  const left = otherExercises(session.exercises, current).slice(from);
+  const more = left.length > browsePageSize + 1;
+  return {
+    prompt: from === 0 ? chatCopy.browse : chatCopy.browseMore,
+    dock: {
+      kind: 'tiles', primary: null,
+      tiles: [
+        ...(more ? left.slice(0, browsePageSize) : left).map((exercise) => tile(exercise.templateExerciseId, exercise.name,
+          // Adding to a finished session goes straight to weight and reps: no exercise is in progress there.
+          session.active ? { type: 'choose', templateExerciseId: exercise.templateExerciseId }
+            : { type: 'enter', templateExerciseId: exercise.templateExerciseId, setType: 'working' },
+          exercise.complete ? chatCopy.exerciseDone : exercise.progressText)),
+        ...(more ? [tile('more', chatCopy.moreExercises, { type: 'browse', from: from + browsePageSize })] : []),
+        from === 0 ? backTile : tile('back', chatCopy.back, { type: 'browse', from: from - browsePageSize }),
+      ],
+    },
+  };
+}
+
 function ask(session: ActiveSessionContent, current: SessionExerciseView | null, { focus, pending, skippedIds }: ChatUiState): Question {
   if (focus?.kind === 'edit') {
     for (const exercise of session.exercises) {
@@ -316,23 +350,7 @@ function ask(session: ActiveSessionContent, current: SessionExerciseView | null,
       }
     }
   }
-  if (focus?.kind === 'browse') {
-    const others = session.exercises.filter((exercise) => exercise !== current);
-    return {
-      prompt: chatCopy.browse,
-      dock: {
-        kind: 'tiles', primary: null,
-        tiles: [
-          ...others.map((exercise) => tile(exercise.templateExerciseId, exercise.name,
-            // Adding to a finished session goes straight to weight and reps: no exercise is in progress there.
-            session.active ? { type: 'choose', templateExerciseId: exercise.templateExerciseId }
-              : { type: 'enter', templateExerciseId: exercise.templateExerciseId, setType: 'working' },
-            exercise.complete ? chatCopy.exerciseDone : exercise.progressText)),
-          backTile,
-        ],
-      },
-    };
-  }
+  if (focus?.kind === 'browse') return askWhichExercise(session, current, focus.from ?? 0);
   if (focus?.kind === 'enter') {
     const exercise = session.exercises.find((candidate) => candidate.templateExerciseId === focus.templateExerciseId);
     if (exercise) return askForEntry(exercise, focus.setType, pending, session.active);

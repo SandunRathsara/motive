@@ -38,6 +38,7 @@ export const chatCopy = {
     `${exercise}, ${label.toLowerCase()} isn’t saved. I kept your numbers: try again, change them, or don’t log it.`,
   nextExercise: (previous: PreviousSet, done: string, next: string) => sentences(acknowledgement[previous], `${done} is done.`, `${next} next?`),
   browse: 'Which exercise?',
+  browseMore: 'Or one of these?',
   finish({ previous, unfinished, logged, planned }: { previous: PreviousSet; unfinished: number; logged: number; planned: number }): string {
     return sentences(
       acknowledgement[previous],
@@ -62,6 +63,7 @@ export const chatCopy = {
   somethingElse: 'Something else',
   warmupTile: (alreadyWarm: boolean) => (alreadyWarm ? 'Another warmup' : 'Warm up first'),
   differentExercise: 'A different exercise',
+  moreExercises: 'More exercises',
   skipExercise: (name: string) => `Skip ${name} for now`,
   extraSet: 'Extra set',
   addSet: 'Add a set',

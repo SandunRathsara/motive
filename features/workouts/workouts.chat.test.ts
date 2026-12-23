@@ -166,6 +166,26 @@ describe('moving on', () => {
     expect(tilesOf(dock).tiles.map((tile) => [tile.label, tile.detail])).toEqual([['Push-up', '0 of 2 sets'], ['Back', null]]);
   });
 
+  test('a long list pages three at a time, unfinished first, and never shows more than five choices (UX-11)', () => {
+    const page = (names: string[], from?: number) => {
+      const input = detail();
+      const [template] = input.exercises;
+      input.exercises = names.map((id) => {
+        const templateExercise = { ...squat, id, exerciseId: id };
+        return { ...template, templateExercise, exercise: null, sets: id === 'D' ? [0, 1, 2].map((index) => entry(`d${index}`, templateExercise, index, 80, 8)) : [] };
+      });
+      return buildChat(buildActiveSession(input, null), { ...idle, chosenExerciseId: 'C', focus: { kind: 'browse', from } });
+    };
+    const seven = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    expect(labels(page(seven).dock)).toEqual(['E', 'F', 'G', 'More exercises', 'Back']);
+    expect(tilesOf(page(seven).dock).tiles.slice(-2).map((tile) => tile.answer)).toEqual([{ type: 'browse', from: 3 }, { type: 'back' }]);
+    expect(page(seven, 3).prompt).toBe('Or one of these?');
+    expect(labels(page(seven, 3).dock)).toEqual(['A', 'B', 'D', 'Back']);
+    expect(tilesOf(page(seven, 3).dock).tiles.at(-1)?.answer).toEqual({ type: 'browse', from: 0 });
+    // Four others and Back fit, so nothing hides behind More exercises.
+    expect(labels(page(seven.slice(0, 5)).dock)).toEqual(['E', 'A', 'B', 'D', 'Back']);
+  });
+
   test('with nothing chosen (a relaunch), it picks up at the exercise logged most recently', () => {
     const sets = [...squats([80, 9]), entry('p1', pushUp, 5, null, 8)];
     expect(chat(sets).current).toEqual({ name: 'Push-up', setText: 'Set 2 of 2' });
