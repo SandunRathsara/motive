@@ -10,7 +10,11 @@ export const deloadMinimumSessions = 3;
 
 export interface DeloadRuleInput {
   /** Template Exercises of the current Training Program: progression is per template (TRN-5). */
-  exercises: readonly { name: string; sessionCount: number; stalls: readonly { kind: StallKind; at: number }[] }[];
+  exercises: readonly {
+    name: string; sessionCount: number; stalls: readonly { kind: StallKind; at: number }[];
+    /** Workouts left out because they couldn't be read, which may have been sessions of this exercise. */
+    unreadable?: number;
+  }[];
   /** Becomes N, fixed in the proposal. */
   weeklyTarget: number;
   /** A Deload is still running. */
@@ -37,7 +41,9 @@ export function evaluateDeload(input: DeloadRuleInput): PlanChangeEvaluation<Del
     const latest = stalls.filter((stall) => stall.at >= from && stall.at <= input.now && stall.at > (input.lastDeloadAt ?? -Infinity)).at(-1);
     return latest ? [{ name, kind: latest.kind, at: latest.at }] : [];
   });
-  if (!stalled.length || stalled.length * 2 < eligible.length) return { status: 'noFire', reason: 'tooFewStalls' };
+  // An exercise that may have enough history can only raise the bar, so a damaged workout never lowers it.
+  const possiblyEligible = input.exercises.filter((exercise) => exercise.sessionCount + (exercise.unreadable ?? 0) >= deloadMinimumSessions);
+  if (!stalled.length || stalled.length * 2 < possiblyEligible.length) return { status: 'noFire', reason: 'tooFewStalls' };
   return {
     status: 'candidate',
     candidate: {

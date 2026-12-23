@@ -10,9 +10,9 @@ import { evaluateFrequency } from '../workouts.frequency';
 import {
   deloadSnapshotSchema, explainDeload, explainFrequency, frequencySnapshotSchema, type DeloadHealthContext, type DeloadSnapshot, type FrequencySnapshot,
 } from '../workouts.plan-changes';
-import { closedTrainingWeeks, completedCountsByWeek, trainingWeekBounds } from '../workouts.schedule';
+import { closedTrainingWeeks, trainingWeekBounds } from '../workouts.schedule';
 import { activeDeload } from './deload-state';
-import { loadEverySession, loadSessions, stallHistoryOf } from './session-reads';
+import { loadSessions, reviewStallHistory, reviewWeekCount, stallHistoryOf } from './session-reads';
 import { createWorkoutRepository, inWorkoutTransaction } from './workout-repository';
 
 /** Newest first; the last one is Plan v1. */
@@ -43,11 +43,13 @@ export function createTrainingReview(options: { connection?: SqlExecutor; offset
       const versions = await readVersions(tx);
       const first = versions.at(-1);
       if (!first) return { status: 'noFire', reason: 'noPlan' };
-      const counts = completedCountsByWeek(await loadEverySession(createWorkoutRepository(tx)), offsetAt);
+      const repository = createWorkoutRepository(tx);
+      const sessions = await loadSessions(repository);
+      const unreadable = await repository.listUnreadable();
       const evaluation = evaluateFrequency({
         currentTarget: versions[0].snapshot.weeklySessionTarget,
         weeks: closedTrainingWeeks(first.createdAt, now, offsetAt).filter((week) => week.startMs >= first.createdAt).map((week) => ({
-          weekStartDay: week.startDay, completed: counts[week.startDay] ?? 0,
+          weekStartDay: week.startDay, ...reviewWeekCount(week, sessions, unreadable),
           // The target in effect at the week's start (PLAN-7).
           target: (versions.find((version) => version.createdAt <= week.startMs) ?? first).snapshot.weeklySessionTarget,
         })),
@@ -67,15 +69,25 @@ export function createTrainingReview(options: { connection?: SqlExecutor; offset
     async evaluate(tx, now) {
       const plan = (await readVersions(tx))[0]?.snapshot;
       if (!plan) return { status: 'noFire', reason: 'noPlan' };
-      const history = stallHistoryOf(plan.trainingProgram, await loadSessions(createWorkoutRepository(tx)));
-      const evaluation = evaluateDeload({
+      const repository = createWorkoutRepository(tx);
+      const sessions = await loadSessions(repository);
+      const { exercises, unreadableCount } = reviewStallHistory(plan.trainingProgram, sessions, await repository.listUnreadable());
+      const active = await activeDeload(tx, plan) !== null;
+      const judge = (history: ReturnType<typeof stallHistoryOf> | typeof exercises) => evaluateDeload({
         exercises: history.map((entry) => ({ ...entry, name: getExerciseById(entry.exerciseId)?.name ?? entry.exerciseId })),
-        weeklyTarget: plan.weeklySessionTarget, active: await activeDeload(tx, plan) !== null, lastDeloadAt: plan.deload?.appliedAt ?? null, now,
+        weeklyTarget: plan.weeklySessionTarget, active, lastDeloadAt: plan.deload?.appliedAt ?? null, now,
       });
-      if (evaluation.status === 'noFire') return evaluation;
+      const evaluation = judge(exercises);
+      if (evaluation.status === 'noFire') {
+        // Only the damaged workouts stand in the way when the readable rows alone would have fired.
+        const undecided = unreadableCount > 0 && judge(stallHistoryOf(plan.trainingProgram, sessions)).status === 'candidate';
+        return undecided ? { status: 'noFire', reason: 'unreadableWorkouts' } : evaluation;
+      }
       const { candidate } = evaluation;
       // The decision is made; Health is attached afterwards, as context (TRN-11).
-      return { status: 'candidate', candidate: { ...candidate, snapshot: { version: 1, ...candidate.snapshot, health: await healthContext(tx, now) } } };
+      return { status: 'candidate', candidate: { ...candidate, snapshot: {
+        version: 1, ...candidate.snapshot, ...(unreadableCount ? { unreadable: unreadableCount } : {}), health: await healthContext(tx, now),
+      } } };
     },
     explain: explainDeload,
     /** Nothing is left to end early once every session is done. */

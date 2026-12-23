@@ -203,6 +203,10 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Its Evidence Snapshot holds the eligible and Stalled counts, the reason and date of each Stall, N, and sleep, HRV and resting HR (7 days against the Signal Baseline, with coverage) labelled "not used in the decision".
     - Progression and Stall counting pause. Deload sessions are excluded from later progression history, and progression afterwards resumes from the pre-Deload loads.
     - There are no scheduled, periodic or user-started deloads.
+  - **Unreadable workouts** (DATA-6) never stop the review, and are never taken for missed or failed training (owner decision, 2026-12-23):
+    - A week's count lies between its readable completed sessions and those plus its unreadable ones. "Fell short" is judged on the higher figure, "exceeded" on the lower. A session stored as completed still counts when its working sets can't be read.
+    - For a Deload, a workout that can't be read, or has an unreadable set of the exercise, is left out of that exercise's history and breaks the row of sessions a Stall needs. It still counts towards the 3 sessions when that makes a Deload less likely.
+    - A proposal made anyway says in its Evidence Snapshot and explanation how many workouts couldn't be read. When only unreadable workouts prevented one, the recorded review says so.
   - Motive never swaps exercises, adds sets or changes rep ranges automatically.
 - **TRN-11** **Health Signals have no authority over training.** Sleep, HRV and resting HR never change a Recommended Set and never trigger or contribute to a training Plan Change. They appear only as context (SIG-10, COACH-2, Evidence Snapshots labelled "not used in the decision").
 - **TRN-12** The user's own edits to the Training Program or its templates take effect immediately as a Plan Version with the source *Your edit* (PLAN-5). They are not Plan Changes. Each Save in the program editor creates one Plan Version, with none if nothing changed.

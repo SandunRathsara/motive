@@ -12,6 +12,8 @@ test.each<[string, DeloadRuleInput, [stalled: number, eligible: number] | string
   ['exactly half stalled', input([exercise('A', 3, 2), exercise('B', 5)]), [1, 2]],
   ['less than half stalled', input([exercise('A', 3, 2), exercise('B', 5), exercise('C', 3)]), 'tooFewStalls'],
   ['exercises with under 3 sessions do not count', input([exercise('A', 3, 2), exercise('B', 2), exercise('C', 1)]), [1, 1]],
+  ['an exercise that may have 3 sessions, one unreadable, counts against a Deload', input([exercise('A', 3, 2), { ...exercise('B', 2), unreadable: 1 }, { ...exercise('C', 2), unreadable: 1 }]), 'tooFewStalls'],
+  ['but never towards one', input([{ ...exercise('A', 2, 2), unreadable: 1 }]), 'tooLittleHistory'],
   ['nothing has 3 sessions yet', input([exercise('A', 2), exercise('B', 0)]), 'tooLittleHistory'],
   ['an empty program history', input([]), 'tooLittleHistory'],
   ['a Stall exactly 14 days old counts', input([exercise('A', 3, 14)]), [1, 1]],

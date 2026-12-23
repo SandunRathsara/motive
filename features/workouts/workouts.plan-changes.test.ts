@@ -43,3 +43,23 @@ test('Deload lists each Stall, and Health only as context where unknown is never
   expect(explainDeload(record({ ...deload, sessions: 1 }, { kind: 'deload', direction: null }))).toMatchObject({ title: 'Deload for your next session', horizon: expect.stringContaining('the next session you start') });
   expect(explainDeload(record({ ...deload, health: null }, { kind: 'deload', direction: null })).evidence).toHaveLength(2);
 });
+
+test('snapshots stored before unreadable workouts were recorded still parse, and read as before', () => {
+  // The exact JSON shapes stored until then.
+  const storedFrequency = JSON.parse('{"version":1,"weeks":[{"weekStartDay":"2026-10-19","completed":2,"target":4},{"weekStartDay":"2026-10-26","completed":3,"target":4},{"weekStartDay":"2026-11-02","completed":0,"target":4}],"programWeeks":5,"programStartedAt":1,"proposedTarget":3}');
+  const storedDeload = JSON.parse('{"version":1,"eligibleCount":5,"stalledCount":3,"sessions":4,"exercises":[{"name":"Back Squat","kind":"failed-sets","at":1}],"health":null}');
+  expect(explainFrequency(record(frequencySnapshotSchema.parse(storedFrequency), {})).why).toBe('You finished fewer sessions than your target in each of the last 3 weeks.');
+  expect(explainDeload(record(deloadSnapshotSchema.parse(storedDeload), { kind: 'deload', direction: null })).why).toBe('3 of 5 exercises with enough history stalled in the last 14 days.');
+});
+
+test('both kinds say how many workouts couldn’t be read', () => {
+  const [first, second, third] = frequency.weeks;
+  const why = (snapshot: FrequencySnapshot) => explainFrequency(record(frequencySnapshotSchema.parse(snapshot), {})).why;
+  const one = { ...frequency, weeks: [{ ...first, unreadable: 1 }, second, third] };
+  expect(why(one)).toMatch(/ 1 workout from those weeks couldn’t be read\. Counting it wouldn’t change this\.$/);
+  expect(explainFrequency(record(one, {})).evidence[0].value).toBe('2 done, 1 unreadable, target 4');
+  expect(why({ ...one, weeks: [{ ...first, unreadable: 1 }, second, { ...third, unreadable: 1 }] })).toMatch(/ 2 workouts from those weeks couldn’t be read\. Counting them wouldn’t change this\.$/);
+  const deloadWhy = (unreadable: number) => explainDeload(record(deloadSnapshotSchema.parse({ ...deload, unreadable }), { kind: 'deload', direction: null })).why;
+  expect(deloadWhy(1)).toMatch(/ 1 workout couldn’t be read in full, so it was left out\.$/);
+  expect(deloadWhy(2)).toMatch(/ 2 workouts couldn’t be read in full, so they were left out\.$/);
+});

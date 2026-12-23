@@ -5,11 +5,13 @@ import { formatDate, formatNumber, plural } from './workouts.format';
 
 /** Evidence Snapshots and deterministic explanations of the two training kinds (TRN-10, PLAN-2). Pure. */
 const count = z.number().int().nonnegative();
+/** Absent when everything could be read, as in every snapshot stored before it existed. */
+const unreadable = z.number().int().positive().optional();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const frequencySnapshotSchema = z.object({
   version: z.literal(1),
-  weeks: z.array(z.object({ weekStartDay: day, completed: count, target: z.number().int().min(1).max(6) }).strict()).length(3),
+  weeks: z.array(z.object({ weekStartDay: day, completed: count, unreadable, target: z.number().int().min(1).max(6) }).strict()).length(3),
   /** Full closed weeks the Training Program had existed for. */
   programWeeks: count,
   programStartedAt: z.number().int(),
@@ -34,6 +36,8 @@ export const deloadSnapshotSchema = z.object({
   version: z.literal(1),
   eligibleCount: count, stalledCount: count, sessions: z.number().int().min(1).max(6),
   exercises: z.array(z.object({ name: z.string().min(1), kind: z.enum(['failed-sets', 'no-rep-gain']), at: z.number().int() }).strict()).min(1),
+  /** Workouts left out of the stall history. */
+  unreadable,
   /** Context only (TRN-11); null when Health data couldn't be read. */
   health: healthContext.nullable(),
 }).strict();
@@ -57,12 +61,14 @@ export function explainFrequency(change: PlanChangeRecord<FrequencySnapshot>): P
   const before = change.before ?? 0;
   const after = change.after ?? 0;
   const down = change.direction === 'down';
+  const unread = snapshot.weeks.reduce((sum, week) => sum + (week.unreadable ?? 0), 0);
   return {
     title: `Weekly target ${before} → ${plural(after, 'session')}`,
     beforeText: perWeek(before), afterText: perWeek(after),
-    why: `You finished ${down ? 'fewer' : 'more'} sessions than your target in each of the last 3 weeks.`,
+    why: `You finished ${down ? 'fewer' : 'more'} sessions than your target in each of the last 3 weeks.${
+      unread ? ` ${plural(unread, 'workout')} from those weeks couldn’t be read. Counting ${unread === 1 ? 'it' : 'them'} wouldn’t change this.` : ''}`,
     evidence: [
-      ...snapshot.weeks.map((week) => ({ label: weekLabel(week.weekStartDay), value: `${week.completed} done, target ${week.target}` })),
+      ...snapshot.weeks.map((week) => ({ label: weekLabel(week.weekStartDay), value: `${week.completed} done, ${week.unreadable ? `${week.unreadable} unreadable, ` : ''}target ${week.target}` })),
       { label: 'Your Training Program', value: `${plural(snapshot.programWeeks, 'full week')} old` },
     ],
     effect: `Your weekly target ${down ? 'fits how often you train' : 'catches up with how often you train'}. Your templates and their order stay the same.`,
@@ -91,11 +97,13 @@ function contextRows(health: DeloadHealthContext | null) {
 export function explainDeload(change: PlanChangeRecord<DeloadSnapshot>): PlanChangeExplanation {
   const { snapshot } = change;
   const sessions = plural(snapshot.sessions, 'session');
+  const unread = snapshot.unreadable ?? 0;
   const next = snapshot.sessions === 1 ? 'session' : sessions;
   return {
     title: `Deload for your next ${next}`,
     beforeText: 'All working sets', afterText: `Half the working sets, for ${sessions}`,
-    why: `${snapshot.stalledCount} of ${plural(snapshot.eligibleCount, 'exercise')} with enough history stalled in the last 14 days.`,
+    why: `${snapshot.stalledCount} of ${plural(snapshot.eligibleCount, 'exercise')} with enough history stalled in the last 14 days.${
+      unread ? ` ${plural(unread, 'workout')} couldn’t be read in full, so ${unread === 1 ? 'it was' : 'they were'} left out.` : ''}`,
     evidence: [
       ...snapshot.exercises.map((exercise) => ({ label: exercise.name, value: `${stallText[exercise.kind]}, ${formatDate(exercise.at)}` })),
       ...contextRows(snapshot.health),

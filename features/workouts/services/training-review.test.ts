@@ -66,15 +66,61 @@ test('Frequency Change down is proposed once per closed week, with 3 weeks of ev
   expect(await reviews()).toHaveLength(2);
 });
 
+const damageSession = (id: string) => db.run("UPDATE workout_session SET prescription_json = '{}' WHERE id = ?", [id]);
+/** All of a workout's sets of one exercise, or of every exercise. */
+const damageSets = (id: string, templateExerciseId = '%') => db.run("UPDATE set_entry SET exercise_id = '' WHERE session_id = ? AND template_exercise_id LIKE ?", [id, templateExerciseId]);
+const outcomeOf = async (kind: string) => (await reviews()).flatMap((entry) => (entry as unknown as { outcomes: { kind: string }[] }).outcomes).filter((outcome) => outcome.kind === kind);
+
 test.each([
-  ['session', 'UPDATE workout_session SET prescription_json = \'{}\' WHERE id = ?', (id: string) => id],
-  ['set', 'UPDATE set_entry SET exercise_id = \'\' WHERE id = ?', (id: string) => `${id}-${starterSessionTemplate.exercises[0].id}-0`],
-])('an unreadable %s is not a missed one: nothing is proposed from a count that leaves it out', async (_, damage, rowId) => {
-  await gainingWeeks(2);
-  await db.run(damage, [rowId(`s-${monday(1) + 60 * minute}`)]);
-  await expect(review.runIfDue(now)).rejects.toMatchObject({ code: 'invalidRows' });
+  ['session', damageSession, 'unreadableWorkouts'],
+  // Its stored `completed` still tells that it was done.
+  ['workout’s sets', damageSets, 'onTarget'],
+])('an unreadable %s is not a missed one: nothing is proposed from a count that leaves it out, and the review is recorded', async (_, damage, reason) => {
+  await db.transaction((tx) => backdateStartingPlanIn(tx, monday(3), { weeklySessionTarget: 2 }));
+  // On target in the last week only, and that week holds the damage.
+  let step = 0;
+  for (const at of [monday(3), monday(2), monday(1), monday(1) + day]) await gaining(at + 60 * minute, step++);
+  await damage(`s-${monday(1) + 60 * minute}`);
+  await review.runIfDue(now);
+  await review.runIfDue(now + minute);
   expect(await change(1)).toBeUndefined();
-  expect(await reviews()).toEqual([]);
+  expect(await reviews()).toHaveLength(1);
+  expect(await outcomeOf('frequency')).toEqual([{ kind: 'frequency', outcome: 'noFire', reason }]);
+});
+
+test('a finished workout marked not completed by an edit, with only unreadable sets left, may still have counted', async () => {
+  await db.transaction((tx) => backdateStartingPlanIn(tx, monday(3), { weeklySessionTarget: 1 }));
+  await gaining(monday(1) + 60 * minute, 0);
+  const id = `s-${monday(1) + 60 * minute}`;
+  await damageSets(id);
+  await db.run('UPDATE workout_session SET completed = 0 WHERE id = ?', [id]);
+  const evaluation = await db.transaction((tx) => review.kinds[1].evaluate(tx, now));
+  expect(evaluation).toEqual({ status: 'noFire', reason: 'onTarget' });
+  await db.transaction((tx) => backdateStartingPlanIn(tx, monday(3), { weeklySessionTarget: 2 }));
+  await gaining(monday(1) + day, 1);
+  expect(await db.transaction((tx) => review.kinds[1].evaluate(tx, now))).toEqual({ status: 'noFire', reason: 'unreadableWorkouts' });
+});
+
+test('a proposal that holds either way is made, and says a workout couldn’t be read', async () => {
+  await gainingWeeks(2);
+  await damageSession(`s-${monday(1) + 60 * minute}`);
+  await review.runIfDue(now);
+  const proposed = await change(1);
+  expect(proposed).toMatchObject({ changeKind: 'frequency', state: 'proposed', after: 3 });
+  expect((proposed.snapshot as { weeks: unknown[] }).weeks).toEqual([
+    { weekStartDay: '2026-11-16', completed: 2, target: 4 }, { weekStartDay: '2026-11-23', completed: 2, target: 4 },
+    { weekStartDay: '2026-11-30', completed: 1, unreadable: 1, target: 4 },
+  ]);
+  expect(await reviews()).toHaveLength(1);
+});
+
+test('a workout whose own date is damaged may belong to any week', async () => {
+  await gainingWeeks(3);
+  await damageSession(`s-${monday(1) + 60 * minute}`);
+  await db.run('UPDATE workout_session SET started_at = -1 WHERE id = ?', [`s-${monday(1) + 60 * minute}`]);
+  await review.runIfDue(now);
+  expect(await change(1)).toBeUndefined();
+  expect(await outcomeOf('frequency')).toEqual([{ kind: 'frequency', outcome: 'noFire', reason: 'unreadableWorkouts' }]);
 });
 
 test('skipped weeks are not replayed: one review covers the week that closed last', async () => {
@@ -101,6 +147,14 @@ test('a failed review leaves nothing behind and runs again at the next open', as
   await db.exec('DROP TRIGGER block');
   await review.runIfDue(now);
   expect(await change(1)).toMatchObject({ state: 'proposed' });
+});
+
+test('a workout with an unreadable set is not a Stall for the reps that set held', async () => {
+  // One rep more in the last workout; without its first sets it reads as fewer reps than before.
+  for (const [week, extra] of [[3, 1], [2, 1], [1, 2]]) await session(monday(week) + day, 0, ({ repRange }) => repRange.min + extra);
+  await db.run("UPDATE set_entry SET exercise_id = '' WHERE session_id = ? AND set_index = 0", [`s-${monday(1) + day}`]);
+  await review.runIfDue(now);
+  expect(await outcomeOf('deload')).toEqual([{ kind: 'deload', outcome: 'noFire', reason: 'unreadableWorkouts' }]);
 });
 
 describe('Deload', () => {
@@ -147,6 +201,39 @@ describe('Deload', () => {
     const service = createWorkoutService({ connection: db, now: () => now + 2 * day, newId: counterIds(), offsetAt: utcOffset, recordMetric: async () => {}, healthWorkouts: async () => [] });
     expect(await service.startSession(starterSessionTemplate.id)).toMatchObject({ deload: false });
     expect((await createPlanRepository(db).listVersions()).rows[0]).toMatchObject({ source: 'Revert', sourceRef: 1, snapshot: { deload: null } });
+  });
+
+  const middle = `s-${monday(2) + 3 * day}`;
+  const evaluateDeloadNow = () => db.transaction((tx) => review.kinds[0].evaluate(tx, now));
+
+  test.each([
+    ['a whole workout', 'unreadableWorkouts', () => damageSession(middle)],
+    ['a workout’s sets', 'unreadableWorkouts', () => damageSets(middle)],
+    ['one set of each exercise', 'tooFewStalls', () => db.run("UPDATE set_entry SET exercise_id = '' WHERE session_id = ? AND set_index = 0", [middle])],
+    ['a set that lost its exercise', 'unreadableWorkouts', () => db.run("UPDATE set_entry SET template_exercise_id = '' WHERE id = (SELECT min(id) FROM set_entry WHERE session_id = ?)", [middle])],
+  ])('no Stall is read across %s that can’t be read, and the review is recorded', async (_, reason, damage) => {
+    // Three flat sessions are left without the damaged one: in a row only if it is ignored.
+    await flat(monday(1) + 4 * day);
+    await damage();
+    await review.runIfDue(now);
+    expect(await outcomeOf('deload')).toEqual([{ kind: 'deload', outcome: 'noFire', reason }]);
+    expect((await planExportSection.read(db)).records).not.toContainEqual(expect.objectContaining({ kind: 'planChange', changeKind: 'deload' }));
+    expect(await reviews()).toHaveLength(1);
+  });
+
+  test('exercises whose history got shorter by the damage still count against a Deload', async () => {
+    // Without them the one exercise left would be all of those with enough history, and stalled.
+    for (const { id } of starterSessionTemplate.exercises.slice(1)) await damageSets(`s-${monday(1) + 3 * day}`, id);
+    expect(await evaluateDeloadNow()).toEqual({ status: 'noFire', reason: 'unreadableWorkouts' });
+  });
+
+  test('Stalls that hold without the damaged workout still propose, and say what was left out', async () => {
+    await gaining(monday(3) + day, 0);
+    await damageSession(`s-${monday(3) + day}`);
+    await review.runIfDue(now);
+    const { snapshot } = await change(1);
+    expect(snapshot).toMatchObject({ stalledCount: 5, eligibleCount: 5, unreadable: 1 });
+    expect(review.kinds[0].snapshotSchema.safeParse(snapshot).success).toBe(true);
   });
 
   test('extreme Health Signals change nothing but the labelled context (TRN-11)', async () => {
