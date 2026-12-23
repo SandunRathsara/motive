@@ -74,6 +74,11 @@ test.each([
   expect(loggedDayContent(status, mark).actions.map(({ label }) => label)).toEqual(labels);
 });
 
+test.each(['logged', 'noEntries', 'probablyIncomplete'] as const)('today is never a Logged Day yet (%s)', (status) => {
+  expect(loggedDayContent(status, null, true)).toMatchObject({ statusText: 'Not a Logged Day yet', actions: [{ label: 'Mark not fully logged' }] });
+  expect(loggedDayContent('pendingReview', null, true).statusText).toBe('Meal to review');
+});
+
 test('the kcal explanation is built from the frozen snapshot, with one sentence per flag', () => {
   const plain = explainKcalChange({ snapshot });
   expect(plain).toMatchObject({ title: 'kcal target 2,250 → 2,050', beforeText: '2,250 kcal', afterText: '2,050 kcal', horizon: 'Judged at the next review in 7 days.' });

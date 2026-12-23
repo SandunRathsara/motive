@@ -45,10 +45,12 @@ export function useFoodCapture({ onSent, onDiscarded }: {
     const status = await readConsent();
     const draft = await send({ activeInputMs: elapsed(), consent: status === 'granted' });
     unsent.current = null;
+    // Closed while saving: opening the meal now would replace whatever screen is showing.
+    if (left.current) return;
     // The meal is saved by now, so a failed read here must not look like a failed save.
     const askConsent = status === 'termsChanged' ? askAboutNewTerms()
       : status === 'notAsked' && await foodService.isFirstAwaitingConsent(draft.id).catch(() => false);
-    onSent(draft.id, askConsent);
+    if (!left.current) onSent(draft.id, askConsent);
   };
   const work = useMutation({ mutationKey: ['food', 'capture'], mutationFn: (run: () => Promise<void>) => run() });
   const { mutate, isPending } = work;

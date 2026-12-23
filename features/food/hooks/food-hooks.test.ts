@@ -120,6 +120,17 @@ describe('useFoodCapture', () => {
     await waitFor(() => expect(service.submitPhoto).toHaveBeenCalledTimes(1));
   });
 
+  test('a sentence still being saved when the screen closes opens nothing', async () => {
+    let save: (draft: ReturnType<typeof foodDraft>) => void = () => undefined;
+    service.captureSentence.mockReturnValue(new Promise((resolve) => { save = resolve; }));
+    const { result, unmount, onSent } = await setup();
+    await act(async () => { result.current.actions.submit('rice'); });
+    await waitFor(() => expect(service.captureSentence).toHaveBeenCalledTimes(1));
+    await unmount();
+    await act(async () => { save(foodDraft()); });
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
   test('a cancelled picker leaves nothing behind', async () => {
     jest.mocked(photos.choosePhoto).mockResolvedValue(null);
     const { result } = await setup();

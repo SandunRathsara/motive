@@ -135,6 +135,18 @@ describe('queue contract', () => {
     expect(stored?.fragments).toMatchObject([{ text: 'the usual' }]);
   });
 
+  test('Retry on a draft that is already queued or being sent changes nothing and wakes the queue', async () => {
+    await repo().insertDraft(foodDraft({ state: 'queued', attempts: 1 }));
+    await repo().insertDraft(foodDraft({ id: 'd2', state: 'inFlight' }));
+    const food = service();
+    for (const id of ['d1', 'd2']) {
+      const before = await repo().getDraft(id);
+      await food.retry(id);
+      expect(await repo().getDraft(id)).toEqual(before);
+      expect(committed).toHaveBeenLastCalledWith({ ownerId: id, effects: ['wakeQueue'] });
+    }
+  });
+
   test('a draft never counts, and a discarded one is no longer pending', async () => {
     await reviewReady();
     const food = service();
@@ -290,6 +302,8 @@ describe('launch recovery', () => {
     await Promise.all([food.recover(async () => true), food.recover(async () => true)]);
     expect((await repo().listDrafts()).rows.map(({ id, state, textChecked }) => [id, state, textChecked])).toEqual([['kept', 'queued', true], ['text', 'queued', true]]);
     expect([...photoFiles]).toEqual(['kept.jpg']);
+    // Its Send never landed, so its input time must stay out of the medians.
+    expect(await repo().getDraft('kept')).toMatchObject({ resumed: true });
     expect(checkText).toHaveBeenCalledTimes(1);
     expect(food.isClear()).toBe(false);
     await food.reset();
