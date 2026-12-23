@@ -17,6 +17,7 @@ export interface ExerciseHistoryContent {
     /** "80 × 9, 80 × 9, 80 × 8". */
     setsText: string;
     warmupText: string | null;
+    deload: boolean;
   }[];
 }
 
@@ -37,6 +38,7 @@ export function buildExerciseHistory(
       return {
         sessionId: session.id, templateName: session.prescription.templateName, dateText: formatDate(session.startedAt, offsetAt),
         setsText: working.length ? join(working) : 'Warmups only', warmupText: warmups.length ? `Warmup ${join(warmups)}` : null,
+        deload: session.deload,
       };
     }),
   };

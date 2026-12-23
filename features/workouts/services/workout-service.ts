@@ -10,10 +10,13 @@ import {
   isBodyweight, progressionHistory, progressionPrescription, toNextTimeOutcome, type SessionWithSets,
 } from '../workouts.history';
 import { linkWorkouts, type WorkoutLinking } from '../workouts.linking';
+import { deloadPrescription } from '../workouts.deload';
 import { computeProgression, type ProgressionResult } from '../workouts.progression';
-import { completedCountsByWeek, completedInWeek, nextTemplate, trainingWeekBounds, type TrainingWeek } from '../workouts.schedule';
+import { closedTrainingWeeks, completedCountsByWeek, completedInWeek, nextTemplate, trainingWeekBounds } from '../workouts.schedule';
 import type { SetEntry, SetType, SessionTemplate, TemplateExercise, TrainingProgram, WorkoutSession } from '../workouts.schemas';
 import { compareWithPrevious, nextTimeLine, previousCompletedSession, summarizeSession, type NextTimeOutcome, type SessionComparison, type SessionSummary } from '../workouts.summary';
+import { activeDeload, completeDeloadIfDone } from './deload-state';
+import { loadSessions, stallHistoryOf } from './session-reads';
 import { createWorkoutRepository, inWorkoutTransaction, type WorkoutRepository } from './workout-repository';
 
 const DAY = 86_400_000;
@@ -100,14 +103,6 @@ async function readPlan(connection?: SqlConnection): Promise<ProgramState> {
   } catch (error) { return fromPlanError(error); }
 }
 
-async function loadSessions(repository: WorkoutRepository): Promise<SessionWithSets[]> {
-  const sessions = await repository.listSessions({ order: 'asc' });
-  const sets = await repository.listSets();
-  const bySession = new Map<string, SetEntry[]>();
-  for (const set of sets.rows) bySession.set(set.sessionId, [...(bySession.get(set.sessionId) ?? []), set]);
-  return sessions.rows.map((session) => ({ ...session, sets: (bySession.get(session.id) ?? []).sort((a, b) => a.index - b.index || a.committedAt - b.committedAt) }));
-}
-
 function templateExerciseOf(session: WorkoutSession, templateExerciseId: string): TemplateExercise {
   const found = session.prescription.exercises.find((exercise) => exercise.id === templateExerciseId);
   if (!found) throw new WorkoutsError('invalidState');
@@ -172,14 +167,21 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
     for (const cached of (await r.listProgression()).rows) if (!known.has(cached.templateExerciseId)) await r.deleteProgression(cached.templateExerciseId);
   }
 
-  /** After a change to a finished session: refresh `completed`, then the progression cache. */
+  /** After sessions changed: the progression cache, and the end of a running Deload once its sessions are done (TRN-10). */
+  async function refreshTraining(r: WorkoutRepository, tx: SqlConnection) {
+    const { state } = await readPlan(tx);
+    await recomputeProgression(r, state.trainingProgram);
+    await completeDeloadIfDone(r, tx, state, now());
+  }
+
+  /** After a change to a finished session: refresh `completed`, then everything derived from history. */
   async function settle(r: WorkoutRepository, tx: SqlConnection, sessionId: string) {
     const session = await r.getSession(sessionId);
     if (!session || session.endedAt === null) return;
     const sets = (await r.listSets({ sessionId })).rows;
     const completed = sets.some((set) => set.type === 'working');
     if (completed !== session.completed) await r.updateSession(sessionId, { completed });
-    await recomputeProgression(r, (await readPlan(tx)).state.trainingProgram);
+    await refreshTraining(r, tx);
   }
 
   async function reindex(r: WorkoutRepository, sessionId: string, templateExerciseId: string) {
@@ -206,17 +208,19 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
 
   // ---- Commands ----
 
+  /** The option is a test seam: in the app only an active Deload makes a Deload session (TRN-10). */
   async function startSession(templateId: string, startOptions: { deload?: boolean } = {}): Promise<WorkoutSession> {
     return atomically(async (r, tx) => {
-      const template = (await readPlan(tx)).state.trainingProgram.rotation.find((candidate) => candidate.id === templateId);
+      const { state } = await readPlan(tx);
+      const template = state.trainingProgram.rotation.find((candidate) => candidate.id === templateId);
       if (!template) throw new WorkoutsError('notFound');
-      const deload = startOptions.deload === true;
+      const deload = startOptions.deload === true || await activeDeload(tx, state) !== null;
       const session: WorkoutSession = {
         id: newId(), templateId, startedAt: now(), endedAt: null, completed: false, deload,
         // Frozen here (PLAN-7, D7). A Deload keeps loads and halves working sets, rounded up (TRN-10).
         prescription: {
           templateName: template.name,
-          exercises: template.exercises.map((exercise) => (deload ? { ...exercise, workingSets: Math.ceil(exercise.workingSets / 2) } : exercise)),
+          exercises: deload ? deloadPrescription(template.exercises) : template.exercises,
         },
       };
       await r.insertSession(session);
@@ -273,7 +277,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       if (session.endedAt !== null) throw new WorkoutsError('invalidState');
       const sets = (await r.listSets({ sessionId })).rows;
       const finished = await r.updateSession(sessionId, { endedAt: Math.max(now(), session.startedAt), completed: sets.some((set) => set.type === 'working') });
-      await recomputeProgression(r, (await readPlan(tx)).state.trainingProgram);
+      await refreshTraining(r, tx);
       return finished;
     });
   }
@@ -284,7 +288,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       if (!session) throw new WorkoutsError('notFound');
       const sets = (await r.listSets({ sessionId })).rows;
       await r.deleteSession(sessionId);
-      if (session.endedAt !== null) await recomputeProgression(r, (await readPlan(tx)).state.trainingProgram);
+      if (session.endedAt !== null) await refreshTraining(r, tx);
       return { undo: { kind: 'restoreSession', session, sets } as UndoToken };
     });
   }
@@ -302,7 +306,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
           if (await r.getSession(token.session.id)) return;
           await r.insertSession(token.session);
           for (const set of token.sets) await r.insertSet(set);
-          if (token.session.endedAt !== null) await recomputeProgression(r, (await readPlan(tx)).state.trainingProgram);
+          if (token.session.endedAt !== null) await refreshTraining(r, tx);
       }
     });
   }
@@ -433,29 +437,14 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
   async function closedWeekCounts(at = now()): Promise<{ weekStartDay: string; completed: number }[]> {
     const sessions = await loadSessions(repository());
     const counts = completedCountsByWeek(sessions, offsetAt);
-    const current = trainingWeekBounds(at, offsetAt);
-    const weeks: { weekStartDay: string; completed: number }[] = [];
-    let week: TrainingWeek = trainingWeekBounds(await programCreatedAt(), offsetAt);
-    while (week.startMs < current.startMs) {
-      weeks.push({ weekStartDay: week.startDay, completed: counts[week.startDay] ?? 0 });
-      week = trainingWeekBounds(week.endMs, offsetAt);
-    }
-    return weeks;
+    return closedTrainingWeeks(await programCreatedAt(), at, offsetAt)
+      .map((week) => ({ weekStartDay: week.startDay, completed: counts[week.startDay] ?? 0 }));
   }
 
   /** Dated Stall events and non-Deload history size per Template Exercise of the current program (slice 6). */
   async function stallHistory() {
     const plan = await readPlan(options.connection);
-    const all = await loadSessions(repository());
-    const endedAt = new Map(all.map((session) => [session.id, session.endedAt]));
-    return plan.state.trainingProgram.rotation.flatMap((template) => template.exercises.map((exercise) => {
-      const result = computeProgression(progressionPrescription(exercise), progressionHistory(all, exercise.id));
-      return {
-        templateExerciseId: exercise.id, exerciseId: exercise.exerciseId, templateId: template.id,
-        sessionCount: result.sessionCount,
-        stalls: result.stall.events.map((event) => ({ sessionId: event.sessionId, kind: event.kind, at: endedAt.get(event.sessionId) ?? 0 })),
-      };
-    }));
+    return stallHistoryOf(plan.state.trainingProgram, await loadSessions(repository()));
   }
 
   /** Sessions started in the 7 days up to `at`, for the Coaching Context (slice 11). */
@@ -471,9 +460,6 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
     return { from, to: at, completedSessions: sessions.filter((session) => session.completed).length, ...total, sessions: perSession };
   }
 
-  /** Starts a Deload session: same recommended loads, working sets halved per exercise (rounded up); excluded from progression (slice 6). */
-  const startDeloadSession = (templateId: string) => startSession(templateId, { deload: true });
-
   /** Fires when the user edits the weekly target, for Plan Change supersession (PLAN-3). */
   function onWeeklyTargetEdited(listener: (event: { from: number | null; to: number; versionNumber: number }) => void): () => void {
     return planStore.subscribe((result) => {
@@ -483,7 +469,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
   }
 
   return {
-    startSession, startDeloadSession, logSet, editSet, deleteSet, finishSession, deleteSession, undo, saveProgram,
+    startSession, logSet, editSet, deleteSet, finishSession, deleteSession, undo, saveProgram,
     readProgram, readToday, readOverview, readSession, readSummary, readExerciseHistory,
     programCreatedAt, closedWeekCounts, stallHistory, lastSevenDays, onWeeklyTargetEdited,
   };

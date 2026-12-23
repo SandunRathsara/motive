@@ -22,6 +22,8 @@ export interface SessionSummaryContent {
   /** The one deterministic "next time" line (TRN-8). */
   nextTimeLine: string | null;
   linkedWorkoutText: string | null;
+  /** Lighter on purpose (TRN-10): shown with a badge. */
+  deload: boolean;
   /** Whether it counts toward the weekly target. */
   counts: boolean;
   countsText: string;
@@ -60,7 +62,7 @@ export function buildSessionSummary(input: {
     })),
     comparison: comparisonView, nextTimeLine: input.nextTimeLine,
     linkedWorkoutText: input.linkedWorkout ? linkedWorkoutText(input.linkedWorkout) : null,
-    counts: session.completed,
+    deload: session.deload, counts: session.completed,
     countsText: session.completed ? 'Counts toward your weekly target' : 'No working sets, so this session does not count',
   };
 }

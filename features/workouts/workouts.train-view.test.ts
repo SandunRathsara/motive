@@ -27,8 +27,8 @@ describe('Train (S2)', () => {
       { id: 'upper', name: 'Upper', summaryText: '1 exercise · 3 sets', lastDoneText: 'Not done yet', isNext: true },
     ]);
     expect(content.recentSessions).toEqual([
-      { sessionId: 's2', templateName: 'Full Body', dateText: 'Mon 9 Nov', summaryText: '2 sets · 2,000 kg', statusText: 'Finished', counts: true, linkedWorkoutText: 'Linked: Traditional strength training · 45 min' },
-      { sessionId: 's1', templateName: 'Full Body', dateText: 'Mon 2 Nov', summaryText: 'No working sets', statusText: 'Not counted', counts: false, linkedWorkoutText: null },
+      { sessionId: 's2', templateName: 'Full Body', dateText: 'Mon 9 Nov', summaryText: '2 sets · 2,000 kg', statusText: 'Finished', counts: true, linkedWorkoutText: 'Linked: Traditional strength training · 45 min', deload: false },
+      { sessionId: 's1', templateName: 'Full Body', dateText: 'Mon 2 Nov', summaryText: 'No working sets', statusText: 'Not counted', counts: false, linkedWorkoutText: null, deload: false },
     ]);
     expect(content.otherActivity).toEqual([{ id: 'w2', title: 'Running', timeText: 'Tue 10 Nov, 07:30', durationText: '30 min' }]);
   });

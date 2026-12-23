@@ -27,7 +27,7 @@ test('exports sessions, sets and the progression cache in canonical form, counti
       { kind: 'set', id: 'b', sessionId: 's1', templateExerciseId: 'te1', exerciseId: 'bench-press', index: 1, type: 'warmup', loadKg: null, reps: 5, committedAt: toIsoWithOffset(1_700_000_200_000), editedAt: toIsoWithOffset(1_700_000_300_000) },
       { kind: 'progression', templateExerciseId: 'te1', recommendedSets: [{ index: 0, loadKg: 82.5, reps: 8 }], stallCounters: { sessions: 1 }, sourceSessionIds: ['s1'], updatedAt: toIsoWithOffset(1_700_000_950_000) },
     ]);
-    expect(trainingLogExportSection).toMatchObject({ key: 'trainingLog', owner: 'workouts', tables: ['workout_session', 'set_entry', 'progression_cache'] });
+    expect(trainingLogExportSection).toMatchObject({ key: 'trainingLog', owner: 'workouts', tables: ['workout_session', 'set_entry', 'progression_cache', 'training_review', 'deload_completion'] });
   } finally { await db.close(); }
 });
 

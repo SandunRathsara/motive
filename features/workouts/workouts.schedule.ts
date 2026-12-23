@@ -58,6 +58,14 @@ export function trainingWeekBounds(instant: number, offsetAt: OffsetAt = deviceO
   };
 }
 
+/** Closed training weeks from the one containing `from` up to, not including, the week of `now`; oldest first. */
+export function closedTrainingWeeks(from: number, now: number, offsetAt: OffsetAt = deviceOffset): TrainingWeek[] {
+  const current = trainingWeekBounds(now, offsetAt);
+  const weeks: TrainingWeek[] = [];
+  for (let week = trainingWeekBounds(from, offsetAt); week.startMs < current.startMs; week = trainingWeekBounds(week.endMs, offsetAt)) weeks.push(week);
+  return weeks;
+}
+
 /** D4: a session belongs to the day and training week of its start. */
 export function sessionAttribution(session: Pick<ScheduleSession, 'startedAt'>, offsetAt: OffsetAt = deviceOffset) {
   const day = dayKey(session.startedAt, offsetAt);

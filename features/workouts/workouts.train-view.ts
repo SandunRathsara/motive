@@ -27,6 +27,7 @@ export interface RecentSessionViewModel {
   counts: boolean;
   /** "Linked: Traditional strength training · 52 min" (context only, SIG-9). */
   linkedWorkoutText: string | null;
+  deload: boolean;
 }
 
 export interface OtherActivityViewModel {
@@ -97,7 +98,7 @@ export function buildTrainingWeek(input: OverviewInput, offsetAt: OffsetAt = dev
       sessionId: session.id, templateName: session.prescription.templateName, dateText: formatDate(session.startedAt, offsetAt),
       summaryText: working === 0 ? 'No working sets' : `${plural(working, 'set')}${volume > 0 ? ` · ${formatKg(volume)}` : ''}`,
       statusText: session.endedAt === null ? 'In progress' : session.completed ? 'Finished' : 'Not counted',
-      counts: session.completed,
+      counts: session.completed, deload: session.deload,
       linkedWorkoutText: linked ? linkedWorkoutText(linked) : null,
     };
   });
