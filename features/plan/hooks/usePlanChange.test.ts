@@ -41,6 +41,8 @@ test('a failed Not now keeps the proposal and says it was not saved', async () =
   await act(() => { result.current.actions.notNow(1); });
   await waitFor(() => expect(result.current.actions.failure).toEqual({ number: 1, text: 'Not saved. Nothing was changed. Try again.' }));
   expect(result.current.card?.number).toBe(1);
+  await act(() => { result.current.actions.clearFailure(); });
+  await waitFor(() => expect(result.current.actions.failure).toBeNull());
 });
 
 test('the explanation: missing, unreadable and ready are told apart', async () => {

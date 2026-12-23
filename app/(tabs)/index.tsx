@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useCallback } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { TodayTemplate } from '@/components/templates/TodayTemplate';
 import { TodayTrendLine } from '@/components/organisms/TodayTrendLine';
 import { useTodayTrendLine } from '@/features/health';
@@ -24,6 +25,9 @@ export default function TodayRoute() {
   const nutrition = useNutritionStatus();
   const recommendation = useRecommendation();
   const planActions = usePlanChangeActions();
+  // Today stays mounted, and the change may be settled on another screen, so a failure is only shown until it is left.
+  const { clearFailure, failure } = planActions;
+  useFocusEffect(useCallback(() => clearFailure, [clearFailure]));
   const dataCards = useDataCards();
   const intake = useTodayIntake();
   const addFood = () => router.push('/food/add');
@@ -36,8 +40,12 @@ export default function TodayRoute() {
     onOpenSettings={() => router.push('/settings')}
     onEditKcal={() => router.push('/expenditure')}
     onOpenPlan={() => router.push('/plan')}
-    recommendation={recommendation && <RecommendationCard model={recommendation} actions={planActions}
-      onWhy={(number) => router.push({ pathname: '/plan/[number]', params: { number: String(number) } })} />}
+    recommendation={<>
+      {/* A refused Apply takes its card away or replaces it, so the reason is told here instead. */}
+      <InlineNotice text={failure && failure.number !== recommendation?.number ? failure.text : undefined} error />
+      {recommendation && <RecommendationCard model={recommendation} actions={planActions}
+        onWhy={(number) => router.push({ pathname: '/plan/[number]', params: { number: String(number) } })} />}
+    </>}
     onEditProtein={() => router.push({ pathname: '/settings/target', params: { field: 'protein' } })}
     dataCards={<TodayDataCards model={dataCards} />}
     intake={<TodayIntake model={intake} onOpenKcal={() => router.push('/expenditure')} onOpenFuel={openFuel}

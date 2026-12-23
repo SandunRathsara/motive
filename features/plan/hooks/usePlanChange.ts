@@ -54,9 +54,9 @@ export interface PlanChangeActions {
 }
 
 /** Apply, Not now and Revert. The screen changes only after the commit, when every read is refreshed. */
-export function usePlanChangeActions(): PlanChangeActions {
+export function usePlanChangeActions(): PlanChangeActions & { clearFailure: () => void } {
   const client = useQueryClient();
-  const { mutate, isPending, error, variables } = useMutation({
+  const { mutate, reset, isPending, error, variables } = useMutation({
     mutationKey: planKeys.resolveChange,
     mutationFn: ({ action, number }: { action: 'apply' | 'notNow' | 'revert'; number: number }) => planChangeService[action](number),
     // Also after a refusal: the change on screen was no longer current.
@@ -64,5 +64,5 @@ export function usePlanChangeActions(): PlanChangeActions {
   });
   const run = useCallback((action: 'apply' | 'notNow' | 'revert') => (number: number) => mutate({ action, number }), [mutate]);
   const text = planChangeErrorText(error);
-  return { apply: run('apply'), notNow: run('notNow'), revert: run('revert'), busy: isPending, failure: text && variables ? { number: variables.number, text } : null };
+  return { apply: run('apply'), notNow: run('notNow'), revert: run('revert'), busy: isPending, failure: text && variables ? { number: variables.number, text } : null, clearFailure: reset };
 }
