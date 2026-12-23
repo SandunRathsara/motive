@@ -51,10 +51,15 @@ const dayTexts: Record<DayStatus, [string, string]> = {
 const markIncomplete: LoggedDayAction = { mark: 'notFullyLogged', label: 'Mark not fully logged' };
 /** Today is never a Logged Day yet (NUT-5). A mark, a pending meal and an unknown kcal still show as themselves. */
 const openDayTexts: [string, string] = ['Not a Logged Day yet', 'Today can count once it’s over, at 04:00.'];
-export function loggedDayContent(dayStatus: DayStatus, mark: LoggedDayMarkValue | null, isToday = false): LoggedDayContent {
+/** `also` holds the day's further reasons, shown after the first (NUT-5). */
+export function loggedDayContent(
+  dayStatus: DayStatus, mark: LoggedDayMarkValue | null, isToday = false, also: readonly ExcludedDayStatus[] = [],
+): LoggedDayContent {
   const open = isToday && (dayStatus === 'logged' || dayStatus === 'noEntries' || dayStatus === 'probablyIncomplete');
   const status = open ? 'open' : dayStatus;
-  const [statusText, detail] = status === 'open' ? openDayTexts : dayTexts[status];
+  const texts = [status === 'open' ? openDayTexts : dayTexts[status], ...also.map((reason) => dayTexts[reason])];
+  const statusText = texts.map(([title]) => title).join(' · ');
+  const detail = texts.map(([, text]) => text).join(' ');
   const actions: LoggedDayAction[] = mark === 'notFullyLogged' ? [{ mark: null, label: 'Undo not fully logged' }]
     : mark === 'confirmedComplete' ? [{ mark: null, label: 'Undo confirmed complete' }, markIncomplete]
       : status === 'probablyIncomplete' ? [{ mark: 'confirmedComplete', label: 'Confirm day complete' }, markIncomplete]

@@ -24,7 +24,7 @@ export function createNutritionReads(options: { connection?: SqlExecutor; now?: 
     loggedDay: (day: string): Promise<LoggedDayContent> => withContext(async (context) => {
       const [entry] = await context.readDays({ from: day, to: day });
       if (!entry) throw new NutritionReviewError('readFailed');
-      return loggedDayContent(entry.status, entry.mark, day === context.today);
+      return loggedDayContent(entry.status, entry.mark, day === context.today, entry.reasons.slice(1));
     }),
     setMark: (day: string, mark: LoggedDayMarkValue | null) => createNutritionRepository(options.connection).setMark(day, mark, now()),
     status: (): Promise<NutritionStatusContent> => withContext(({ underFloor, floor, selection, reviews, previousEstimate }) => {

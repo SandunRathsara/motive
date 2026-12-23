@@ -32,16 +32,22 @@ export type LoggedDayMarkValue = typeof loggedDayMarks[number];
 export const excludedDayStatuses = ['noEntries', 'notFullyLogged', 'pendingReview', 'unknownKcal', 'probablyIncomplete'] as const;
 export type ExcludedDayStatus = typeof excludedDayStatuses[number];
 export type DayStatus = 'logged' | ExcludedDayStatus;
-export interface ClassifiedDay { day: string; status: DayStatus; kcal: number }
+/** `reasons` is empty for a Logged Day; otherwise its first entry is the status. */
+export interface ClassifiedDay { day: string; status: DayStatus; reasons: readonly ExcludedDayStatus[]; kcal: number }
 
-/** Confirming a day complete only answers the 50% check: it never overrides a pending draft or an unknown kcal. */
-export function classifyDay(intake: DayIntake, mark: LoggedDayMarkValue | null, targetKcal: number): DayStatus {
-  if (mark === 'notFullyLogged') return 'notFullyLogged';
-  if (intake.pendingDraftCount > 0) return 'pendingReview';
-  if (intake.entryCount === 0) return 'noEntries';
-  if (intake.totals.kcal.unknownCount > 0) return 'unknownKcal';
-  if (mark !== 'confirmedComplete' && intake.totals.kcal.known < targetKcal / 2) return 'probablyIncomplete';
-  return 'logged';
+/**
+ * Every reason a day is left out: clearing one must not hide the next. The mark, a pending draft and an unknown kcal
+ * can hold together. An empty or light day is only a reason by itself, since each of those already explains low intake.
+ * Confirming a day complete only answers the 50% check: it never overrides a pending draft or an unknown kcal.
+ */
+export function classifyDay(intake: DayIntake, mark: LoggedDayMarkValue | null, targetKcal: number): Pick<ClassifiedDay, 'status' | 'reasons'> {
+  const reasons: ExcludedDayStatus[] = [];
+  if (mark === 'notFullyLogged') reasons.push('notFullyLogged');
+  if (intake.pendingDraftCount > 0) reasons.push('pendingReview');
+  if (intake.totals.kcal.unknownCount > 0) reasons.push('unknownKcal');
+  if (!reasons.length && intake.entryCount === 0) reasons.push('noEntries');
+  if (!reasons.length && mark !== 'confirmedComplete' && intake.totals.kcal.known < targetKcal / 2) reasons.push('probablyIncomplete');
+  return { status: reasons[0] ?? 'logged', reasons };
 }
 
 const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -54,6 +60,7 @@ export interface WindowEvidence {
   weighIns: number;
   firstWeekWeighIns: number;
   lastWeekWeighIns: number;
+  /** Days per reason. A day with two reasons is in both, so these can add up to more than the days left out. */
   excluded: Record<ExcludedDayStatus, number>;
 }
 export type ExpenditureEstimate = WindowEvidence & (
@@ -89,7 +96,7 @@ export function expenditureEstimate(input: {
   const days = inWindow(input.days);
   const weighIns = inWindow(input.weighIns);
   const logged = days.filter((day) => day.status === 'logged');
-  const count = (status: DayStatus) => days.filter((day) => day.status === status).length;
+  const count = (reason: ExcludedDayStatus) => days.filter((day) => day.reasons.includes(reason)).length;
   const evidence: WindowEvidence = {
     window, loggedDays: logged.length, weighIns: weighIns.length,
     firstWeekWeighIns: weighIns.filter(({ day }) => day < shiftDay(window.from, reviewRules.edgeDays)).length,
