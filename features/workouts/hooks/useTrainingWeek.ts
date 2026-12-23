@@ -8,13 +8,15 @@ import { workoutKeys } from './query-keys';
 import { beginActiveSession } from './session-runtime';
 import { useAppStateChange, useDeleteSession, useStartSession } from './shared';
 import { useNow } from './useNow';
+import { useWorkoutSyncRefresh } from './useWorkoutSyncRefresh';
 
 /** S2: weekly progress, the next template, templates, recent sessions and Other Activity (SIG-9). */
 export function useTrainingWeek() {
   const client = useQueryClient();
   const now = useNow();
   const query = useQuery({ queryKey: workoutKeys.overview(dayKey(now)), queryFn: () => workoutService.readOverview(Date.now()) });
-  // Health links are derived on read, so a foreground refresh picks up a sync or a workout deleted in Health.
+  useWorkoutSyncRefresh();
+  // The day may have changed while the app was in the background.
   useAppStateChange(useCallback((state) => {
     if (state === 'active') void client.invalidateQueries({ queryKey: workoutKeys.all });
   }, [client]));

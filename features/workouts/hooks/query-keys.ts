@@ -6,6 +6,7 @@ export const workoutKeys = {
   session: (sessionId: string) => ['workouts', 'session', sessionId] as const,
   summary: (sessionId: string) => ['workouts', 'summary', sessionId] as const,
   history: (exerciseId: string) => ['workouts', 'history', exerciseId] as const,
+  healthLinks: ['workouts', 'healthLinks'] as const,
   startSession: ['workouts', 'startSession'] as const,
   logSet: ['workouts', 'logSet'] as const,
   editSet: ['workouts', 'editSet'] as const,

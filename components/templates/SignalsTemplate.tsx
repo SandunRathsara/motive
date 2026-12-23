@@ -7,6 +7,8 @@ import { SignalRow } from '@/components/organisms/SignalRow';
 
 export type SignalsTemplateProps = {
   model: SignalsViewModel;
+  /** "Linked to Full Body" or "Other Activity" by workout id (SIG-11). */
+  workoutLinks?: Record<string, string>;
   refreshing: boolean;
   connecting?: boolean;
   feedbackText?: string;
@@ -15,7 +17,7 @@ export type SignalsTemplateProps = {
   onOpenSignal: (type: HealthSignalType) => void;
 };
 
-export function SignalsTemplate({ model, refreshing, connecting, feedbackText, onRefresh, onConnect, onOpenSignal }: SignalsTemplateProps) {
+export function SignalsTemplate({ model, workoutLinks, refreshing, connecting, feedbackText, onRefresh, onConnect, onOpenSignal }: SignalsTemplateProps) {
   return (
     <SafeAreaView edges={['bottom']} className="flex-1 bg-bg">
       <ScrollView testID="signals-list" className="flex-1 bg-bg" contentContainerClassName="gap-6 p-6 pb-10"
@@ -26,7 +28,7 @@ export function SignalsTemplate({ model, refreshing, connecting, feedbackText, o
         <Text className="text-base text-muted">{model.lastSyncText}</Text>
         {feedbackText && <Text accessibilityLiveRegion="polite" className="text-base text-muted">{feedbackText}</Text>}
         {model.signals.map((signal) => <SignalRow key={signal.type} model={signal} onPress={() => onOpenSignal(signal.type)} />)}
-        <HealthWorkoutsList workouts={model.workouts} />
+        <HealthWorkoutsList workouts={model.workouts} links={workoutLinks} />
       </ScrollView>
       {model.connectionState === 'notRequested' && <View className="border-t border-line-soft bg-bg p-6">
         <ActionButton label={connecting ? 'Connecting Apple Health…' : 'Connect Apple Health'} disabled={connecting} onPress={onConnect} />
