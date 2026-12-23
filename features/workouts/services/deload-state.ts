@@ -20,7 +20,6 @@ export async function activeDeload(tx: SqlConnection, plan: PlanState): Promise<
 export async function completeDeloadIfDone(r: WorkoutRepository, tx: SqlConnection, plan: PlanState, now: number): Promise<void> {
   const deload = await activeDeload(tx, plan);
   if (!deload) return;
-  const finished = (await r.listSessions({ status: 'finished', startedFromMs: deload.appliedAt })).rows;
-  if (finished.filter((session) => session.deload && session.completed).length < deload.sessions) return;
+  if (await r.countCompletedDeloads(deload.appliedAt) < deload.sessions) return;
   await tx.run('INSERT INTO deload_completion (change_number, sessions, completed_at) VALUES (?, ?, ?)', [deload.changeNumber, deload.sessions, now]);
 }

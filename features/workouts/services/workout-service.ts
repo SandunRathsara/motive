@@ -7,17 +7,17 @@ import { dayKey, deviceOffset, type OffsetAt } from '@/lib/utils/time';
 import { getExerciseById } from '../workouts.content';
 import { WorkoutsError } from '../workouts.errors';
 import {
-  isBodyweight, progressionHistory, progressionPrescription, toNextTimeOutcome, type SessionWithSets,
+  isBodyweight, toNextTimeOutcome, type SessionWithSets,
 } from '../workouts.history';
 import { linkWorkouts, type WorkoutLinking } from '../workouts.linking';
 import { deloadPrescription } from '../workouts.deload';
-import { computeProgression, type ProgressionResult } from '../workouts.progression';
+import type { ProgressionResult } from '../workouts.progression';
 import { closedTrainingWeeks, completedCountsByWeek, completedInWeek, isSessionCompleted, nextTemplate, trainingWeekBounds } from '../workouts.schedule';
 import type { SetEntry, SetType, SessionTemplate, TemplateExercise, TrainingProgram, WorkoutSession } from '../workouts.schemas';
 import { compareWithPrevious, nextTimeLine, previousCompletedSession, summarizeSession, type NextTimeOutcome, type SessionComparison, type SessionSummary } from '../workouts.summary';
 import { activeDeload, completeDeloadIfDone } from './deload-state';
-import { loadSessions, stallHistoryOf } from './session-reads';
-import { createWorkoutRepository, inWorkoutTransaction, type WorkoutRepository } from './workout-repository';
+import { loadTraining, progressionOf, stallHistoryOf } from './session-reads';
+import { createWorkoutRepository, inWorkoutTransaction, type UnreadableTraining, type WorkoutRepository } from './workout-repository';
 
 const DAY = 86_400_000;
 
@@ -149,12 +149,12 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
 
   /** Rebuilds every Template Exercise's cached progression of the current program (TRN-9). */
   async function recomputeProgression(r: WorkoutRepository, program: TrainingProgram) {
-    const finished = (await loadSessions(r)).filter((session) => session.endedAt !== null);
+    const { sessions, unreadable } = await loadTraining(r);
     const known = new Set<string>();
     for (const template of program.rotation) {
       for (const exercise of template.exercises) {
         known.add(exercise.id);
-        const result = computeProgression(progressionPrescription(exercise), progressionHistory(finished, exercise.id));
+        const { progression: result } = progressionOf(exercise, sessions, unreadable);
         await r.putProgression({
           templateExerciseId: exercise.id,
           recommendedSets: (result.recommendedSets ?? []).map((set, index) => ({ index, loadKg: set.loadKg, reps: set.reps })),
@@ -178,8 +178,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
   async function settle(r: WorkoutRepository, tx: SqlConnection, sessionId: string) {
     const session = await r.getSession(sessionId);
     if (!session || session.endedAt === null) return;
-    const sets = (await r.listSets({ sessionId })).rows;
-    const completed = sets.some((set) => set.type === 'working');
+    const completed = await r.hasWorkingSet(sessionId);
     if (completed !== session.completed) await r.updateSession(sessionId, { completed });
     await refreshTraining(r, tx);
   }
@@ -280,8 +279,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
       const session = await r.getSession(sessionId);
       if (!session) throw new WorkoutsError('notFound');
       if (session.endedAt !== null) throw new WorkoutsError('invalidState');
-      const sets = (await r.listSets({ sessionId })).rows;
-      const finished = await r.updateSession(sessionId, { endedAt: Math.max(now(), session.startedAt), completed: sets.some((set) => set.type === 'working') });
+      const finished = await r.updateSession(sessionId, { endedAt: Math.max(now(), session.startedAt), completed: await r.hasWorkingSet(sessionId) });
       await refreshTraining(r, tx);
       return finished;
     });
@@ -343,7 +341,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
   /** The cheap read behind Today's Start/Resume and the Set quick-add (no Health lookup). */
   async function readToday() {
     const plan = await readPlan(options.connection);
-    const sessions = await loadSessions(repository());
+    const { sessions } = await loadTraining(repository());
     return {
       active: sessions.find((session) => session.endedAt === null) ?? null,
       next: nextTemplate<SessionTemplate>(plan.state.trainingProgram.rotation, sessions),
@@ -357,9 +355,9 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
 
   async function readOverview(at = now()) {
     const plan = await readPlan(options.connection);
-    const sessions = (await loadSessions(repository())).reverse(); // newest first
+    const { sessions: oldestFirst, unreadable } = await loadTraining(repository());
+    const sessions = oldestFirst.reverse();
     const week = trainingWeekBounds(at, offsetAt);
-    const unreadable = await repository().listUnreadable();
     const inWeek = ({ startedAt }: { startedAt: number }) => startedAt >= week.startMs && startedAt < week.endMs;
     const damaged = new Set(unreadable.sets.map((set) => set.sessionId));
     const windowFrom = at - 14 * DAY;
@@ -379,33 +377,31 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
     };
   }
 
-  function exerciseProgress(session: SessionWithSets, finishedSessions: readonly SessionWithSets[], templateExercise: TemplateExercise, inclusive: boolean): ProgressionResult {
-    const history = finishedSessions.filter((other) => (other.id !== session.id && other.startedAt < session.startedAt)
+  function exerciseProgress(session: SessionWithSets, all: readonly SessionWithSets[], unreadable: UnreadableTraining, templateExercise: TemplateExercise, inclusive: boolean): ProgressionResult {
+    const history = all.filter((other) => (other.id !== session.id && other.startedAt < session.startedAt)
       || (inclusive && other.id === session.id));
-    return computeProgression(progressionPrescription(templateExercise), progressionHistory(history, templateExercise.id));
+    return progressionOf(templateExercise, history, unreadable).progression;
   }
 
   /** Session with its frozen exercises and what progression recommends for each, as of this session's start. */
   async function readSession(sessionId: string) {
-    const all = await loadSessions(repository());
+    const { sessions: all, unreadable } = await loadTraining(repository());
     const session = all.find((candidate) => candidate.id === sessionId);
     if (!session) throw new WorkoutsError('notFound');
-    const finished = all.filter((candidate) => candidate.endedAt !== null);
     const exercises = session.prescription.exercises.map((templateExercise) => ({
       templateExercise,
       exercise: getExerciseById(templateExercise.exerciseId) ?? null,
       bodyweight: isBodyweight(templateExercise.exerciseId),
-      progression: exerciseProgress(session, finished, templateExercise, false),
+      progression: exerciseProgress(session, all, unreadable, templateExercise, false),
       sets: session.sets.filter((set) => set.templateExerciseId === templateExercise.id),
     }));
     return { session, exercises };
   }
 
   async function readSummary(sessionId: string) {
-    const all = await loadSessions(repository());
+    const { sessions: all, unreadable } = await loadTraining(repository());
     const session = all.find((candidate) => candidate.id === sessionId);
     if (!session) throw new WorkoutsError('notFound');
-    const finished = all.filter((candidate) => candidate.endedAt !== null);
     const lookup = (exerciseId: string) => getExerciseById(exerciseId);
     const summary: SessionSummary = summarizeSession(session, lookup);
     const previous = previousCompletedSession(session, all);
@@ -413,11 +409,10 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
     const outcomes: NextTimeOutcome[] = [];
     for (const templateExercise of session.prescription.exercises) {
       if (!session.sets.some((set) => set.templateExerciseId === templateExercise.id && set.type === 'working')) continue;
-      const progress = exerciseProgress(session, finished, templateExercise, true);
+      const progress = exerciseProgress(session, all, unreadable, templateExercise, true);
       if (progress.outcome?.sessionId !== session.id) continue;
       outcomes.push(toNextTimeOutcome(progress.outcome, getExerciseById(templateExercise.exerciseId)?.name ?? templateExercise.exerciseId, progress.sessionCount === 1));
     }
-    const unreadable = await repository().listUnreadable({ startedFromMs: session.startedAt, startedBeforeMs: session.startedAt + 1 });
     const neighbours = all.filter((other) => Math.abs(other.startedAt - session.startedAt) <= DAY);
     const end = session.endedAt ?? now();
     const linked = await linking(neighbours, session.startedAt - DAY, end + DAY, now());
@@ -434,9 +429,9 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
    * couldn't be read. Those are matched by the session's frozen prescription: the damage may be in the exercise id.
    */
   async function readExerciseHistory(exerciseId: string) {
-    const all = (await loadSessions(repository())).reverse();
+    const { sessions: oldestFirst, unreadable } = await loadTraining(repository());
+    const all = oldestFirst.reverse();
     const byId = new Map(all.map((session) => [session.id, session]));
-    const unreadable = await repository().listUnreadable();
     return {
       sessions: all.flatMap((session) => {
         const sets = session.sets.filter((set) => set.exerciseId === exerciseId);
@@ -460,7 +455,7 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
 
   /** Completed sessions per closed training week from the program's first week, zeros included (slice 6). */
   async function closedWeekCounts(at = now()): Promise<{ weekStartDay: string; completed: number }[]> {
-    const sessions = await loadSessions(repository());
+    const { sessions } = await loadTraining(repository());
     const counts = completedCountsByWeek(sessions, offsetAt);
     return closedTrainingWeeks(await programCreatedAt(), at, offsetAt)
       .map((week) => ({ weekStartDay: week.startDay, completed: counts[week.startDay] ?? 0 }));
@@ -469,13 +464,14 @@ export function createWorkoutService(options: WorkoutServiceOptions = {}) {
   /** Dated Stall events and non-Deload history size per Template Exercise of the current program (slice 6). */
   async function stallHistory() {
     const plan = await readPlan(options.connection);
-    return stallHistoryOf(plan.state.trainingProgram, await loadSessions(repository()));
+    const { sessions, unreadable } = await loadTraining(repository());
+    return stallHistoryOf(plan.state.trainingProgram, sessions, unreadable);
   }
 
   /** Sessions started in the 7 days up to `at`, for the Coaching Context (slice 11). */
   async function lastSevenDays(at = now()) {
     const from = at - 7 * DAY;
-    const sessions = (await loadSessions(repository())).filter((session) => session.startedAt >= from && session.startedAt <= at);
+    const sessions = (await loadTraining(repository())).sessions.filter((session) => session.startedAt >= from && session.startedAt <= at);
     const perSession = sessions.map((session) => ({
       sessionId: session.id, templateId: session.templateId, templateName: session.prescription.templateName,
       startedAt: session.startedAt, day: dayKey(session.startedAt, offsetAt),

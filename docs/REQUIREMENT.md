@@ -142,7 +142,7 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - The weekly session target is 1–6.
   - A training week runs Monday–Sunday under the 04:00 boundary.
   - Any template can be started, and the rotation continues from the template actually done. A missed day shifts the rotation; it never skips or orphans a session.
-  - A session counts as completed, for the rotation and the weekly target, when it is finished with at least one working set.
+  - A session counts as completed, for the rotation and the weekly target, when it is finished with at least one working set. A working set that can't be read (DATA-6) keeps its session stored as completed, also after an edit. When no working set can be read, Train leaves the session out of the count and says so (TRN-9).
   - **Other Activity** never counts (SIG-9).
   - A session belongs to the day and training week of its start. An active session never auto-finishes.
   - If the last completed session's template is no longer in the rotation, the next template is the first in rotation order.
@@ -178,6 +178,11 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
     - Bodyweight exercises record Failed Sets but never Stall or Load Reset.
     - Stall counters restart after a Load Reset; the reset session is the first of a new count.
   - After a Stall, the next Recommended Set is a **Load Reset**: about −10% rounded down to the increment, reps back to the bottom of the range, and one reason line ("Reset after 2 sessions under 6 reps"). A Load Reset is part of the progression rule, never a Plan Change.
+  - **Unreadable workouts** (DATA-6) are not judged. A finished session with an unreadable set of an exercise neither progresses, repeats, fails nor resets that exercise:
+    - The recommendation stays what the last readable session gives, and the sessions on either side are not "in a row".
+    - The unread session may have changed the load, so the next one is judged from the first load logged, as on first use (TRN-5).
+    - A completed workout that can't be read at all may have held any exercise, so this applies to each of them, unless it was a Deload session (TRN-10).
+    - The session's own summary gives no "next time" for an exercise it can't judge (TRN-8).
 - **TRN-7** **Rest timer:** starts automatically when a set is saved (default 90 s, overridable per exercise; the override is stored on the Template Exercise). It is a non-blocking bar in the pinned header and a line in the thread, both with +30 s and Skip. +30 s after the rest has run out gives 30 s from the tap. Logging continues during rest. Undoing a logged set also ends the rest it started.
 - **TRN-8** **Session summary:** volume (kg) from working sets, summing load × reps of loaded sets only; bodyweight working sets count toward sets per muscle group and a separate reps total. Also sets per muscle group, a comparison with the last session of that template, and one deterministic "next time" line built from progression outcomes ("Bench moves to 82.5 × 6; Row repeats 60 kg after 1 Failed Set"). It is computed offline. The AI Coach does not generate it.
 - **TRN-9** **Edits:**
@@ -199,13 +204,13 @@ _Decided in: [Slice 4: Onboarding and Plan v1](https://github.com/SandunRathsara
   - **Deload:**
     - Proposed when at least half of the program's exercises with 3 or more sessions of history have Stalled within the last 14 days. Exercises are Template Exercises (TRN-5), and Stalls up to the last applied Deload don't count again.
     - The next N sessions (N = the weekly target) keep the same recommended loads and halve working sets per exercise, rounded up. N is fixed when the Deload is proposed; editing the weekly target later doesn't change it.
-    - It ends by itself after N completed Deload sessions, without a new Plan Version, or on Revert. Sessions left are counted from the completed ones, so deleting one while the Deload runs gives it back. An ended Deload doesn't restart and can't be reverted.
+    - It ends by itself after N completed Deload sessions, without a new Plan Version, or on Revert. Sessions left are counted from the completed ones, so deleting one while the Deload runs gives it back. A completed one that can't be read counts too. An ended Deload doesn't restart and can't be reverted.
     - Its Evidence Snapshot holds the eligible and Stalled counts, the reason and date of each Stall, N, and sleep, HRV and resting HR (7 days against the Signal Baseline, with coverage) labelled "not used in the decision".
     - Progression and Stall counting pause. Deload sessions are excluded from later progression history, and progression afterwards resumes from the pre-Deload loads.
     - There are no scheduled, periodic or user-started deloads.
   - **Unreadable workouts** (DATA-6) never stop the review, and are never taken for missed or failed training (owner decision, 2026-12-23):
     - A week's count lies between its readable completed sessions and those plus its unreadable ones. "Fell short" is judged on the higher figure, "exceeded" on the lower. A session stored as completed still counts when its working sets can't be read.
-    - For a Deload, a workout that can't be read, or has an unreadable set of the exercise, is left out of that exercise's history and breaks the row of sessions a Stall needs. It still counts towards the 3 sessions when that makes a Deload less likely.
+    - For a Deload, Stalls are counted as in TRN-6. A workout left out there still counts towards the 3 sessions when that makes a Deload less likely.
     - A proposal made anyway says in its Evidence Snapshot and explanation how many workouts couldn't be read. When only unreadable workouts prevented one, the recorded review says so.
   - Motive never swaps exercises, adds sets or changes rep ranges automatically.
 - **TRN-11** **Health Signals have no authority over training.** Sleep, HRV and resting HR never change a Recommended Set and never trigger or contribute to a training Plan Change. They appear only as context (SIG-10, COACH-2, Evidence Snapshots labelled "not used in the decision").

@@ -194,6 +194,25 @@ describe('Deload', () => {
     await expect(db.transaction((tx) => revertPlanChangeIn(tx, 1, clock.now()))).rejects.toMatchObject({ code: 'notRevertible' });
   });
 
+  test('ends on time when a completed session of it can’t be read any more', async () => {
+    await review.runIfDue(now);
+    await db.transaction((tx) => applyPlanChangeIn(tx, 1, now + minute));
+    const clock = fakeClock(now + minute);
+    const service = createWorkoutService({ connection: db, now: clock.now, newId: counterIds(), offsetAt: utcOffset, recordMetric: async () => {}, healthWorkouts: async () => [] });
+    const deloads: boolean[] = [];
+    for (let index = 0; index < 5; index++) {
+      clock.advance(day);
+      const { id, deload, prescription } = await service.startSession(starterSessionTemplate.id);
+      deloads.push(deload);
+      await service.logSet({ sessionId: id, templateExerciseId: prescription.exercises[0].id, loadKg: 40, reps: 8, durationMs: 1 });
+      await service.finishSession(id);
+      if (index < 2) await damageSession(id);
+      // Its start may be the damaged value; its end still places it in this Deload.
+      if (index === 1) await db.run('UPDATE workout_session SET started_at = -1 WHERE id = ?', [id]);
+    }
+    expect(deloads).toEqual([true, true, true, true, false]);
+  });
+
   test('Revert ends it early and the next session is a normal one', async () => {
     await review.runIfDue(now);
     await db.transaction((tx) => applyPlanChangeIn(tx, 1, now + minute));

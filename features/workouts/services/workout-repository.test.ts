@@ -148,10 +148,10 @@ test('unreadable training is listed by session start: sessions that counted, and
   await repo.insertSet(set({ id: 'b', index: 1 }));
   await db.run("INSERT INTO workout_session VALUES ('bad', 't1', 5000, 6000, 1, 0, '{}'), ('uncounted', 't1', 5000, 6000, 0, 0, '{}'), ('running', 't1', 7000, NULL, 0, 0, '{}')");
   await db.run("INSERT INTO set_entry SELECT 'c', 'bad', template_exercise_id, '', set_index, type, load_kg, reps, committed_at, edited_at FROM set_entry WHERE id = 'a'");
-  expect(await repo.listUnreadable()).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000 }], sets: [] });
+  expect(await repo.listUnreadable()).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000, deload: false }], sets: [] });
   await db.run("UPDATE set_entry SET exercise_id = '' WHERE id = 'b'");
   expect(await repo.listUnreadable({ startedBeforeMs: 5_000 })).toEqual({ sessions: [], sets: [{ sessionId: 's1', templateExerciseId: 'te1', startedAt: 1_000 }] });
-  expect(await repo.listUnreadable({ startedFromMs: 5_000 })).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000 }], sets: [] });
+  expect(await repo.listUnreadable({ startedFromMs: 5_000 })).toEqual({ sessions: [{ id: 'bad', startedAt: 5_000, deload: false }], sets: [] });
 });
 
 test('an unreadable active session doesn’t block a new one: it is closed as not completed, and kept', async () => {

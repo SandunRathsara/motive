@@ -12,7 +12,7 @@ import {
 } from '../workouts.plan-changes';
 import { closedTrainingWeeks, trainingWeekBounds } from '../workouts.schedule';
 import { activeDeload } from './deload-state';
-import { loadSessions, reviewStallHistory, reviewWeekCount, stallHistoryOf } from './session-reads';
+import { loadTraining, reviewWeekCount, stallHistoryOf } from './session-reads';
 import { createWorkoutRepository, inWorkoutTransaction } from './workout-repository';
 
 /** Newest first; the last one is Plan v1. */
@@ -43,9 +43,7 @@ export function createTrainingReview(options: { connection?: SqlExecutor; offset
       const versions = await readVersions(tx);
       const first = versions.at(-1);
       if (!first) return { status: 'noFire', reason: 'noPlan' };
-      const repository = createWorkoutRepository(tx);
-      const sessions = await loadSessions(repository);
-      const unreadable = await repository.listUnreadable();
+      const { sessions, unreadable } = await loadTraining(createWorkoutRepository(tx));
       const evaluation = evaluateFrequency({
         currentTarget: versions[0].snapshot.weeklySessionTarget,
         weeks: closedTrainingWeeks(first.createdAt, now, offsetAt).filter((week) => week.startMs >= first.createdAt).map((week) => ({
@@ -69,18 +67,18 @@ export function createTrainingReview(options: { connection?: SqlExecutor; offset
     async evaluate(tx, now) {
       const plan = (await readVersions(tx))[0]?.snapshot;
       if (!plan) return { status: 'noFire', reason: 'noPlan' };
-      const repository = createWorkoutRepository(tx);
-      const sessions = await loadSessions(repository);
-      const { exercises, unreadableCount } = reviewStallHistory(plan.trainingProgram, sessions, await repository.listUnreadable());
+      const { sessions, unreadable } = await loadTraining(createWorkoutRepository(tx));
+      const exercises = stallHistoryOf(plan.trainingProgram, sessions, unreadable);
+      const unreadableCount = new Set(exercises.flatMap(({ leftOut }) => leftOut)).size;
       const active = await activeDeload(tx, plan) !== null;
-      const judge = (history: ReturnType<typeof stallHistoryOf> | typeof exercises) => evaluateDeload({
-        exercises: history.map((entry) => ({ ...entry, name: getExerciseById(entry.exerciseId)?.name ?? entry.exerciseId })),
+      const judge = (history: typeof exercises) => evaluateDeload({
+        exercises: history.map((entry) => ({ ...entry, unreadable: entry.leftOut.length, name: getExerciseById(entry.exerciseId)?.name ?? entry.exerciseId })),
         weeklyTarget: plan.weeklySessionTarget, active, lastDeloadAt: plan.deload?.appliedAt ?? null, now,
       });
       const evaluation = judge(exercises);
       if (evaluation.status === 'noFire') {
         // Only the damaged workouts stand in the way when the readable rows alone would have fired.
-        const undecided = unreadableCount > 0 && judge(stallHistoryOf(plan.trainingProgram, sessions)).status === 'candidate';
+        const undecided = unreadableCount > 0 && judge(stallHistoryOf(plan.trainingProgram, sessions, { sessions: [], sets: [] })).status === 'candidate';
         return undecided ? { status: 'noFire', reason: 'unreadableWorkouts' } : evaluation;
       }
       const { candidate } = evaluation;
