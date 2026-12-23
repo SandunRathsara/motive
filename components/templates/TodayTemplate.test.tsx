@@ -7,7 +7,7 @@ const model = {
   status: 'ready', dateLabel: 'Sunday, November 8', chipLabel: 'Plan v1',
   targets: { kcalTarget: 2250, kcalOrigin: 'startingEstimate', proteinFloorG: 144 }, retry: jest.fn(),
 } satisfies TodayPlanViewModel;
-const actions = { onOpenSettings: jest.fn(), onOpenTargets: jest.fn(), onEditKcal: jest.fn(), onEditProtein: jest.fn() };
+const actions = { onOpenSettings: jest.fn(), onOpenTargets: jest.fn(), onOpenExpenditure: jest.fn(), onEditProtein: jest.fn() };
 
 test('Today shows recorded targets, starting-estimate label, v1 chip and accessible Settings actions without fake intake', async () => {
   await render(<TodayTemplate model={model} {...actions} />);
@@ -27,9 +27,16 @@ test.each(['yourEdit', 'planChange'] as const)('Today drops the starting label f
   expect(screen.queryByText('starting estimate')).toBeNull();
   expect(screen.getByRole('button', { name: 'Plan v3 · changed today' })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('button', { name: 'kcal target' }));
-  expect(actions.onEditKcal).toHaveBeenCalled();
+  expect(actions.onOpenExpenditure).toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Protein floor' }));
   expect(actions.onEditProtein).toHaveBeenCalled();
+});
+
+test('Today drops the starting label once a review has a known estimate, and fills the nutrition slot', async () => {
+  await render(<TodayTemplate model={model} estimateReviewed {...actions} nutritionStatus={<Text>Nutrition status</Text>} />);
+  expect(screen.getByText('2,250 kcal')).toBeOnTheScreen();
+  expect(screen.queryByText('starting estimate')).toBeNull();
+  expect(screen.getByText('Nutrition status')).toBeOnTheScreen();
 });
 
 test('Today omits the chip on an unchanged day and missing record data is never rendered as zero', async () => {

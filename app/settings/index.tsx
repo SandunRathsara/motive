@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { SettingsTemplate } from '@/components/templates/SettingsTemplate';
 import { useDataExport, useDeleteAllData, useEraseLifecycle, useFaultInjection } from '@/features/data';
 import { useCurrentPlan } from '@/features/plan';
+import { useNutritionStatus } from '@/features/nutrition';
 import { NutritionSettings } from '@/components/organisms/NutritionSettings';
 import { TrainingSettings } from '@/components/organisms/TrainingSettings';
 import { useTrainingSettings } from '@/features/workouts';
@@ -14,8 +15,9 @@ export default function SettingsRoute() {
   const verification = useFaultInjection();
   const plan = useCurrentPlan();
   const training = useTrainingSettings();
+  const { estimateReviewed } = useNutritionStatus();
   return <SettingsTemplate
-    plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending}
+    plan={<NutritionSettings state={plan.data?.status === 'present' ? plan.data.version?.snapshot ?? null : null} loading={plan.isPending} estimateReviewed={estimateReviewed}
       onRetry={() => { void plan.refetch(); }} onEdit={(field) => router.push({ pathname: '/settings/target', params: { field } })} />}
     training={<TrainingSettings model={training.model} onOpenProgram={() => router.push('/program')} />}
     data={{ exportModel, deleteModel, busy: lifecycle.phase !== 'ready',
